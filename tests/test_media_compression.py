@@ -292,8 +292,20 @@ class MediaCompression(unittest.TestCase):
         self.page.limit.setValue(5)
         converted = self.folder / "capped.mp4"
         self.save(converted)
-        # An under-limit lossless input uses the selected quality when converting.
-        self.assertEqual(converted.stat().st_size, len(original))
+        # Independent multithreaded encodes need not have identical byte counts.
+        # Check the actual quality mode and media streams instead: a generous
+        # cap must not trigger lower-quality bitrate-targeted compression.
+        streams = []
+        for output in (reference, converted):
+            self.assertIn(b" rc=crf ", output.read_bytes())
+            self.assertIn(b" crf=24.0 ", output.read_bytes())
+            streams.append(json.loads(subprocess.check_output([
+                "ffprobe", "-v", "error", "-show_entries",
+                "stream=codec_name,width,height,nb_frames,duration", "-of", "json", str(output)
+            ]))["streams"])
+        self.assertEqual(streams[0], streams[1])
+        self.assertEqual([stream["codec_name"] for stream in streams[1]], ["h264", "aac"])
+        self.assertLess(converted.stat().st_size, 5 * 1024 * 1024)
         self.page.tree.selectAll()
         self.page.remove.click()
         self.add_files(reference)
