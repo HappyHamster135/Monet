@@ -8,6 +8,7 @@ import signal
 import subprocess
 import tempfile
 import time
+import warnings
 from urllib.parse import urlsplit
 
 try:
@@ -156,17 +157,31 @@ def scan(request, jobs):
                                      "--resolution=" + request["dpi"]], stdin=subprocess.DEVNULL,
                                     stdout=output, stderr=errors, start_new_session=True)
             deadline = time.monotonic() + 120
+
+            def check_limits():
+                if time.monotonic() > deadline or os.fstat(fd).st_size > 256 * 1024 * 1024 or os.fstat(errors.fileno()).st_size > 1024 * 1024:
+                    raise Problem("The scan exceeded its time or size limit. Try 150 dpi or a smaller page.")
+
             while proc.poll() is None:
                 jobs.check_cancel()
-                if time.monotonic() > deadline or os.fstat(fd).st_size > 256 * 1024 * 1024 or errors.tell() > 1024 * 1024:
-                    raise Problem("The scan exceeded its time or size limit. Try 150 dpi or a smaller page.")
+                check_limits()
                 time.sleep(0.1)
+            # A fast backend can finish before the first poll, or write its last
+            # chunk just before exiting. It still has to respect both limits.
+            check_limits()
             if proc.returncode:
                 errors.seek(0)
                 raise Problem(errors.read(600).decode("utf-8", errors="replace") or "The scanner could not complete the page.")
-            output.seek(0)
-            if output.read(8) != b"\x89PNG\r\n\x1a\n":
-                raise Problem("The scanner did not return a valid PNG image.")
+            from PIL import Image
+            try:
+                # Verify the full PNG structure and CRCs, not only its signature.
+                # A duplicate descriptor leaves the publication descriptor open.
+                with warnings.catch_warnings(), os.fdopen(os.dup(fd), "rb") as image_file:
+                    warnings.simplefilter("error", Image.DecompressionBombWarning)
+                    with Image.open(image_file, formats=["PNG"]) as image:
+                        image.verify()
+            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+                raise Problem("The scanner did not return a valid PNG image.") from None
             jobs.check_cancel()
             os.fsync(fd)
             os.link(temporary, path.name, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
@@ -174,17 +189,24 @@ def scan(request, jobs):
         return {"message": "Scan saved: " + str(path), "path": str(path)}
     finally:
         if proc is not None and proc.poll() is None:
-            os.killpg(proc.pid, signal.SIGTERM)
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
             try:
                 proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
-                os.killpg(proc.pid, signal.SIGKILL)
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
                 proc.wait()
         try:
             os.unlink(temporary, dir_fd=directory)
         except FileNotFoundError:
             pass
-        os.close(directory)
+        finally:
+            os.close(directory)
 
 
 def dispatch(args):

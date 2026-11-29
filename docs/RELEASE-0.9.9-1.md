@@ -122,6 +122,25 @@ the installed helper's live restore/VPN/printer status calls, and opened the
 installed Backups page without QML errors (first frame about 443 ms). This is a
 local development preview, not a published beta or an OS-image upgrade.
 
+### Additional hardening on 30 November
+
+- Restore handles conflicting filenames already at the filesystem's byte limit,
+  including Unicode and unusually long extensions. It preserves the current
+  copy and finds the same restored copy on retry. A backup-folder alias cannot
+  redirect selection into the current home.
+- Scan limits are checked after the device exits as well as while it runs, so a
+  fast backend cannot publish oversized output. PNG structure and checksums are
+  verified before publication; incomplete output is removed. Cancellation also
+  tolerates the scanner exiting just before its process group is stopped.
+- The Printers page retrieves an active scan even if CUPS is offline. The scan
+  remains cancellable and its status does not erase the printer-service error.
+
+The new regressions reproduce failures against the previous source. The updated
+backend passes 24 checks, the native Settings controls pass five, and all nine
+isolated device-service checks pass. Detailed results are retained under
+`target/hardening0991/`. Image qualification for an earlier commit remains evidence
+for that commit only; these runtime changes need their own final package checks.
+
 ## Release gates
 
 The development branch runs the complete general and required desktop suites,

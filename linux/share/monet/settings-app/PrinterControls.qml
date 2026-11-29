@@ -14,13 +14,14 @@ ColumnLayout {
     property string scanner: ""
     property string dpi: "150"
     property string message: ""
+    property string scanError: ""
     property bool busy: false
     property bool setup: false
     property int revision: 0
     readonly property bool scanning: scan.state === "running" || scan.state === "starting"
     spacing: 12
     Layout.fillWidth: true
-    function request(action, callback) {
+    function request(action, callback, settled) {
         if (busy) return
         busy = true
         const ticket = ++revision
@@ -28,12 +29,16 @@ ColumnLayout {
             if (!devices || ticket !== devices.revision) return
             const result = sheet.json(out, {ok:false})
             devices.busy = false
-            devices.message = result.message || (result.ok ? "" : i18n("The device service is unavailable. Try Refresh."))
+            const scanAction = action === "scan-status" || action === "scan-cancel" || action.startsWith("scan ")
+            const error = result.ok ? "" : (result.message || i18n("The device service is unavailable. Try Refresh."))
+            if (scanAction) devices.scanError = error
+            else devices.message = result.message || error
             if (result.ok) {
                 if (result.printers) devices.printers = result.printers
                 if (result.jobs) devices.jobs = result.jobs
                 if (callback) callback(result)
             }
+            if (settled) settled()
         })
     }
     function refreshScanners() {
@@ -46,7 +51,8 @@ ColumnLayout {
     function scanTo(path) {
         request("scan " + sheet.hex(scanner) + " " + sheet.hex(path) + " " + dpi, result => devices.scan = result)
     }
-    Component.onCompleted: request("", () => devices.request("scan-status", result => devices.scan = result))
+    // Scanning uses SANE and remains available even when CUPS is offline.
+    Component.onCompleted: request("", null, () => devices.request("scan-status", result => devices.scan = result))
     Component.onDestruction: revision++
     Timer {
         interval: 1000; repeat: true; running: devices.scanning && !devices.busy
@@ -173,8 +179,9 @@ ColumnLayout {
         SettingsControls.Pill { tone: devices.tone; text: i18n("300 dpi"); kind: devices.dpi === "300" ? "lily" : "plain"; enabledPill: !devices.scanning; onClicked: devices.dpi = "300" }
         SettingsControls.Pill { tone: devices.tone; text: i18n("Scan and save…"); enabledPill: !devices.busy && !devices.scanning; onClicked: scanFile.open() }
     }
-    SettingsControls.MaintenanceText { tone: devices.tone; visible: !!devices.scan.message; text: devices.scan.message || "" }
+    SettingsControls.MaintenanceText { tone: devices.tone; visible: !!devices.scanError || !!devices.scan.message; text: devices.scanError || devices.scan.message || "" }
     SettingsControls.Pill {
+        objectName: "scanCancel"
         tone: devices.tone; text: i18n("Cancel scan"); visible: devices.scanning; enabledPill: !devices.busy
         onClicked: devices.request("scan-cancel", result => devices.scan = result)
     }

@@ -8,6 +8,8 @@ import sys
 import tempfile
 import time
 import unittest
+from io import BytesIO
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'linux/share/monet'))
@@ -107,6 +109,32 @@ class Restore(unittest.TestCase):
         self.assertEqual(result['accounts'], [dict(name='old-user', path=str(self.source))])
         self.assertNotIn('token', result)
 
+    def test_long_conflicting_names_restore_and_retry_without_losing_unicode(self):
+        names = ['a' * 251 + '.txt', 'ö' * 125 + '.txt', 'z.' + 'b' * 253]
+        for name in names:
+            self.file(name)
+            (self.home / name).write_bytes(b'current file')
+        plan = self.plan()
+        result = restore.restore(plan, self.jobs)
+        self.assertEqual(result['conflicts'], len(names))
+        restored = [p for p in self.home.iterdir() if p.name not in names]
+        self.assertEqual(len(restored), len(names))
+        for path in restored:
+            path.name.encode('utf-8', errors='strict')
+            self.assertLessEqual(len(os.fsencode(path.name)), os.pathconf(self.home, 'PC_NAME_MAX'))
+            self.assertEqual(path.read_bytes(), b'old document')
+        self.assertEqual(restore.restore(plan, self.jobs)['unchanged'], len(names))
+        self.assertEqual(len(list(self.home.iterdir())), 2 * len(names))
+        for name in names:
+            self.assertEqual((self.home / name).read_bytes(), b'current file')
+
+    def test_backup_alias_cannot_redirect_preview_to_current_home(self):
+        drive = self.root / 'drive'; drive.mkdir()
+        (drive / 'Monet Backup').symlink_to(self.home, target_is_directory=True)
+        (self.home / 'document.txt').write_text('current document')
+        with self.assertRaisesRegex(work.Problem, 'current home'):
+            restore.preview(drive, self.jobs, self.home)
+
     def test_interrupted_job_cleans_only_its_owned_staging_file(self):
         partial = self.home / '.monet-restore-test'; partial.write_bytes(b'partial')
         original = self.home / 'keep'; original.write_bytes(b'original')
@@ -183,6 +211,51 @@ class VPN(unittest.TestCase):
 
 
 class Devices(unittest.TestCase):
+    def scan_fixture(self, payload, *, size=None, errors=b''):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        folder = Path(temporary.name)
+        info = folder.stat()
+        request = dict(device='test:0', destination=str(folder / 'scan.png'), dpi='150',
+                       parentIdentity=[info.st_dev, info.st_ino])
+        manager = work.Jobs('scan', folder / 'state')
+
+        def finish(*args, **kwargs):
+            output = kwargs['stdout']; output.write(payload); output.flush()
+            if size is not None: os.ftruncate(output.fileno(), size)
+            kwargs['stderr'].write(errors); kwargs['stderr'].flush()
+            return SimpleNamespace(returncode=0, poll=lambda: 0)
+        return folder, request, manager, finish
+
+    def test_fast_scan_cannot_bypass_output_or_error_size_limits(self):
+        for size, errors in [(256 * 1024 * 1024 + 1, b''), (None, b'e' * (1024 * 1024 + 1))]:
+            with self.subTest(size=size, errors=len(errors)):
+                folder, request, manager, finish = self.scan_fixture(b'\x89PNG\r\n\x1a\n', size=size, errors=errors)
+                with patch.object(printer.subprocess, 'Popen', side_effect=finish):
+                    with self.assertRaisesRegex(work.Problem, 'limit'):
+                        printer.scan(request, manager)
+                self.assertFalse((folder / 'scan.png').exists())
+                self.assertFalse(list(folder.glob('.monet-scan-*')))
+
+    def test_successful_exit_with_truncated_png_is_not_published(self):
+        folder, request, manager, finish = self.scan_fixture(b'\x89PNG\r\n\x1a\n')
+        with patch.object(printer.subprocess, 'Popen', side_effect=finish):
+            with self.assertRaisesRegex(work.Problem, 'valid PNG'):
+                printer.scan(request, manager)
+        self.assertFalse((folder / 'scan.png').exists())
+        self.assertFalse(list(folder.glob('.monet-scan-*')))
+
+    def test_complete_png_is_published_and_keeps_existing_file_protection(self):
+        from PIL import Image
+        buffer = BytesIO(); Image.new('RGB', (16, 16), 'green').save(buffer, format='PNG')
+        folder, request, manager, finish = self.scan_fixture(buffer.getvalue())
+        with patch.object(printer.subprocess, 'Popen', side_effect=finish):
+            result = printer.scan(request, manager)
+            self.assertEqual(Path(result['path']).read_bytes(), buffer.getvalue())
+            with self.assertRaises(FileExistsError): printer.scan(request, manager)
+        self.assertEqual((folder / 'scan.png').read_bytes(), buffer.getvalue())
+        self.assertFalse(list(folder.glob('.monet-scan-*')))
+
     def test_empty_cups_server_can_be_used_for_first_printer(self):
         def run(*args):
             if '-p' in args: raise work.Problem('lpstat: No destinations added.')

@@ -70,6 +70,8 @@ def preview(source, jobs, home=None):
         raise Problem("Choose the saved account folder on your backup drive or in an earlier version, not your current home.")
     if (source / "Monet Backup").is_dir():
         source = (source / "Monet Backup").resolve(strict=True)
+    if source == home or source in home.parents or home in source.parents:
+        raise Problem("Choose the saved account folder on your backup drive or in an earlier version, not your current home.")
     if source.name == "Monet Backup":
         accounts = [dict(name=child.name, path=str(child)) for child in sorted(source.iterdir())
                     if child.is_dir() and not child.is_symlink() and (child / ".config").is_dir()]
@@ -154,6 +156,30 @@ def equal_file(fd, name, digest, jobs):
         return check.digest() == digest
 
 
+def conflict_name(relative, attempt, directory_fd):
+    marker = f" (restored {attempt})"
+    name = relative.stem + marker + relative.suffix
+    limit = os.fpathconf(directory_fd, "PC_NAME_MAX")
+    if limit < 0 or len(os.fsencode(name)) <= limit:
+        return name
+
+    def shortened(text, budget):
+        # Count filesystem bytes without splitting a Unicode character.
+        while len(os.fsencode(text)) > budget:
+            text = text[:-1]
+        return text
+
+    # Preserve ordinary extensions and distinguish names sharing a long prefix.
+    # The deterministic name also makes retry find its already-restored copy.
+    marker = "-" + hashlib.sha256(os.fsencode(relative.name)).hexdigest()[:10] + marker
+    budget = limit - len(os.fsencode(marker))
+    if budget < 1:
+        raise Problem("The destination cannot store restored filenames this long.")
+    extension = shortened(relative.suffix, min(32, budget // 2))
+    stem = shortened(relative.stem, budget - len(os.fsencode(extension)))
+    return stem + marker + extension
+
+
 def restore(plan, jobs):
     source, home = Path(plan["source"]), Path(plan["home"])
     root_info = source.stat()
@@ -193,7 +219,7 @@ def restore(plan, jobs):
                     os.fsync(out_fd)
             jobs.check_cancel()
             for attempt in range(10000):
-                name = relative.name if not attempt else f"{relative.stem} (restored {attempt}){relative.suffix}"
+                name = relative.name if not attempt else conflict_name(relative, attempt, dst)
                 try:
                     os.link(temporary, name, src_dir_fd=dst, dst_dir_fd=dst, follow_symlinks=False)
                     copied += 1
