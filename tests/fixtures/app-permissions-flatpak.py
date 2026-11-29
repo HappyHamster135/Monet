@@ -45,9 +45,20 @@ with private_session() as env, tempfile.TemporaryDirectory(prefix="monet-permiss
     denied = permissions.set_network(command, APP, "user", before["token"], False)
     assert denied["ok"] and not denied["network"], denied
     assert namespace() != host
-    allowed = permissions.set_network(command, APP, "user", denied["token"], True)
+    # An app update must not silently restore network access from its manifest.
+    initial_commit = command("flatpak", "info", "--user", "--show-commit", APP).strip()
+    (build / "files/version").write_text("second build\n")
+    command("flatpak", "build-export", "--disable-sandbox", str(root / "repo"), str(build))
+    command("flatpak", "update", "--user", "--assumeyes", "--no-deps", "--no-related", APP)
+    assert command("flatpak", "info", "--user", "--show-commit", APP).strip() != initial_commit
+    updated = permissions.review(command, APP, "user")
+    assert updated["ok"] and not updated["network"], updated
+    assert namespace() != host
+    allowed = permissions.set_network(command, APP, "user", updated["token"], True)
     assert allowed["ok"] and allowed["network"], allowed
     assert namespace() == host
     assert allowed["filesystems"] == before["filesystems"]
     assert "KEPT=yes" in command("flatpak", "info", "--user", "--show-permissions", APP)
-    print(json.dumps(dict(ok=True, deniedNetworkIsolated=True, allowedNetworkRestored=True, unrelatedPermissionsPreserved=True, installation="disposable user installation")))
+    print(json.dumps(dict(ok=True, deniedNetworkIsolated=True, deniedNetworkSurvivesUpgrade=True,
+                         allowedNetworkRestored=True, unrelatedPermissionsPreserved=True,
+                         installation="disposable user installation")))

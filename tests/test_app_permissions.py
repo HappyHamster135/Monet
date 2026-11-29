@@ -60,6 +60,31 @@ class Permissions(unittest.TestCase):
         self.assertEqual(permissions.review(self.invoke, "org.monet.Other", "system")["problem"], "missing")
         self.assertFalse(any(call[1] == "override" for call in self.calls))
 
+    def test_installations_are_reviewed_separately_but_share_account_override(self):
+        def installed(*args):
+            if args[1] == "list":
+                return "".join("org.monet.Fixture\tFixture\t" + scope + "\n"
+                               for scope in ("user", "system", "work"))
+            return self.invoke(*args)
+
+        rows = permissions.inventory(installed)["apps"]
+        self.assertEqual({row["installation"] for row in rows}, {"user", "system", "work"})
+        reviews = {scope: permissions.review(installed, "org.monet.Fixture", scope)
+                   for scope in ("user", "system", "work")}
+        self.assertEqual(len({review["token"] for review in reviews.values()}), 3)
+        for scope in ("--user", "--system", "--installation=work"):
+            self.assertIn(("flatpak", "info", scope, "--show-permissions", "org.monet.Fixture"), self.calls)
+        # A system-installation review cannot authorize an edit against another
+        # installation, even though their effective permission text is identical.
+        wrong = permissions.set_network(installed, "org.monet.Fixture", "user", reviews["system"]["token"], False)
+        self.assertEqual(wrong["problem"], "changed")
+        self.assertFalse(any(call[1] == "override" for call in self.calls))
+        changed = permissions.set_network(installed, "org.monet.Fixture", "work", reviews["work"]["token"], False)
+        self.assertTrue(changed["ok"])
+        self.assertIn(("flatpak", "override", "--user", "--unshare=network", "org.monet.Fixture"), self.calls)
+        for scope in reviews:
+            self.assertFalse(permissions.review(installed, "org.monet.Fixture", scope)["network"])
+
     def test_errors_and_failed_readback_do_not_claim_saved(self):
         before = self.review()
         self.fail_write = True

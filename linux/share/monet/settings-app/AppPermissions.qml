@@ -135,7 +135,9 @@ ColumnLayout {
             objectName: "appNetworkPermission"
             tone: access.tone
             title: i18n("Direct network access")
-            detail: i18n("For %1 in this account. Blocking access may stop online features from working.", access.current.name || "")
+            detail: access.apps.filter(app => app.id === access.current.id).length > 1
+                ? i18n("Applies to all installed copies of %1 in this account. Blocking access may stop online features from working.", access.current.name || "")
+                : i18n("For %1 in this account. Blocking access may stop online features from working.", access.current.name || "")
             divider: false
             tappable: !access.busy && access.current.ok === true
             checkable: true

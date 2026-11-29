@@ -2922,54 +2922,59 @@ msgstr ""
 msgid "Direct network access"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:138
+#: linux/share/monet/settings-app/AppPermissions.qml:139
+msgid ""
+"Applies to all installed copies of %1 in this account. Blocking access may stop online features from working."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:140
 msgid ""
 "For %1 in this account. Blocking access may stop online features from working."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:148
+#: linux/share/monet/settings-app/AppPermissions.qml:150
 msgid "Files shared with this app"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:149
+#: linux/share/monet/settings-app/AppPermissions.qml:151
 msgid ""
 "No additional folders shared directly. Files chosen through a file picker may still be available."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:153
+#: linux/share/monet/settings-app/AppPermissions.qml:155
 msgid "Audio input and output"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:154
+#: linux/share/monet/settings-app/AppPermissions.qml:156
 msgid "Direct sound-server access, including microphone recording"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:154
+#: linux/share/monet/settings-app/AppPermissions.qml:156
 msgid "No direct sound-server access"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:158
+#: linux/share/monet/settings-app/AppPermissions.qml:160
 msgid "Devices"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:159
+#: linux/share/monet/settings-app/AppPermissions.qml:161
 msgid "No devices shared directly"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:163
+#: linux/share/monet/settings-app/AppPermissions.qml:165
 msgid "Desktop access"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:164
+#: linux/share/monet/settings-app/AppPermissions.qml:166
 msgid "Unfiltered access to this session's desktop services"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:165
+#: linux/share/monet/settings-app/AppPermissions.qml:167
 msgid ""
 "Can use the older X11 display connection, which can expose other X11 apps"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:166
+#: linux/share/monet/settings-app/AppPermissions.qml:168
 msgid "No unfiltered desktop bus or X11 display access"
 msgstr ""
 

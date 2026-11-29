@@ -17,18 +17,22 @@ explains that an app must be quit and reopened for new sandbox permissions to ap
 
 Verification on 29 November 2026:
 
-- Five backend tests cover allow/revoke, stale state, removed apps, malformed
-  input, failed writes and failed readback.
+- Six backend tests cover allow/revoke, stale state, removed apps, malformed
+  input, failed writes, failed readback and distinct user/system/named installation
+  reviews. Account overrides affect every installed copy of the same app; the
+  page explains this when it finds multiple copies.
 - The real Settings page passes keyboard operation, pending-state feedback,
-  failure handling and narrow/wide layout checks.
+  failure handling and narrow/wide layout checks. Leaving the page safely ignores
+  a late response without touching the next page.
 - `tests/fixtures/app-permissions-flatpak.py` creates a temporary Flatpak user
   installation, verifies network isolation in the actual running sandbox, restores
   network access, and checks that unrelated file and environment permissions stay
-  intact. No installed personal app is modified.
+  intact. A second app build is installed over the first, and the denied network
+  permission still isolates the updated app. No installed personal app is modified.
 
 Before publishing this beta, extend review and controls with folder grants and
 portal permissions where a reliable supported interface exists. Test permissions
-across app upgrades, system/user installations and logout/login. Permissions such
+in actual system/user installations and across logout/login. Permissions such
 as the sound-server socket must not be presented as independent microphone and
 speaker switches when the backend grants them together.
 
