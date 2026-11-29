@@ -1,0 +1,169 @@
+import QtQuick
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: access
+    objectName: "appPermissions"
+    property var tone
+    property var apps: []
+    property var current: ({})
+    property bool busy: false
+    property string message: ""
+    property int revision: 0
+    spacing: 12
+    Layout.fillWidth: true
+
+    function folderLabel(value) {
+        const denied = value.startsWith("!")
+        const clean = value.replace(/^!/, "").replace(/:(ro|rw|create)$/, "")
+        const names = {"home": i18n("Home folder"), "host": i18n("All files"),
+            "host-os": i18n("System files"), "host-etc": i18n("System configuration"),
+            "xdg-desktop": i18n("Desktop"), "xdg-documents": i18n("Documents"),
+            "xdg-download": i18n("Downloads"), "xdg-music": i18n("Music"),
+            "xdg-pictures": i18n("Pictures"), "xdg-videos": i18n("Videos")}
+        const base = clean.split("/")[0]
+        const label = names[base] ? names[base] + clean.slice(base.length) : clean
+        if (denied) return i18n("Not shared: %1", label)
+        return value.endsWith(":ro") ? i18n("%1 (read only)", label) : i18n("%1 (read and write)", label)
+    }
+
+    function refresh() {
+        if (busy) return
+        busy = true
+        current = {}
+        const request = ++revision
+        sheet.ask("app-permissions", out => {
+            if (request !== access.revision) return
+            const result = sheet.json(out, {})
+            access.apps = result.ok ? result.apps : []
+            access.message = result.ok ? (access.apps.length ? "" : i18n("No Flatpak apps are installed."))
+                                      : i18n("App access could not be read. Try Refresh.")
+            access.busy = false
+        })
+    }
+    function select(app) {
+        if (busy) return
+        busy = true
+        current = {}
+        message = ""
+        const request = ++revision
+        sheet.ask("app-permissions review " + app.id + " " + app.installation, out => {
+            if (request !== access.revision) return
+            const result = sheet.json(out, {})
+            access.current = result.ok ? result : {}
+            access.message = result.ok ? "" : i18n("This app's access could not be read. Try Refresh.")
+            access.busy = false
+        })
+    }
+    function toggleNetwork() {
+        if (busy || !current.ok) return
+        busy = true
+        const request = ++revision
+        sheet.ask("app-permissions network " + current.id + " " + current.installation + " "
+                  + current.token + " " + (current.network ? "off" : "on"), out => {
+            if (request !== access.revision) return
+            const result = sheet.json(out, {})
+            if (result.ok) access.current = result
+            access.message = result.ok
+                ? (result.restartRequired ? i18n("Saved. Quit and reopen the app to apply this change.") : i18n("Already set."))
+                : result.problem === "changed" ? i18n("This app's permissions changed. Refresh before trying again.")
+                : i18n("The change could not be confirmed. Refresh to check the current access.")
+            access.busy = false
+        })
+    }
+    Component.onCompleted: refresh()
+    Component.onDestruction: revision++
+
+    SettingsControls.Caption { tone: access.tone; text: i18n("App access") }
+    SettingsControls.MaintenanceText {
+        tone: access.tone
+        text: i18n("Review Flatpak apps and control their direct network access. Other desktop apps do not use these sandbox controls.")
+        color: access.tone.dim
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        SettingsControls.Field {
+            id: search
+            tone: access.tone
+            hint: i18n("Find an app…")
+        }
+        SettingsControls.Pill {
+            tone: access.tone
+            text: i18n("Refresh")
+            enabledPill: !access.busy
+            onClicked: access.refresh()
+        }
+    }
+    SettingsControls.Card {
+        tone: access.tone
+        Repeater {
+            model: access.apps.filter(app => (app.name + " " + app.id).toLowerCase().includes(search.text.toLowerCase())).slice(0, 40)
+            SettingsControls.SettingRow {
+                id: appRow
+                required property var modelData
+                required property int index
+                tone: access.tone
+                title: modelData.name
+                detail: modelData.id + " · " + modelData.installation
+                divider: index > 0
+                tappable: !access.busy
+                checkable: true
+                checked: access.current.id === modelData.id && access.current.installation === modelData.installation
+                onTapped: access.select(modelData)
+                SettingsControls.Check { tone: access.tone; active: appRow.checked }
+            }
+        }
+    }
+    SettingsControls.MaintenanceText {
+        tone: access.tone
+        visible: access.apps.length > 40
+        text: i18n("Showing up to 40 matches. Use search to find another app.")
+        color: access.tone.dim
+    }
+    SettingsControls.MaintenanceText {
+        tone: access.tone
+        objectName: "appAccessMessage"
+        visible: access.busy || access.message !== ""
+        text: access.busy ? i18n("Checking app access…") : access.message
+        color: access.tone.ink
+        Accessible.role: Accessible.StaticText
+    }
+    SettingsControls.Card {
+        tone: access.tone
+        visible: access.current.ok === true
+        SettingsControls.SettingRow {
+            objectName: "appNetworkPermission"
+            tone: access.tone
+            title: i18n("Direct network access")
+            detail: i18n("For %1 in this account. Blocking access may stop online features from working.", access.current.name || "")
+            divider: false
+            tappable: !access.busy && access.current.ok === true
+            checkable: true
+            checked: access.current.network === true
+            onTapped: access.toggleNetwork()
+            SettingsControls.Switch { tone: access.tone; active: access.current.network === true }
+        }
+        SettingsControls.SettingRow {
+            tone: access.tone
+            title: i18n("Files shared with this app")
+            detail: (access.current.filesystems || []).map(value => access.folderLabel(value)).join("\n") || i18n("No additional folders shared directly. Files chosen through a file picker may still be available.")
+        }
+        SettingsControls.SettingRow {
+            tone: access.tone
+            title: i18n("Audio input and output")
+            detail: access.current.audio ? i18n("Direct sound-server access, including microphone recording") : i18n("No direct sound-server access")
+        }
+        SettingsControls.SettingRow {
+            tone: access.tone
+            title: i18n("Devices")
+            detail: (access.current.devices || []).join(", ") || i18n("No devices shared directly")
+        }
+        SettingsControls.SettingRow {
+            tone: access.tone
+            title: i18n("Desktop access")
+            detail: access.current.sessionBus ? i18n("Unfiltered access to this session's desktop services")
+                : access.current.legacyDisplay ? i18n("Can use the older X11 display connection, which can expose other X11 apps")
+                : i18n("No unfiltered desktop bus or X11 display access")
+        }
+    }
+}

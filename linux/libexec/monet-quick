@@ -11631,6 +11631,11 @@ def main(argv):
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     elif cmd == "phone-texts":
         subprocess.Popen(["kdeconnect-sms"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif cmd == "app-permissions":
+        shared = Path(DATADIR) / "monet" if Path(DATADIR).is_absolute() else Path(__file__).resolve().parents[1] / "share/monet"
+        sys.path.insert(0, str(shared))
+        from monet_runtime.app_permissions import dispatch
+        emit(dispatch(run, args))
     elif cmd == "privacy":
         emit(privacy_state())
     elif cmd == "wallet-status":

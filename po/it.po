@@ -15,7 +15,7 @@ msgstr ""
 msgid "Apps"
 msgstr "App"
 
-#: image/dock/MonetTaskOverflow.qml:95 linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:107
+#: image/dock/MonetTaskOverflow.qml:95 linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:107 linux/share/monet/settings-app/AppPermissions.qml:88
 msgid "Find an app…"
 msgstr ""
 
@@ -554,14 +554,14 @@ msgid ""
 "Choose which apps open when you sign in. Restoring an earlier session is separate; switching an app off here does not close it or change its saved work."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:98 linux/share/monet/settings-app/MonetSettings.qml:2809 linux/share/monet/settings-app/OutputOrder.qml:162
-#: linux/share/monet/settings-app/SettingsPasswords.qml:141 linux/share/monet/settings-app/SettingsRecovery.qml:92 linux/share/monet/settings-app/SettingsStorage.qml:83
-#: linux/share/monet/settings-app/SettingsUpdates.qml:223 linux/share/monet/settings-app/StorageDetails.qml:40 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AgentDetail.qml:75
-#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/FileShelf.qml:144 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:53 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/Music.qml:297
-#: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:162 linux/share/plasma/plasmoids/org.monet.storage/contents/ui/main.qml:79 linux/share/plasma/plasmoids/org.monet.weather/contents/ui/WeatherDetails.qml:296
-#: linux/libexec/monet-files-tools:834 linux/share/monet/utilities/fan_page.py:75 linux/share/monet/utilities/agent_page.py:56
-#: linux/share/monet/utilities/agent_page.py:73 linux/share/monet/utilities/ports.py:211 linux/share/monet/passwords/app.py:359
-#: linux/share/monet/passwords/app_fill.py:117 linux/share/monet/passwords/app_support_ui.py:41
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:98 linux/share/monet/settings-app/AppPermissions.qml:92 linux/share/monet/settings-app/MonetSettings.qml:2809
+#: linux/share/monet/settings-app/OutputOrder.qml:162 linux/share/monet/settings-app/SettingsPasswords.qml:141 linux/share/monet/settings-app/SettingsRecovery.qml:92
+#: linux/share/monet/settings-app/SettingsStorage.qml:83 linux/share/monet/settings-app/SettingsUpdates.qml:223 linux/share/monet/settings-app/StorageDetails.qml:40
+#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AgentDetail.qml:75 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/FileShelf.qml:144 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:53
+#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/Music.qml:297 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:162 linux/share/plasma/plasmoids/org.monet.storage/contents/ui/main.qml:79
+#: linux/share/plasma/plasmoids/org.monet.weather/contents/ui/WeatherDetails.qml:296 linux/libexec/monet-files-tools:834 linux/share/monet/utilities/fan_page.py:75
+#: linux/share/monet/utilities/agent_page.py:56 linux/share/monet/utilities/agent_page.py:73 linux/share/monet/utilities/ports.py:211
+#: linux/share/monet/passwords/app.py:359 linux/share/monet/passwords/app_fill.py:117 linux/share/monet/passwords/app_support_ui.py:41
 msgid "Refresh"
 msgstr ""
 
@@ -1439,7 +1439,7 @@ msgid "Windows executables"
 msgstr ""
 
 #: linux/share/monet/games/Games.qml:298 linux/share/monet/settings-app/MonetSettings.qml:1197 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/WindowsProgram.qml:78
-#: linux/libexec/monet-quick:11863
+#: linux/libexec/monet-quick:11868
 msgid "Monet couldn't switch to Windows."
 msgstr "Monet non è riuscito a passare a Windows."
 
@@ -2795,16 +2795,173 @@ msgid ""
 "Replace native battery, network, Bluetooth and sound controls on this bar. Your apps and pinned icons stay in place."
 msgstr ""
 
-#: linux/share/monet/panel/WidgetOptions.qml:187
+#: linux/share/monet/panel/WidgetOptions.qml:188
 msgid "Changes save automatically."
 msgstr ""
 
-#: linux/share/monet/panel/WidgetOptions.qml:187
+#: linux/share/monet/panel/WidgetOptions.qml:188
 msgid "This item has no additional settings."
 msgstr ""
 
 #: linux/share/monet/panel/WindowControls.qml:12
 msgid "Maximize or restore"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:19 linux/share/monet/utilities/monitor_readings.py:160
+msgid "Home folder"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:19
+msgid "All files"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:20
+msgid "System files"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:20
+msgid "System configuration"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:21 linux/share/monet/settings-app/SettingsStorage.qml:547 linux/share/monet/utilities/actions.py:131
+msgid "Desktop"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:21 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32 setup/monet_setup/app.py:60
+#: linux/libexec/monet-quick:9599
+msgid "Documents"
+msgstr "Documenti"
+
+#: linux/share/monet/settings-app/AppPermissions.qml:22 linux/share/monet/settings-app/SettingsStorage.qml:546 linux/share/monet/store-app/Downloads.qml:74
+#: linux/share/monet/store-app/Store.qml:191 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:35 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:171
+#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:185 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:1458
+msgid "Downloads"
+msgstr "Download"
+
+#: linux/share/monet/settings-app/AppPermissions.qml:22 linux/share/monet/settings-app/SettingsApps.qml:20 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:199
+#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:1208 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33 setup/monet_setup/app.py:62
+msgid "Music"
+msgstr "Musica"
+
+#: linux/share/monet/settings-app/AppPermissions.qml:23
+msgid "Pictures"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:23 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:46 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33
+msgid "Videos"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:26
+msgid "Not shared: %1"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:27
+msgid "%1 (read only)"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:27
+msgid "%1 (read and write)"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:39
+msgid "No Flatpak apps are installed."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:40
+msgid "App access could not be read. Try Refresh."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:54
+msgid "This app's access could not be read. Try Refresh."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:68
+msgid "Saved. Quit and reopen the app to apply this change."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:68
+msgid "Already set."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:69
+msgid "This app's permissions changed. Refresh before trying again."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:70
+msgid ""
+"The change could not be confirmed. Refresh to check the current access."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:77
+msgid "App access"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:80
+msgid ""
+"Review Flatpak apps and control their direct network access. Other desktop apps do not use these sandbox controls."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:120
+msgid "Showing up to 40 matches. Use search to find another app."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:127
+msgid "Checking app access…"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:137
+msgid "Direct network access"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:138
+msgid ""
+"For %1 in this account. Blocking access may stop online features from working."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:148
+msgid "Files shared with this app"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:149
+msgid ""
+"No additional folders shared directly. Files chosen through a file picker may still be available."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:153
+msgid "Audio input and output"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:154
+msgid "Direct sound-server access, including microphone recording"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:154
+msgid "No direct sound-server access"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:158
+msgid "Devices"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:159
+msgid "No devices shared directly"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:163
+msgid "Desktop access"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:164
+msgid "Unfiltered access to this session's desktop services"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:165
+msgid ""
+"Can use the older X11 display connection, which can expose other X11 apps"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:166
+msgid "No unfiltered desktop bus or X11 display access"
 msgstr ""
 
 #: linux/share/monet/settings-app/DisplayTest.qml:9 linux/share/monet/settings-app/SettingsDisplay.qml:166
@@ -2985,7 +3142,7 @@ msgid "privacy recent files history forget remember fingerprint finger"
 msgstr ""
 
 #: linux/share/monet/settings-app/MonetSettings.qml:283 linux/share/monet/settings-app/SettingsApps.qml:319 linux/share/monet/settings-app/SettingsPasswords.qml:21
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:61 linux/libexec/monet-quick:9538 linux/share/monet/passwords/app.py:304
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:62 linux/libexec/monet-quick:9538 linux/share/monet/passwords/app.py:304
 #: linux/share/monet/passwords/app.py:334 linux/share/monet/passwords/app.py:886
 msgid "Passwords"
 msgstr "Password"
@@ -4135,11 +4292,6 @@ msgstr "Email"
 #: linux/share/monet/settings-app/SettingsApps.qml:20 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32
 msgid "Folders"
 msgstr "Cartelle"
-
-#: linux/share/monet/settings-app/SettingsApps.qml:20 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:199 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:1208
-#: linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33 setup/monet_setup/app.py:62
-msgid "Music"
-msgstr "Musica"
 
 #: linux/share/monet/settings-app/SettingsApps.qml:21 setup/monet_setup/app.py:61
 msgid "Video"
@@ -5638,7 +5790,7 @@ msgstr "Le app compaiono qui dopo aver inviato una notifica."
 msgid "More notification settings…"
 msgstr "Altre impostazioni delle notifiche…"
 
-#: linux/share/monet/settings-app/SettingsPasswords.qml:22 linux/share/monet/settings-app/SettingsPrivacy.qml:62 linux/libexec/monet-quick:9538
+#: linux/share/monet/settings-app/SettingsPasswords.qml:22 linux/share/monet/settings-app/SettingsPrivacy.qml:63 linux/libexec/monet-quick:9538
 msgid "Saved logins, app access and vault unlocking"
 msgstr ""
 
@@ -5877,7 +6029,7 @@ msgstr "Fai squillare"
 msgid "Send a file…"
 msgstr "Invia un file…"
 
-#: linux/share/monet/settings-app/SettingsPhone.qml:109 linux/share/monet/settings-app/SettingsPrivacy.qml:104 linux/share/monet/utilities/agent_page.py:73
+#: linux/share/monet/settings-app/SettingsPhone.qml:109 linux/share/monet/settings-app/SettingsPrivacy.qml:105 linux/share/monet/utilities/agent_page.py:73
 msgid "Forget"
 msgstr "Dimentica"
 
@@ -6260,76 +6412,76 @@ msgstr "Altre impostazioni delle stampanti…"
 msgid "Who can get in, and what Monet remembers."
 msgstr "Chi può entrare, e cosa ricorda Monet."
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:44
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:45
 msgid "Fingerprint"
 msgstr "Impronta digitale"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:46
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:47
 msgid ""
 "Your finger unlocks the screen and says yes when Monet asks for your password"
 msgstr ""
 "Il tuo dito sblocca lo schermo e dice sì quando Monet chiede la tua password"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:47
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:48
 msgid ""
 "Set up a finger to unlock the screen and say yes when Monet asks for your password"
 msgstr ""
 "Configura un dito per sbloccare lo schermo e dire sì quando Monet chiede la tua password"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:51 linux/share/monet/settings-app/SettingsUsers.qml:146
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:52 linux/share/monet/settings-app/SettingsUsers.qml:146
 msgid "Change…"
 msgstr "Cambia…"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:51
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:52
 msgid "Set up…"
 msgstr "Configura…"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:65
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:66
 msgid "Open Passwords"
 msgstr ""
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:72
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:73
 msgid "What Monet remembers"
 msgstr "Cosa ricorda Monet"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:80
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:81
 msgid "Remember recent files"
 msgstr "Ricorda i file recenti"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:81
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:82
 msgid "Files and the menu show what you opened lately"
 msgstr "L'app File e il menu mostrano cosa hai aperto di recente"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:90
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:91
 msgid "Forget recent files"
 msgstr "Dimentica i file recenti"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:91
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:92
 msgid "The list of what you opened is cleared. Your files stay. Sure?"
 msgstr ""
 "L'elenco di ciò che hai aperto viene cancellato. I tuoi file restano. Confermi?"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:92
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:93
 msgid "Cleared. Your files are still there."
 msgstr "Cancellato. I tuoi file sono ancora lì."
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:93
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:94
 msgid "Clears the list, not the files"
 msgstr "Cancella l'elenco, non i file"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:99 linux/share/monet/settings-app/SettingsStorage.qml:524
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:100 linux/share/monet/settings-app/SettingsStorage.qml:524
 msgid "Keep it"
 msgstr "Non svuotare"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:104
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:105
 msgid "Forget…"
 msgstr "Dimentica…"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:122
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:123
 msgid "More lock screen settings…"
 msgstr "Altre impostazioni della schermata di blocco…"
 
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:127
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:128
 msgid "More recent files settings…"
 msgstr "Altre impostazioni dei file recenti…"
 
@@ -7313,16 +7465,6 @@ msgstr "Svuota per sempre"
 #: linux/share/monet/utilities/quick_actions.py:39
 msgid "Empty Trash"
 msgstr "Svuota cestino"
-
-#: linux/share/monet/settings-app/SettingsStorage.qml:546 linux/share/monet/store-app/Downloads.qml:74 linux/share/monet/store-app/Store.qml:191
-#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:35 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:171 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:185
-#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:1458
-msgid "Downloads"
-msgstr "Download"
-
-#: linux/share/monet/settings-app/SettingsStorage.qml:547 linux/share/monet/utilities/actions.py:131
-msgid "Desktop"
-msgstr ""
 
 #: linux/share/monet/settings-app/SettingsStorage.qml:559
 msgid ""
@@ -10046,10 +10188,6 @@ msgstr ""
 msgid "Images"
 msgstr ""
 
-#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:46 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33
-msgid "Videos"
-msgstr ""
-
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:81
 msgid "Add to file shelf"
 msgstr ""
@@ -11359,10 +11497,6 @@ msgstr "App che riproducono audio"
 #: linux/share/plasma/plasmoids/org.monet.sound/contents/ui/main.qml:664 linux/share/monet/utilities/actions.py:91
 msgid "Sound settings…"
 msgstr "Impostazioni audio…"
-
-#: linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32 setup/monet_setup/app.py:60 linux/libexec/monet-quick:9599
-msgid "Documents"
-msgstr "Documenti"
 
 #: linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32 linux/libexec/monet-quick:9597
 msgid "Archives"
@@ -13999,11 +14133,11 @@ msgstr ""
 msgid "Couldn't check phones. Try again."
 msgstr ""
 
-#: linux/libexec/monet-quick:11859
+#: linux/libexec/monet-quick:11864
 msgid "Windows can't get this program this time."
 msgstr "Windows non può ricevere questo programma questa volta."
 
-#: linux/libexec/monet-quick:11904
+#: linux/libexec/monet-quick:11909
 msgid "This PC"
 msgstr ""
 
@@ -14873,10 +15007,6 @@ msgstr ""
 
 #: linux/share/monet/utilities/monitor_readings.py:158
 msgid "System disk"
-msgstr ""
-
-#: linux/share/monet/utilities/monitor_readings.py:160
-msgid "Home folder"
 msgstr ""
 
 #: linux/share/monet/utilities/wallpapers.py:73

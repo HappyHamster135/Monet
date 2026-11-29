@@ -32,6 +32,7 @@ ColumnLayout {
         text: i18n("Privacy")
         detail: i18n("Who can get in, and what Monet remembers.")
     }
+    AppPermissions { tone: look }
     SettingsControls.Card {
         tone: look
         visible: !!sheet.privacyInfo.fingerprint
