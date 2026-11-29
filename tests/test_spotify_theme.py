@@ -345,7 +345,7 @@ class NativeBridge(unittest.TestCase):
             self.assertEqual(self.request(path='/media/read', headers=renderer, body=payload), 403)
             self.assertEqual(self.request(path='/media/reply', headers=host, body='{}'), 403)
             self.assertEqual(self.request(path='/media/reply', headers=renderer, body='[]'), 400)
-            self.assertEqual(self.request(path='/media/reply', headers=renderer, body='x' * (512 * 1024 + 1)), 400)
+            self.assertEqual(self.request(path='/media/reply', headers=dict(renderer, **{'Content-Length': str(512 * 1024 + 1)}), body=''), 400)
         self.assertEqual(self.request(headers=self.authorized()), 204)
 
     def test_slow_annotations_do_not_block_window_movement(self):

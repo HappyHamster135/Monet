@@ -134,7 +134,7 @@ with private_session() as env:
             time.sleep(.1)
         else: raise AssertionError('Private panel did not start')
         time.sleep(.5)
-        evaluate('var p=panelById('+str(ids[0][0])+');p.addWidget("org.monet.sound");p.addWidget("org.monet.clock");')
+        evaluate('var p=panelById('+str(ids[0][0])+');p.addWidget("org.monet.sound");p.addWidget("org.monet.battery");')
         helper=Path(env['HOME'])/'.local/libexec/monet-desktop-preview/layout-editor/monet-quick'
         result=subprocess.run([str(helper),'panel-items',str(ids[0][0]),'edit',str(ids[0][1])],env=env,capture_output=True,text=True,timeout=20)
         assert result.returncode==0 and json.loads(result.stdout)['ok'], result.stdout+result.stderr
@@ -164,7 +164,7 @@ with private_session() as env:
             return json.loads(evaluate('print(JSON.stringify(panelById('+str(ids[0][0])+').widgets().sort((a,b)=>a.index-b.index).map(w=>w.id)))'))
         original = order()
         sound = next(r for r in rows if r['plugin']=='org.monet.sound')
-        clock = next(r for r in rows if r['plugin']=='org.monet.clock')
+        clock = next(r for r in rows if r['plugin']=='org.monet.battery')
         pointer.point(sound['x']+sound['width']/2,sound['y']+sound['height']/2); time.sleep(.1); pointer.button(True)
         start=sound['x']+sound['width']/2; finish=clock['x']+clock['width']-4
         for step in range(1,13):

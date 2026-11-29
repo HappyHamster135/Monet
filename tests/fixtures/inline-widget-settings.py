@@ -54,7 +54,7 @@ ColumnLayout {
         module = imports/'org/monet/panel'; module.mkdir(parents=True)
         for name in ('qmldir', 'libmonetpanelplugin.so'): shutil.copyfile(bundle/name, module/name)
         env['MONET_INLINE_SETTINGS_QML'] = str(imports)
-    command = [binary, str(ROOT/'linux/share/monet/panel/WidgetOptions.qml'), str(output)]
+    command = [binary, os.environ.get('MONET_INLINE_SETTINGS_SOURCE', str(ROOT/'linux/share/monet/panel/WidgetOptions.qml')), str(output)]
     if os.environ.get('MONET_INLINE_SETTINGS_DEBUG'):
         command = ['gdb', '--return-child-result', '--batch', '-ex', 'set debuginfod enabled off', '-ex', 'run', '-ex', 'bt 16', '--args', *command]
     # Real tray applets include Klipper, whose native clipboard backend cannot

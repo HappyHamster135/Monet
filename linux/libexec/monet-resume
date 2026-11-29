@@ -300,7 +300,10 @@ def with_preferred_placements(frames):
     """Keep temporary screen fitting out of restart preferences, without changing the live snapshot."""
     if not frames:
         return frames
-    from PySide6.QtCore import QSettings
+    try:
+        from PySide6.QtCore import QSettings
+    except ImportError:
+        return frames  # Preserve observed geometry when the optional preference reader is unavailable.
     path = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "monet/window-placements.conf"
     history = QSettings(str(path), QSettings.IniFormat)
     history.sync()

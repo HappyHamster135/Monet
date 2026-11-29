@@ -116,7 +116,7 @@ ColumnLayout {
             }
             Connections {
                 target: wrapper.Window.window
-                function onActiveFocusItemChanged() { Qt.callLater(wrapper.revealFocus) }
+                function onActiveFocusItemChanged() { if (wrapper) Qt.callLater(wrapper.revealFocus) }
             }
             contentItem: Item {
                 clip: true
@@ -171,7 +171,8 @@ ColumnLayout {
     }
     Item {
         Layout.fillWidth: true; Layout.minimumWidth: 0
-        Layout.preferredHeight: options.page ? 520 : 0
+        visible: options.categories.length > 0
+        Layout.preferredHeight: 520
         clip: true
         Kirigami.ApplicationItem {
             id: applicationHost

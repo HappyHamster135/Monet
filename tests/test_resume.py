@@ -96,7 +96,10 @@ URL=file:///home/j/already-closed.txt
             script.assert_not_called()
 
     def test_checkpoint_retains_preferred_bounds_only_for_the_exact_fitted_window(self):
-        from PySide6.QtCore import QSettings
+        try:
+            from PySide6.QtCore import QSettings
+        except ImportError:
+            self.skipTest("requires PySide6")
         frame = {"app": "example.desktop", "id": "window-id", "screen": "display",
                  "rect": {"x": 0, "y": 0, "width": 853, "height": 533}}
         preference = {"x": 120, "y": 80, "width": 900, "height": 610,

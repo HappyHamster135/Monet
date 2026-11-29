@@ -353,7 +353,7 @@ def performance_history(render=False):
         # neither the host display nor a GPU device is needed.
         import select
         read_fd, write_fd = os.pipe()
-        display = subprocess.Popen(["Xvfb", "-displayfd", str(write_fd), "-screen", "0", "800x600x24",
+        display = subprocess.Popen(["Xvfb", "-displayfd", str(write_fd), "-noreset", "-screen", "0", "800x600x24",
                                     "-nolisten", "tcp"], pass_fds=(write_fd,))
         os.close(write_fd)
         try:

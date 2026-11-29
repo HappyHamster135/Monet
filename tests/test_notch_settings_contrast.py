@@ -4,11 +4,14 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'linux/share/monet/utilities'))
-from PySide6.QtGui import QPalette
-from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
-from notch_settings_style import apply_style
-from shortcut_capture import ShortcutCapture
+try:
+    from PySide6.QtGui import QPalette
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
+    from notch_settings_style import apply_style
+    from shortcut_capture import ShortcutCapture
+except ImportError as error:
+    raise unittest.SkipTest("requires PySide6 and the desktop runtime") from error
 
 
 def luminance(color):

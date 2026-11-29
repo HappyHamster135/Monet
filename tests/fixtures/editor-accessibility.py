@@ -97,14 +97,27 @@ with private_session() as env, patch.dict(os.environ, env, clear=True):
                     pass
             return rows
 
+        def named(root, name, role=None):
+            # Finding a control does not need every node's bounds and complete
+            # state set. Those expensive cross-process reads belong to receipts.
+            stack = [root]
+            visited = 0
+            while stack and visited < 2000:
+                node = stack.pop(); visited += 1
+                try:
+                    if node.name == name and (role is None or node.getRoleName() == role):
+                        if node.getState().contains(pyatspi.STATE_SHOWING):
+                            return node
+                    stack.extend(node[i] for i in reversed(range(min(node.childCount, 300))))
+                except Exception:
+                    continue
+            return None
+
         def find(name, role=None):
-            all_nodes = nodes()
-            frame = next((n for n, r in all_nodes if r['name'] == 'Desktop layout' and r['role'] == 'frame'), None)
+            frame = named(desktop, 'Desktop layout', 'frame')
             if name == 'Desktop layout' and role == 'frame':
                 return frame
-            if frame is None:
-                return None
-            return next((n for n, r in nodes(frame) if r['name'] == name and (role is None or r['role'] == role)), None)
+            return named(frame, name, role) if frame is not None else None
         time.sleep(1)
         (output / 'early-tree.json').write_text(json.dumps([r for n, r in nodes()], indent=2))
         wait(lambda: find('Saved layouts'), 'Editor did not appear to AT-SPI')

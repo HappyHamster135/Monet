@@ -1,9 +1,12 @@
 """Only standalone notch hosts avoid reserving the desktop's top edge."""
 from pathlib import Path
 import unittest
-from PySide6.QtCore import QObject, QUrl
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtQml import QQmlComponent, QQmlEngine
+try:
+    from PySide6.QtCore import QObject, QUrl
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtQml import QQmlComponent, QQmlEngine
+except ImportError as error:
+    raise unittest.SkipTest("requires PySide6 and the desktop runtime") from error
 
 UI=Path(__file__).resolve().parents[1]/'linux/share/plasma/plasmoids/org.monet.notch/contents/ui'
 

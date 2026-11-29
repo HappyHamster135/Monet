@@ -4,12 +4,15 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch, MagicMock
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'linux/share/monet/utilities'))
-from PySide6.QtCore import Qt, QPoint, QPointF, QSettings
-from PySide6.QtGui import QKeySequence, QWheelEvent
-from PySide6.QtWidgets import QApplication
-from PySide6.QtTest import QTest
-from shortcut_capture import ShortcutCapture
-import pointer_shortcuts as pointer
+try:
+    from PySide6.QtCore import Qt, QPoint, QPointF, QSettings
+    from PySide6.QtGui import QKeySequence, QWheelEvent
+    from PySide6.QtWidgets import QApplication
+    from PySide6.QtTest import QTest
+    from shortcut_capture import ShortcutCapture
+    import pointer_shortcuts as pointer
+except ImportError as error:
+    raise unittest.SkipTest("requires PySide6 and the desktop runtime") from error
 
 
 class Capture(unittest.TestCase):
