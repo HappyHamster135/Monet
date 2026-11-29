@@ -11,7 +11,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.test import private_session, stop
+from tools.test import private_session, private_plasmashell, stop
 from wayland_pointer import Pointer
 
 output = Path(sys.argv[1]).resolve(); output.mkdir(parents=True, exist_ok=True)
@@ -86,7 +86,7 @@ with private_session() as env:
         until(lambda:Path(env['XDG_RUNTIME_DIR'],'monet-crowding').exists(),'Private display did not start')
         env.update(QT_QPA_PLATFORM='wayland',WAYLAND_DISPLAY='monet-crowding')
         launch(['/usr/libexec/kactivitymanagerd'])
-        shell=launch(['plasmashell','--no-respawn'])
+        shell=launch([private_plasmashell(env),'--no-respawn'])
         until(lambda: state('panels().length')==1,'Panel did not start')
         probe=state('panels()[0].widgets("org.monet.fixture.crowding")[0].id')
         serial=0

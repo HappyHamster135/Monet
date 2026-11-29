@@ -3,7 +3,7 @@ import json, os, pathlib, runpy, shutil, subprocess, sys, time
 from unittest.mock import patch
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / 'tests/fixtures')]
-from tools.test import private_session, stop
+from tools.test import private_session, private_plasmashell, stop
 from wayland_pointer import Pointer
 output = pathlib.Path(sys.argv[1])
 output.mkdir(parents=True, exist_ok=True)
@@ -69,7 +69,7 @@ with private_session() as env, patch.dict(os.environ, env, clear=True):
         # is recorded in its debug log without playing sound on the host.
         reader = launch(['orca', '--debug-file', str(output / 'orca.log')])
         launch(['/usr/libexec/kactivitymanagerd'])
-        shell = launch(['plasmashell', '--no-respawn'])
+        shell = launch([private_plasmashell(env), '--no-respawn'])
         ids = json.loads(wait(lambda: evaluate('print(JSON.stringify([].concat.apply([],panels().map(p=>p.widgets("org.monet.quick").map(w=>[p.id,w.id])))))'), 'No panel'))
         ids = wait(lambda: json.loads(evaluate('print(JSON.stringify([].concat.apply([],panels().map(p=>p.widgets("org.monet.quick").map(w=>[p.id,w.id])))))') or '[]'), 'No quick control')
         helper = home / '.local/libexec/monet-desktop-preview/layout-editor/monet-quick'

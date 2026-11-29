@@ -60,8 +60,8 @@ def wait(check,description):
         if value: return value
         time.sleep(.05)
     raise AssertionError(description+'\n'+str([(n.name,n.getRoleName()) for n in nodes(root) if n.name]))
-def press(name,role=None):
-    node=wait(lambda:find(name,role),'Missing '+name)
+def press(name,role=None,node=None):
+    node=node or wait(lambda:find(name,role),'Missing '+name)
     actions=node.queryAction()
     names=[actions.getName(i) for i in range(actions.nActions)]
     print('PRESS',name,names,flush=True)
@@ -69,33 +69,39 @@ def press(name,role=None):
     if index is not None: assert actions.doAction(index), (name,names)
     else:
         bounds=node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+        print('POINTER',name,list(bounds),flush=True)
         subprocess.run(['xdotool','mousemove',str(bounds.x+bounds.width//2),str(bounds.y+bounds.height//2),'click','1'],check=True)
     time.sleep(.3)
-def has_graphics_header():
+def graphics_header():
     expected = ['CPU', 'Memory', 'Graphics', 'Download']
     rows = {}
     for node in nodes(root):
         if node.name in expected and node.getRoleName() == 'label' and node.getState().contains(pyatspi.STATE_SHOWING):
             bounds = node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
-            rows.setdefault(bounds.y, []).append((bounds.x, node.name))
-    return any([name for _, name in sorted(row)] == expected for row in rows.values())
+            rows.setdefault(bounds.y, []).append((bounds.x, node.name, node))
+    for row in rows.values():
+        if [name for _, name, _ in sorted(row, key=lambda entry: entry[0])] == expected:
+            return {name: node for _, name, node in row}
 
 wait(lambda:find('Applications','list item'),'Applications page missing')
 assert not find('Graphics','list item'), 'Unexpected duplicate sidebar entry'
 for page in ('Applications', 'Processes'):
     press(page,'list item')
-    wait(has_graphics_header, page+' is missing Graphics beside Memory in the table header')
+    wait(graphics_header, page+' is missing Graphics beside Memory in the table header')
     for heading in ('Graphics', 'Memory', 'Memory'):
-        press(heading,'label')
-        assert has_graphics_header(), page+' headers shifted after sorting by '+heading
-        # A double-click opens Configure Columns. These are independent sort
-        # actions, so do not let a fast accessibility runner combine them.
+        headers = wait(graphics_header, 'The table header is not ready')
+        press(heading,'label',node=headers[heading])
+        assert graphics_header(), page+' headers shifted after sorting by '+heading
+        # Use the real table's headings, not another same-named label, and
+        # allow each independent sort action to settle before the next input.
         time.sleep(.5)
 press('Performance','list item')
 if not find('Edit Page','button'): press('More Actions','push button menu')
 press('Edit Page')
 wait(lambda:find('Add row','button'),'Editor help actions are missing')
 press('Configure chart','button')
+press('Chart preset','combo box')
+press('Network traffic')
 press('Chart preset','combo box')
 press('CPU workload')
 press('Save Changes','button')
@@ -109,6 +115,16 @@ print('NATIVE_EDITOR_OK',flush=True)
             assert (backup/'pages/my-old.page').read_text()=='old customized page'
             page = profile/'monet-performance.page'
             assert 'cpu/all/usage' in page.read_text(), page.read_text()
+            import configparser
+            saved = configparser.ConfigParser()
+            saved.optionxform = str
+            saved.read(page)
+            colors = dict(saved['Face-monet-performance][SensorColors'])
+            for sensor in ('cpu/all/usage', 'network/all/download', 'network/all/upload'):
+                channels = colors.get(sensor, '').split(',')
+                assert len(channels) in (3, 4) and all(channel.isdigit() and 0 <= int(channel) <= 255
+                                                     for channel in channels), colors
+            assert colors['network/all/download'] != colors['network/all/upload'], colors
             before = page.read_bytes()
             stop(app); children.remove(app)
             app = start([str(helpers/'plasma-systemmonitor')], 'restart.log')

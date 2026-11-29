@@ -56,6 +56,19 @@ class Coverage(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "linux", "Linux process and bus isolation")
 class Isolation(unittest.TestCase):
+    def test_private_shell_keeps_binary_and_subprocess_execution(self):
+        import shutil
+        with runner.private_session() as env:
+            source = shutil.which('bash')
+            with patch.object(runner.shutil, 'which', return_value=source):
+                binary = runner.private_plasmashell(env)
+                self.assertEqual(Path(binary).read_bytes(), Path(source).read_bytes())
+                subprocess.run([binary, '-c', '/usr/bin/true'], env=env, check=True, timeout=5)
+            self.assertEqual(runner.private_plasmashell(env), binary)
+            with self.assertRaisesRegex(RuntimeError, 'disposable test home'):
+                runner.private_plasmashell(dict(env, HOME='/tmp'))
+        self.assertFalse(Path(binary).exists())
+
     def test_private_bus_cannot_activate_the_desktop_vault_or_portal(self):
         with runner.private_session() as env:
             folder = Path(env["MONET_PHONE_WINDOW_ROOT"])

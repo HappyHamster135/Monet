@@ -13,7 +13,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.test import private_session, stop
+from tools.test import private_session, private_plasmashell, stop
 
 output = Path(sys.argv[1]).resolve()
 output.mkdir(parents=True, exist_ok=True)
@@ -124,7 +124,7 @@ with private_session() as env:
         else: raise AssertionError('Private display did not start')
         env.update(QT_QPA_PLATFORM='wayland', WAYLAND_DISPLAY='monet-inline-test')
         launch(['/usr/libexec/kactivitymanagerd'])
-        shell=launch(['plasmashell','--no-respawn'])
+        shell=launch([private_plasmashell(env),'--no-respawn'])
         for _ in range(100):
             assert shell.poll() is None, 'Private Plasma stopped during startup'
             try:

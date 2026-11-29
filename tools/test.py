@@ -15,6 +15,29 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def private_plasmashell(env):
+    """Run the real Plasma binary without inheriting the runner's host profile.
+
+    Ubuntu AppArmor attaches its /usr/bin/plasmashell profile even inside a
+    Fedora container. With no-new-privileges, that profile denies every child
+    exec (including /usr/bin/true). A byte-identical private copy avoids this
+    host-only path attachment, while preserving the container's restrictions.
+    Never use this helper for the installed desktop.
+    """
+    root = Path(env['MONET_PHONE_WINDOW_ROOT']).resolve()
+    home = Path(env['HOME']).resolve()
+    if not root.name.startswith('monet-tests-') or home != root / 'home':
+        raise RuntimeError('Plasma fixture requires a disposable test home')
+    binary = home / 'plasmashell'
+    if not binary.exists():
+        source = shutil.which('plasmashell')
+        if not source:
+            raise RuntimeError('Native Plasma is required for this fixture')
+        shutil.copyfile(source, binary)
+        binary.chmod(0o700)
+    return str(binary)
+
+
 def stop(process):
     """Also stop service/Qt children which outlive a test or a timed-out module."""
     if sys.platform == "linux":
