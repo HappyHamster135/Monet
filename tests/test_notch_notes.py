@@ -179,6 +179,7 @@ C.Control {
         wait(lambda: bus.interface().isServiceRegistered('org.monet.Utilities').value())
         view, root = self.scene('''
     Monet.PadModel { id: pads; objectName: "livePads"; shown: true }
+    readonly property bool padBusy: !!pads.pending
     Monet.Scratchpad { anchors.fill: parent; pads: pads }
 ''')
         pads = root.findChild(QObject, 'livePads')
@@ -186,12 +187,14 @@ C.Control {
         first = pads.property('ident')
         pads.edit('Words kept before changing tabs')
         pads.select('new', '')
-        wait(lambda: pads.property('ident') != first and not pads.property('switching'))
+        wait(lambda: pads.property('ident') != first and not pads.property('switching') and not root.property('padBusy'))
         pads.select('select', first)
-        wait(lambda: pads.property('ident') == first and not pads.property('switching'))
+        wait(lambda: pads.property('ident') == first and not pads.property('switching') and not root.property('padBusy'))
         self.assertEqual(pads.property('draft'), 'Words kept before changing tabs')
         pads.manage('rename', 'Studio')
-        wait(lambda: any(row['name'] == 'Studio' for row in pads.property('choices').toVariant()))
+        # The UI disables destructive actions until the rename's change signal
+        # has finished refreshing. Match that readiness before simulating a click.
+        wait(lambda: not root.property('padBusy') and any(row['name'] == 'Studio' for row in pads.property('choices').toVariant()))
         # A second editor commits while this editor still displays the earlier revision.
         other = Pads(QSettings('Monet', 'Utilities'))
         self.addCleanup(lambda: other.db.close())
