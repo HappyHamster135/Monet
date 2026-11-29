@@ -163,7 +163,11 @@ with private_session() as env:
                 key(3)  # Search 2: the pinned second app precedes app 12.
                 until(lambda: report()['popup']['rows'][0]['title']=='Crowding app 2','Pinned app search failed')
                 key(108);key(28)
-                until(lambda: any(w['caption']=='monet-crowding-2' for w in windows()),'Pinned app did not launch')
+                try:
+                    until(lambda: any(w['caption']=='monet-crowding-2' for w in windows()),'Pinned app did not launch')
+                except AssertionError:
+                    print(json.dumps(dict(panel=report(), windows=windows()),indent=2),flush=True)
+                    raise
             else:
                 assert current['viewport']['rect']['width']>=24, ('Unreachable apps',scale,current['viewport'])
         print('Crowded panel fits through scaling; compact Apps exposes all pins and grouped windows, search, activation and Escape pass')

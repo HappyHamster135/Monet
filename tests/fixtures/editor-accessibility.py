@@ -45,6 +45,9 @@ with private_session() as env, patch.dict(os.environ, env, clear=True):
         files = install['editor_plan'](share)
         files.update(install['panel_editor_preview_plan'](pathlib.Path(os.environ['MONET_PANEL_EDITOR_BUNDLE'])))
         install['apply'](files)
+        model = data / 'monet-desktop-preview/editor/monet/panel/PanelItemsModel.qml'
+        model.write_text(model.read_text().replace('model.busy = false',
+            'console.warn("MONET_ITEMS_RESULT " + source + " " + JSON.stringify(data)); model.busy = false'))
         look = data / 'plasma/look-and-feel/org.monet.fixture.desktop'
         (look / 'contents/layouts').mkdir(parents=True)
         (look / 'metadata.json').write_text(json.dumps({'KPackageStructure': 'Plasma/LookAndFeel', 'KPlugin': {'Id': 'org.monet.fixture.desktop', 'Name': 'Editor fixture', 'Version': '1.0', 'License': 'MIT'}}))
@@ -149,7 +152,8 @@ with private_session() as env, patch.dict(os.environ, env, clear=True):
         def selected(name):
             node = find(name, 'page tab')
             return node and node.getState().contains(pyatspi.STATE_SELECTED)
-        assert selected('Taskbar') and selected('Items') and selected('Quick Settings')
+        wait(lambda: selected('Taskbar') and selected('Items') and selected('Quick Settings'),
+             'Initial requested selection did not reach the editor')
         activate('Sound', 'page tab')
         wait(lambda: selected('Sound'), 'Sound selection not exposed')
         name = 'Show volume percentage beside the icon'

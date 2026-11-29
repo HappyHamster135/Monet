@@ -100,6 +100,13 @@ with private_session() as env:
     }
 """
         drag_area.write_text(source[:source.rfind('}')] + timer + '}\n')
+        model = picker.with_name('PanelItemsModel.qml')
+        model.write_text(model.read_text().replace('model.busy = false',
+            'console.warn("MONET_ITEMS_RESULT " + source + " " + JSON.stringify(data)); model.busy = false'))
+        drag_area.write_text(drag_area.read_text().replace('onReleased: mouse => {',
+            'onReleased: mouse => { console.warn("MONET_DRAG_RELEASE", mouse.x, mouse.y, moving, JSON.stringify(destination));')
+            .replace('onCanceled: if (!settling) reset()',
+                'onCanceled: { console.warn("MONET_DRAG_CANCEL", moving, settling); if (!settling) reset() }'))
         if os.environ.get('MONET_EDITOR_TRACE'):
             private = Path(env['XDG_DATA_HOME'])/'monet-desktop-preview/editor/monet/panel'
             for name, old, new in (

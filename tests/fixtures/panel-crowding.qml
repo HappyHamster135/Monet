@@ -30,11 +30,14 @@ PlasmoidItem {
         const popup = tasks?.monetAppsPopup
         const popupItems = popup ? descendants(popup.mainItem) : []
         const list = popupItems.find(n=>n.objectName==="monetAppsList")
+        const search = popupItems.find(n=>n.objectName==="monetAppsSearch")
         Plasmoid.configuration.report = JSON.stringify({serial:Plasmoid.configuration.request, width:probe.Window.window.width,
             height:probe.Window.window.height, items:rows, overflow:tasks?.monetOverflow || false,
             compact:tasks?.monetCompactOverflow || false,
             popup:popup ? {visible:popup.visible, active:popup.active, width:popup.width, height:popup.height,
-                rows:popup.rows.map(n=>({title:n.title,name:n.name,active:n.active})), index:list?.currentIndex} : null,
+                rows:popup.rows.map(n=>({title:n.title,name:n.name,active:n.active,launch:n.launch,url:n.url})),
+                index:list?.currentIndex, currentItem:!!list?.currentItem, listFocus:list?.activeFocus,
+                search:search?.text, searchFocus:search?.activeFocus, launchStates:tasks?.monetLauncher?.states} : null,
             viewport:viewport ? {rect:rect(viewport), offset:viewport.contentX, contentWidth:viewport.contentWidth, clip:viewport.clip} : null,
             buttons:buttons.map(n=>({name:n.objectName,enabled:n.enabled,visible:n.visible,rect:rect(n)})),
             tasks:children.filter(n=>n.inPopup===false && n.index>=0).map(n=>({appId:n.appId,index:n.index,rect:rect(n)}))})
