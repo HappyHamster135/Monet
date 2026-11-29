@@ -32,11 +32,12 @@ Verification on 29 November 2026:
   intact. A second app build is installed over the first, and the denied network
   permission still isolates the updated app. No installed personal app is modified.
 
-Before publishing this beta, extend review and controls with folder grants and
-portal permissions where a reliable supported interface exists. Test permissions
-in actual system/user installations and across logout/login. Permissions such
-as the sound-server socket must not be presented as independent microphone and
-speaker switches when the backend grants them together.
+This beta's editable permission is network access. Folder grants and portal
+permission editing are follow-up work, not advertised controls in this release.
+Qualification must check actual system/user installations and persistence across
+sign-in and OS updates. Permissions such as the sound-server socket must not be
+presented as independent microphone and speaker switches when the backend grants
+them together.
 
 ## Guided restore
 
@@ -108,9 +109,9 @@ multi-page PDF controls are not part of this first beta implementation.
   personal files are changed by the fixture.
 - Device failure/authentication, unavailable dependencies, stale state and
   unconfirmed success have focused backend tests. Physical printer/scanner
-  compatibility, provider credential dialogs and actual suspend/resume still
-  need hardware/provider qualification before publication. A private virtual
-  device pass does not certify all hardware or a full clean OS installation.
+  compatibility, provider credential dialogs and hardware suspend/resume are
+  outside this virtual qualification. The beta notes must retain that coverage
+  limit; a private virtual device pass does not certify those paths or devices.
 
 Local installation uses `tools/install-desktop-preview.py --settings --apply`.
 It backs up changed files with a restore receipt, updates only Settings and its
@@ -123,8 +124,38 @@ local development preview, not a published beta or an OS-image upgrade.
 
 ## Release gates
 
-Run the complete general and required desktop suites, package sanity checks and
-a disposable update/reboot/rollback round trip. Verify that the beta update leaves
-Spotify customizations, personal files, panel layouts and saved permissions intact.
-Document hardware coverage separately from simulated tests. Publish through the
-beta workflow only after those checks pass; do not move stable image tags.
+The development branch runs the complete general and required desktop suites,
+Rust tests and lint, Linux packaging, native Windows checks and Windows packaging.
+The desktop job also runs the real isolated NetworkManager/WireGuard, CUPS/IPP,
+SANE and fresh-account restore fixture, and retains its JSON receipt. These device
+checks run without the host's bus, home, network or devices.
+
+Build both OS variants from the same immutable source snapshot. In a disposable
+VM, start with the published 0.9.9 image, sign in, install the unpublished candidate,
+reboot and verify its installed controls. Reboot again, then use Monet's own
+rollback helper and verify the return to the exact 0.9.9 image digest. Keep Secure
+Boot and SELinux enabled. A local OCI archive supplies the unpublished candidate;
+the production beta tag and signing/publishing steps remain in the release workflow.
+
+`tests/fixtures/release-preservation.py` adds repeatable state checks to that VM.
+It requires root, an explicit opt-in, the qualification marker, virtualization and
+the dedicated `beta` account. Seed it only on the old release with the test Flatpak
+runtime installed and at least one real saved desktop layout. Check it after each
+sign-in, update and rollback. It launches copies of a fixture app in both actual
+user and system Flatpak installations, verifies denied network access and retained
+file/environment permissions, and checks hashes, ownership and modes of personal
+files, Spotify theme preferences and saved layouts. The live Plasma preservation
+check additionally verifies panel/widget identities, notch preferences, pins and
+the custom shortcut.
+
+Run the opt-in `tests.test_update_schedule.NativeRetry` checks in that VM's user
+manager to cover transient-service recovery, bounded retries, metered-network
+changes and disabling automatic updates. No real update is launched by this fixture.
+Disable the disposable VM's automatic update timer while testing an unpublished
+OCI candidate, so a scheduled check cannot contend with the deliberate transaction.
+
+Local build logs, source manifest and machine-readable qualification receipts are
+kept in `target/release0991/`. A passing older commit does not qualify later runtime
+changes. Publish through the beta workflow only after the source, package and VM
+checks pass; do not move stable image tags. Physical-device and provider coverage
+remains explicitly limited as described above.

@@ -12,6 +12,8 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 - **Connect your VPN.** Settings → Internet lists saved VPNs, confirms connection changes and imports OpenVPN or WireGuard profiles. Imports stay disconnected until you choose Connect; the desktop handles credentials.
 - **Print and scan from Settings.** Discover and set up driverless IPP printers, send a test page, select a default and cancel your waiting jobs. Find SANE-compatible scanners and save a single page as PNG at 150 or 300 dpi, with cancellation and protection for existing files.
 
+Beta scope: app permissions other than network access are review-only. Scanning is single-page PNG; use Advanced for printer-specific setup. Virtual device tests do not certify physical printer/scanner compatibility, VPN provider login dialogs or hardware sleep/wake. See the [beta qualification notes](docs/RELEASE-0.9.9-1.md) for coverage and restore limits.
+
 ### New in 0.9.9: Your taskbar, your controls
 
 - **Lyrics and what’s next in the notch.** Spotify now shares its timed lyrics and actual upcoming queue with the notch. Other music players can use lyric lookup when track details are available, alongside their own shared lyrics and song/video queues.
