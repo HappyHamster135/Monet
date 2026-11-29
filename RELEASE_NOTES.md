@@ -2,6 +2,13 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 
 **Start here: [Install Monet](https://github.com/HappyHamster135/Monet/blob/HEAD/docs/INSTALL.md)**
 
+### New in 0.9.9-1: App access controls
+
+- **Review an app’s access.** Open Settings → Privacy → App access to see the network, file, audio and device access granted to installed Flatpak apps. Ordinary desktop apps are clearly identified as outside these sandbox controls.
+- **Choose which apps can use the network.** Allow or turn off network access for an individual Flatpak app in your account. Quit and reopen the app for the change to take effect.
+- **Keep your other permissions.** Changing network access preserves existing folder grants and other overrides, including after an app update. The page checks the saved result before reporting success.
+- **Find the app you need.** Search installed apps or move through the list with the keyboard. Separate installations are identified, and the page explains when an account-level change affects multiple copies of the same app.
+
 ### New in 0.9.9: Your taskbar, your controls
 
 - **Lyrics and what’s next in the notch.** Spotify now shares its timed lyrics and actual upcoming queue with the notch. Other music players can use lyric lookup when track details are available, alongside their own shared lyrics and song/video queues.
