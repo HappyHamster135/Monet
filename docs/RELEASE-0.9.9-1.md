@@ -23,7 +23,9 @@ Verification on 29 November 2026:
   page explains this when it finds multiple copies.
 - The real Settings page passes keyboard operation, pending-state feedback,
   failure handling and narrow/wide layout checks. Leaving the page safely ignores
-  a late response without touching the next page.
+  a late response without touching the next page. The bounded app list keeps
+  permission controls close by and supports search and keyboard navigation;
+  an 80-app fixture verifies reaching and choosing the last app.
 - `tests/fixtures/app-permissions-flatpak.py` creates a temporary Flatpak user
   installation, verifies network isolation in the actual running sandbox, restores
   network access, and checks that unrelated file and environment permissions stay

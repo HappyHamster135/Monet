@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 
 ColumnLayout {
@@ -12,6 +13,8 @@ ColumnLayout {
     property int revision: 0
     spacing: 12
     Layout.fillWidth: true
+    Layout.minimumWidth: 0
+    Layout.maximumWidth: parent && parent.width > 0 ? parent.width : Infinity
 
     function folderLabel(value) {
         const denied = value.startsWith("!")
@@ -82,8 +85,12 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
+        Layout.minimumWidth: 0
         SettingsControls.Field {
             id: search
+            objectName: "appAccessSearch"
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 240
             tone: access.tone
             hint: i18n("Find an app…")
         }
@@ -96,12 +103,44 @@ ColumnLayout {
     }
     SettingsControls.Card {
         tone: access.tone
-        Repeater {
-            model: access.apps.filter(app => (app.name + " " + app.id).toLowerCase().includes(search.text.toLowerCase())).slice(0, 40)
-            SettingsControls.SettingRow {
+        ListView {
+            id: appList
+            objectName: "appAccessList"
+            Layout.fillWidth: true
+            implicitHeight: Math.min(288, contentHeight)
+            clip: true
+            activeFocusOnTab: count > 0
+            keyNavigationEnabled: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: access.apps.filter(app => (app.name + " " + app.id).toLowerCase().includes(search.text.toLowerCase()))
+            highlightMoveDuration: 0
+            highlight: Rectangle {
+                color: "transparent"
+                radius: 14
+                border.width: appList.activeFocus ? 2 : 0
+                border.color: access.tone.lily
+            }
+            Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
+            Accessible.role: Accessible.List
+            Accessible.name: i18n("Installed apps")
+            function chooseCurrent() {
+                const app = model[currentIndex]
+                if (app && !access.busy) access.select(app)
+            }
+            Keys.onReturnPressed: chooseCurrent()
+            Keys.onEnterPressed: chooseCurrent()
+            Keys.onSpacePressed: event => { if (!event.isAutoRepeat) chooseCurrent() }
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Home) { currentIndex = 0; event.accepted = true }
+                else if (event.key === Qt.Key_End) { currentIndex = count - 1; event.accepted = true }
+            }
+            delegate: SettingsControls.SettingRow {
                 id: appRow
                 required property var modelData
                 required property int index
+                width: appList.width
+                height: implicitHeight
+                activeFocusOnTab: false
                 tone: access.tone
                 title: modelData.name
                 detail: modelData.id + " · " + modelData.installation
@@ -109,16 +148,10 @@ ColumnLayout {
                 tappable: !access.busy
                 checkable: true
                 checked: access.current.id === modelData.id && access.current.installation === modelData.installation
-                onTapped: access.select(modelData)
+                onTapped: { appList.currentIndex = index; access.select(modelData) }
                 SettingsControls.Check { tone: access.tone; active: appRow.checked }
             }
         }
-    }
-    SettingsControls.MaintenanceText {
-        tone: access.tone
-        visible: access.apps.length > 40
-        text: i18n("Showing up to 40 matches. Use search to find another app.")
-        color: access.tone.dim
     }
     SettingsControls.MaintenanceText {
         tone: access.tone

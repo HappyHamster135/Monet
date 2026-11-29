@@ -2,10 +2,11 @@
 import json
 import unittest
 from tests import test_settings_feedback as feedback
-from tests.settings_support import select_settings_page
+from tests.settings_support import select_settings_page, visual_item
 
 if feedback.QT:
-    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtCore import QObject, QPoint, QPointF, Qt
+    from PySide6.QtGui import QGuiApplication, QWheelEvent
     from PySide6.QtTest import QTest
 
 
@@ -69,4 +70,39 @@ class AppAccess(unittest.TestCase):
         self.helper.done.emit(ticket, '{"ok":true,"apps":[]}', 0, "")
         QTest.qWait(50)
         self.assertEqual(self.window.property("page"), "sound")
+        self.assertFalse(warnings, warnings)
+
+    def test_long_app_list_stays_bounded_and_keyboard_reaches_last_app(self):
+        warnings = []
+        self.engine.warnings.connect(lambda errors: warnings.extend(str(e) for e in errors))
+        apps = [dict(id="org.monet.Fixture" + str(i), name="App " + str(i), installation="user")
+                for i in range(80)]
+        self.helper.replies["app-permissions"] = json.dumps(dict(ok=True, apps=apps))
+        select_settings_page(self.window, "privacy")
+        page = self.window.findChild(QObject, "appPermissions")
+        self.wait_for(lambda: not page.property("busy"))
+        listing = visual_item(self.window, "appAccessList")
+        QTest.qWait(50)
+        self.assertEqual(listing.property("count"), 80)
+        self.assertGreater(listing.height(), 100)
+        self.assertLessEqual(listing.height(), 288)
+        self.assertLessEqual(page.width(), page.parentItem().width() + 1)
+        scroller = visual_item(self.window, "settingsScroller")
+        outer_y = scroller.property("contentY")
+        point = listing.mapToScene(QPointF(listing.width() / 2, listing.height() / 2))
+        event = QWheelEvent(point, QPointF(self.window.mapToGlobal(point.toPoint())),
+                            QPoint(), QPoint(0, -120), Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
+        QGuiApplication.sendEvent(self.window, event)
+        self.wait_for(lambda: listing.property("contentY") > 0)
+        self.assertEqual(scroller.property("contentY"), outer_y)
+        listing.forceActiveFocus()
+        QTest.keyClick(self.window, Qt.Key_End)
+        self.wait_for(lambda: listing.property("currentIndex") == 79)
+        self.helper.replies["app-permissions"] = json.dumps(dict(apps[-1], ok=True, network=False))
+        QTest.keyClick(self.window, Qt.Key_Return)
+        self.wait_for(lambda: not page.property("busy"))
+        self.assertEqual(self.helper.commands[-1], ["helper", "app-permissions", "review", apps[-1]["id"], "user"])
+        search = visual_item(self.window, "appAccessSearch")
+        search.setProperty("text", "Fixture79")
+        self.wait_for(lambda: listing.property("count") == 1)
         self.assertFalse(warnings, warnings)

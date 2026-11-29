@@ -15,7 +15,7 @@ msgstr ""
 msgid "Apps"
 msgstr "Apps"
 
-#: image/dock/MonetTaskOverflow.qml:95 linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:107 linux/share/monet/settings-app/AppPermissions.qml:88
+#: image/dock/MonetTaskOverflow.qml:95 linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:107 linux/share/monet/settings-app/AppPermissions.qml:95
 msgid "Find an app…"
 msgstr ""
 
@@ -554,7 +554,7 @@ msgid ""
 "Choose which apps open when you sign in. Restoring an earlier session is separate; switching an app off here does not close it or change its saved work."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:98 linux/share/monet/settings-app/AppPermissions.qml:92 linux/share/monet/settings-app/MonetSettings.qml:2809
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:98 linux/share/monet/settings-app/AppPermissions.qml:99 linux/share/monet/settings-app/MonetSettings.qml:2809
 #: linux/share/monet/settings-app/OutputOrder.qml:162 linux/share/monet/settings-app/SettingsPasswords.qml:141 linux/share/monet/settings-app/SettingsRecovery.qml:92
 #: linux/share/monet/settings-app/SettingsStorage.qml:83 linux/share/monet/settings-app/SettingsUpdates.qml:223 linux/share/monet/settings-app/StorageDetails.qml:40
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AgentDetail.qml:75 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/FileShelf.qml:144 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:53
@@ -2808,165 +2808,165 @@ msgstr ""
 msgid "Maximize or restore"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:19 linux/share/monet/utilities/monitor_readings.py:160
+#: linux/share/monet/settings-app/AppPermissions.qml:22 linux/share/monet/utilities/monitor_readings.py:160
 msgid "Home folder"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:19
+#: linux/share/monet/settings-app/AppPermissions.qml:22
 msgid "All files"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:20
+#: linux/share/monet/settings-app/AppPermissions.qml:23
 msgid "System files"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:20
+#: linux/share/monet/settings-app/AppPermissions.qml:23
 msgid "System configuration"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:21 linux/share/monet/settings-app/SettingsStorage.qml:547 linux/share/monet/utilities/actions.py:131
+#: linux/share/monet/settings-app/AppPermissions.qml:24 linux/share/monet/settings-app/SettingsStorage.qml:547 linux/share/monet/utilities/actions.py:131
 msgid "Desktop"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:21 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32 setup/monet_setup/app.py:60
+#: linux/share/monet/settings-app/AppPermissions.qml:24 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32 setup/monet_setup/app.py:60
 #: linux/libexec/monet-quick:9599
 msgid "Documents"
 msgstr "Documentos"
 
-#: linux/share/monet/settings-app/AppPermissions.qml:22 linux/share/monet/settings-app/SettingsStorage.qml:546 linux/share/monet/store-app/Downloads.qml:74
+#: linux/share/monet/settings-app/AppPermissions.qml:25 linux/share/monet/settings-app/SettingsStorage.qml:546 linux/share/monet/store-app/Downloads.qml:74
 #: linux/share/monet/store-app/Store.qml:191 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:35 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:171
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:185 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:1458
 msgid "Downloads"
 msgstr "Descargas"
 
-#: linux/share/monet/settings-app/AppPermissions.qml:22 linux/share/monet/settings-app/SettingsApps.qml:20 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:199
+#: linux/share/monet/settings-app/AppPermissions.qml:25 linux/share/monet/settings-app/SettingsApps.qml:20 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:199
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/main.qml:1208 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33 setup/monet_setup/app.py:62
 msgid "Music"
 msgstr "Música"
 
-#: linux/share/monet/settings-app/AppPermissions.qml:23
+#: linux/share/monet/settings-app/AppPermissions.qml:26
 msgid "Pictures"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:23 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:46 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33
+#: linux/share/monet/settings-app/AppPermissions.qml:26 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:46 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33
 msgid "Videos"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:26
+#: linux/share/monet/settings-app/AppPermissions.qml:29
 msgid "Not shared: %1"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:27
+#: linux/share/monet/settings-app/AppPermissions.qml:30
 msgid "%1 (read only)"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:27
+#: linux/share/monet/settings-app/AppPermissions.qml:30
 msgid "%1 (read and write)"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:39
+#: linux/share/monet/settings-app/AppPermissions.qml:42
 msgid "No Flatpak apps are installed."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:40
+#: linux/share/monet/settings-app/AppPermissions.qml:43
 msgid "App access could not be read. Try Refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:54
+#: linux/share/monet/settings-app/AppPermissions.qml:57
 msgid "This app's access could not be read. Try Refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:68
+#: linux/share/monet/settings-app/AppPermissions.qml:71
 msgid "Saved. Quit and reopen the app to apply this change."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:68
+#: linux/share/monet/settings-app/AppPermissions.qml:71
 msgid "Already set."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:69
+#: linux/share/monet/settings-app/AppPermissions.qml:72
 msgid "This app's permissions changed. Refresh before trying again."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:70
+#: linux/share/monet/settings-app/AppPermissions.qml:73
 msgid ""
 "The change could not be confirmed. Refresh to check the current access."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:77
+#: linux/share/monet/settings-app/AppPermissions.qml:80
 msgid "App access"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:80
+#: linux/share/monet/settings-app/AppPermissions.qml:83
 msgid ""
 "Review Flatpak apps and control their direct network access. Other desktop apps do not use these sandbox controls."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:120
-msgid "Showing up to 40 matches. Use search to find another app."
+#: linux/share/monet/settings-app/AppPermissions.qml:125 linux/share/monet/passwords/app_support_ui.py:35
+msgid "Installed apps"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:127
+#: linux/share/monet/settings-app/AppPermissions.qml:160
 msgid "Checking app access…"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:137
+#: linux/share/monet/settings-app/AppPermissions.qml:170
 msgid "Direct network access"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:139
+#: linux/share/monet/settings-app/AppPermissions.qml:172
 msgid ""
 "Applies to all installed copies of %1 in this account. Blocking access may stop online features from working."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:140
+#: linux/share/monet/settings-app/AppPermissions.qml:173
 msgid ""
 "For %1 in this account. Blocking access may stop online features from working."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:150
+#: linux/share/monet/settings-app/AppPermissions.qml:183
 msgid "Files shared with this app"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:151
+#: linux/share/monet/settings-app/AppPermissions.qml:184
 msgid ""
 "No additional folders shared directly. Files chosen through a file picker may still be available."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:155
+#: linux/share/monet/settings-app/AppPermissions.qml:188
 msgid "Audio input and output"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:156
+#: linux/share/monet/settings-app/AppPermissions.qml:189
 msgid "Direct sound-server access, including microphone recording"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:156
+#: linux/share/monet/settings-app/AppPermissions.qml:189
 msgid "No direct sound-server access"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:160
+#: linux/share/monet/settings-app/AppPermissions.qml:193
 msgid "Devices"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:161
+#: linux/share/monet/settings-app/AppPermissions.qml:194
 msgid "No devices shared directly"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:165
+#: linux/share/monet/settings-app/AppPermissions.qml:198
 msgid "Desktop access"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:166
+#: linux/share/monet/settings-app/AppPermissions.qml:199
 msgid "Unfiltered access to this session's desktop services"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:167
+#: linux/share/monet/settings-app/AppPermissions.qml:200
 msgid ""
 "Can use the older X11 display connection, which can expose other X11 apps"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:168
+#: linux/share/monet/settings-app/AppPermissions.qml:201
 msgid "No unfiltered desktop bus or X11 display access"
 msgstr ""
 
@@ -19172,10 +19172,6 @@ msgstr ""
 #: linux/share/monet/passwords/app_support_ui.py:33
 msgid ""
 "Some sandboxed apps need accessibility support enabled. Choose an app, enable support, then reopen it. Monet still asks before saving or filling a login."
-msgstr ""
-
-#: linux/share/monet/passwords/app_support_ui.py:35
-msgid "Installed apps"
 msgstr ""
 
 #: linux/share/monet/passwords/app_support_ui.py:37
