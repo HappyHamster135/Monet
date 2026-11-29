@@ -88,6 +88,9 @@ for page in ('Applications', 'Processes'):
     for heading in ('Graphics', 'Memory', 'Memory'):
         press(heading,'label')
         assert has_graphics_header(), page+' headers shifted after sorting by '+heading
+        # A double-click opens Configure Columns. These are independent sort
+        # actions, so do not let a fast accessibility runner combine them.
+        time.sleep(.5)
 press('Performance','list item')
 if not find('Edit Page','button'): press('More Actions','push button menu')
 press('Edit Page')
