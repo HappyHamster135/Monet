@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 def session(folder, output, points, source, widget):
     import dbus
-    from tools.test import stop
+    from tools.test import private_plasmashell, stop
 
     bus = dbus.SessionBus()
     env = dict(os.environ, QT_QUICK_BACKEND="software", QT_QPA_PLATFORMTHEME="kde",
@@ -112,7 +112,7 @@ def session(folder, output, points, source, widget):
             activity = subprocess.Popen(["/usr/libexec/kactivitymanagerd"], env=env, stdout=activity_log,
                                         stderr=activity_log, start_new_session=True)
             until(lambda: bus.name_has_owner("org.kde.ActivityManager"), "No private activity service")
-            shell = subprocess.Popen(["plasmashell", "--no-respawn"], env=env, stdout=log, stderr=log, start_new_session=True)
+            shell = subprocess.Popen([private_plasmashell(env), "--no-respawn"], env=env, stdout=log, stderr=log, start_new_session=True)
             until(lambda: bus.name_has_owner("org.kde.plasmashell"), "No private Plasma service")
             plasma = dbus.Interface(bus.get_object("org.kde.plasmashell", "/PlasmaShell"), "org.kde.PlasmaShell")
 

@@ -10,7 +10,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.test import private_session, stop
+from tools.test import private_session, private_plasmashell, stop
 
 
 def run(output, width=464, scale=1, motion=True, capture=False):
@@ -139,7 +139,7 @@ print(json.dumps(result))
                                    env=env,check=True,stdout=log,stderr=log,timeout=10)
                 launch(['/usr/libexec/kactivitymanagerd'])
                 launch([sys.executable, str(ROOT/'tests/fixtures/media-keys-wayland.py'), '--player', 'Music'])
-                launch(['plasmashell','--no-respawn'])
+                launch([private_plasmashell(env),'--no-respawn'])
                 until(lambda: 'MONET_RESIZE_RESULT ' in logpath.read_text(), 'Resize probe failed', 30)
                 line = next(line.split('MONET_RESIZE_RESULT ',1)[1] for line in logpath.read_text().splitlines()
                             if 'MONET_RESIZE_RESULT ' in line)

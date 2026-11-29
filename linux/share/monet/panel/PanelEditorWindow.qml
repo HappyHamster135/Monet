@@ -19,11 +19,14 @@ EditorAppWindow {
     }
     function completeRequest() {
         requestDismissed = true
-        if (active) settleRequest()
-        else { requestActivate(); requestDeadline.restart() }
+        requestActivate()
+        requestDeadline.restart()
     }
-    onActiveChanged: if (active && requestDismissed) settleRequest()
-    Timer { id: requestDeadline; interval: 1000; onTriggered: window.settleRequest() }
+    // Destruction and the native popup's queued focus/edit-mode events can
+    // arrive in either order. Keep the opening guard until those events settle,
+    // even if the managed editor already has focus. Its content is visible now.
+    onActiveChanged: if (active && requestDismissed) requestDeadline.restart()
+    Timer { id: requestDeadline; interval: 150; onTriggered: window.settleRequest() }
     property QtObject panelConfiguration: QtObject {
         property QtObject panelRulerView: QtObject { property bool visible: false }
     }
@@ -51,7 +54,11 @@ EditorAppWindow {
         target: window.plasmoid.corona
         // Plasma clears edit mode when its temporary configuration popup loses
         // focus. That handoff must not close the managed editor it just opened.
-        function onEditModeChanged() { if (!window.plasmoid.corona.editMode && !window.openingRequest) window.close() }
+        function onEditModeChanged() {
+            if (window.plasmoid.corona.editMode) return
+            if (!window.openingRequest) window.close()
+            else if (window.requestDismissed) requestDeadline.restart()
+        }
     }
     onFinished: {
         if (host.panelWindow === window) host.panelWindow = null

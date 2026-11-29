@@ -10,9 +10,9 @@ qualification notes describe those earlier candidates, not the final CI result.
 
 - Rust: 141 tests and Clippy with warnings denied pass.
 - Complete native desktop run: 3,079 checks and 19 expected platform/VM skips.
-  Its sole failing module was a Task Manager fixture that accidentally
-  double-clicked a sort heading. Independent sort clicks now avoid the native
-  Configure Columns action; the corrected module passes.
+  Its sole failing module was a Task Manager fixture that selected an ambiguous
+  same-named label. The fixture now identifies the four aligned table headers
+  and clicks those actual controls. The native module passes.
 - A packaged upgrade exposed lost pins when restoring the compiled KDE task
   manager's configuration. Launcher lists now remain typed even when the schema
   is embedded in a resource. The native regression loads the actual KDE applet,
@@ -22,8 +22,27 @@ qualification notes describe those earlier candidates, not the final CI result.
 - The first candidate was cancelled before publication after this bug was found.
   Its disposable VM successfully rolled back to 0.9.8-9 beta 2 with four panels,
   eleven widget identities, notch preferences, a shortcut and a document intact.
-  Secure Boot and enforcing SELinux remain enabled. The corrected image is
-  checked separately before completing the release.
+  Secure Boot and enforcing SELinux remain enabled.
+- The corrected packaged candidate passes upgrade, a second ordinary boot and
+  rollback to 0.9.8-9 beta 2 in the disposable VM. All four panels, eleven widget
+  identities, five pinned launchers, notch preferences, a shortcut and a document
+  remain intact. Twelve actual editor operations pass again after the fresh boot.
+  Secure Boot stays enabled, SELinux stays enforcing and no failed system services
+  remain. Evidence is in the `release099-fixed-*` receipts below. The tested image
+  manifest is `sha256:4eccaeefc21a12bf902195360caa7f1f2b9ac22db7cc1496aa30dd9c2cdf408d`.
+- Remote panel failures were traced to the Ubuntu runner attaching its host
+  AppArmor profile to Fedora Plasma inside the test container. A minimal remote
+  reproduction showed `/usr/bin/true` denied with `no new privs`; an identical
+  binary at a private path could launch it. Fixtures now run an identical private
+  Plasma copy, retaining the container restrictions and all behavior assertions.
+  This does not change the installed OS security policy. Required CI must still
+  pass before publication. Diagnostic run: `46293018620`.
+- Native follow-ups also found an editor-opening event-order race and missing
+  initial chart sensor colors. A delayed popup destruction regression fails
+  against the old editor and passes with the handoff guard. Chart presets now
+  seed missing colors before changing sensor IDs, preserving existing choices;
+  actual preset editing, saved colors and restart checks pass. These follow-ups
+  postdate the packaged-image manifest above and have separate native receipts.
 
 Local evidence: `target/release099/` and `target/qualification099/package/`.
 Physical suspend/resume, docking and controlled battery-drain measurements remain

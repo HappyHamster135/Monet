@@ -9,7 +9,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.test import private_session, stop
+from tools.test import private_session, private_plasmashell, stop
 
 output = Path(sys.argv[1]).resolve()
 output.mkdir(parents=True, exist_ok=True)
@@ -71,7 +71,7 @@ with private_session() as env:
         wait_for(lambda: Path(env['XDG_RUNTIME_DIR'],'monet-panel-displays').exists(), 'Private display did not start')
         env.update(QT_QPA_PLATFORM='wayland', WAYLAND_DISPLAY='monet-panel-displays')
         launch(['/usr/libexec/kactivitymanagerd'])
-        shell = launch(['plasmashell','--no-respawn'])
+        shell = launch([private_plasmashell(env),'--no-respawn'])
         wait_for(lambda: state('screenCount') == 2 and state('panels().length') == 1, 'Private panels did not start')
         outputs = json.loads(subprocess.check_output(['kscreen-doctor','-j'],env=env,text=True))['outputs']
         names = [row['name'] for row in outputs if row['connected'] and row['enabled']]

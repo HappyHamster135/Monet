@@ -4,7 +4,7 @@ import json, os, shutil, subprocess, sys, time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from tools.test import private_session,stop
+from tools.test import private_session, private_plasmashell, stop
 out=Path(sys.argv[1]).resolve();out.mkdir(parents=True,exist_ok=True)
 build=Path(os.environ['MONET_CONTRAST_BUILD']).resolve()
 with private_session() as env:
@@ -59,7 +59,7 @@ with private_session() as env:
         ident=bus('org.kde.KWin','/Scripting','org.kde.kwin.Scripting','loadDeclarativeScript','ss',loader,'monet-contrast-test')[0]
         bus('org.kde.KWin','/Scripting/Script'+str(ident),'org.kde.kwin.Script','run')
         wait(lambda:bus('org.kde.KWin','/Effects','org.kde.kwin.Effects','isEffectLoaded','s','monetcontrast')[0],'Contrast effect did not load')
-        launch(['/usr/libexec/kactivitymanagerd']);shell=launch(['plasmashell','--no-respawn'])
+        launch(['/usr/libexec/kactivitymanagerd']);shell=launch([private_plasmashell(env),'--no-respawn'])
         wait(lambda:json.loads(script('print(JSON.stringify(panels().map(p=>p.id)))')),'No private panel')
         # Wayland apps cannot position themselves. Place the small bright
         # window through this private compositor so it really passes behind

@@ -205,6 +205,16 @@ def patch_editor(source):
             onActivated: index => {
                 if (index <= 0) return;
                 const preset = model[index];
+                // Native sensor choices bind their colour as soon as the IDs
+                // change. Seed new readings before creating those delegates.
+                const colors = Object.assign({}, page.loader.controller.sensorColors);
+                preset.ids.forEach((id, position) => {
+                    if (colors[id] === undefined)
+                        colors[id] = Qt.hsva((Math.max(0, Kirigami.Theme.highlightColor.hsvHue) + position * 0.16) % 1,
+                            Kirigami.Theme.highlightColor.hsvSaturation,
+                            Kirigami.Theme.highlightColor.hsvValue, 1);
+                });
+                page.loader.controller.sensorColors = colors;
                 page.loader.controller.faceId = "org.kde.ksysguard.linechart";
                 page.loader.controller.highPrioritySensorIds = preset.ids;
                 page.loader.controller.lowPrioritySensorIds = [];

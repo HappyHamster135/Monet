@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.test import private_session, stop
+from tools.test import private_session, private_plasmashell, stop
 from tests.test_look import quick_helper
 
 with private_session() as env:
@@ -78,7 +78,7 @@ with private_session() as env:
             time.sleep(.1)
         env.update(QT_QPA_PLATFORM='wayland', WAYLAND_DISPLAY='monet-panel-test')
         launch(['/usr/libexec/kactivitymanagerd'])
-        shell=launch(['plasmashell','--no-respawn']); ready()
+        shell=launch([private_plasmashell(env),'--no-respawn']); ready()
         print('Native panels: creating initial bars', flush=True)
         time.sleep(1)
         other = state('panels().filter(p=>p.location!=="bottom").map(p=>[p.id,p.widgets().map(w=>w.id)])')
@@ -126,7 +126,7 @@ with private_session() as env:
             else: raise AssertionError('Plasma did not save the chosen layout')
             print('Native panels: restarting private Plasma', flush=True)
             stop(shell)
-            shell=launch(['plasmashell','--no-respawn']); ready(); time.sleep(.4)
+            shell=launch([private_plasmashell(env),'--no-respawn']); ready(); time.sleep(.4)
             assert q.panel_layout(str(selected))['layout']=='one'
             data=snapshot(); assert len(data)==1, data
             assert all(any(w['id']==ident for w in data[0]['widgets']) for ident in original), data
@@ -191,7 +191,7 @@ with private_session() as env:
             # The live task model may delay consuming configuration changes.
             time.sleep(2)
             stop(shell)
-            shell=launch(['plasmashell','--no-respawn']);ready();time.sleep(.5)
+            shell=launch([private_plasmashell(env),'--no-respawn']);ready();time.sleep(.5)
             check_pins()
             print('Native layout undo/redo, removal, restore, saved preview/apply and failed-plugin recovery: passed',flush=True)
 

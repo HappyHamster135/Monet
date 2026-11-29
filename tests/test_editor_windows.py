@@ -65,7 +65,12 @@ Window {
         sourceComponent: Item {
             property var editorHost
             property int editorRequest
-            Component.onDestruction: editorHost.finishPanelRequest(editorRequest)
+            Component.onDestruction: {
+                editorHost.finishPanelRequest(editorRequest)
+                // Popup destruction can reach QML before Plasma delivers its
+                // queued edit-mode exit, including when the editor is active.
+                Qt.callLater(() => root.plasmoid.corona.editMode = false)
+            }
             Component.onCompleted: {
                 const host = EditorWindows.forParent(stableParent)
                 host.openPanel(root.panel, root.plasmoid, Qt.resolvedUrl("page.qml"))
@@ -120,6 +125,8 @@ Window {
                 self.assertEqual((app.width(),app.height()),(580,510))
                 # Ending edit mode from outside closes this same window, including
                 # the asynchronous geometry-capture path and its deadline.
+                QTest.qWait(200)
+                self.assertEqual(app.property('openingRequest'), 0)
                 app.setProperty('nativeGeometry', True)
                 root.endEditing(); QTest.qWait(30)
                 self.assertTrue(not isValid(app) or not app.isVisible())
