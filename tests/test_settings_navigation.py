@@ -268,7 +268,10 @@ class SettingsNavigation(unittest.TestCase):
         small = dict(name="External pad", id="b" * 64, tap=True, fingers=1, drag=False)
         self.helper.replies["input"] = json.dumps(dict(touchpads=[full, small]))
         self.open("input#touchpad-clicks")
-        self.wait_for(lambda: item("touchpadTapButtons").isVisible())
+        # Finish the anchored page navigation before sending device-selection keys:
+        # its deferred reveal focuses the section caption after input discovery.
+        self.wait_for(lambda: self.window.property("pendingAnchor") == ""
+                      and item("touchpadTapButtons").isVisible())
         selector = item("clickTouchpadDevice")
         self.assertTrue(selector.isVisible())
         self.assertEqual(selector.property("currentIndex"), 0)

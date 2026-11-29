@@ -1345,8 +1345,9 @@ class LookFeedback(unittest.TestCase):
     def test_app_login_switch_waits_for_service_result(self):
         state = dict(enabled=True, appOffers=False, appOffersAvailable=True, appOffersRunning=False)
         self.helper.replies['wallet-status'] = json.dumps(state)
-        select_settings_page(self.window, 'passwords'); QTest.qWait(120)
+        select_settings_page(self.window, 'passwords')
         row = self.item('appLoginOffersRow')
+        self.wait_for(lambda: row.property('tappable') and not self.window.property('walletBusy'))
         self.assertTrue(row.property('tappable'))
         self.helper.held_commands.add('wallet-app-offers')
         QMetaObject.invokeMethod(row, 'tapped')
@@ -1355,12 +1356,14 @@ class LookFeedback(unittest.TestCase):
         self.assertEqual(self.helper.commands[-1][1:], ['wallet-app-offers', 'on'])
         ticket = self.helper.pending_commands.pop()
         self.helper.done.emit(ticket, json.dumps(dict(ok=False, state=state)), 0, '')
-        QTest.qWait(20)
+        self.wait_for(lambda: not self.window.property('walletBusy') and bool(self.window.property('walletProblem')))
         self.assertFalse(self.window.property('walletInfo').toVariant()['appOffers'])
         self.assertTrue(self.window.property('walletProblem'))
         self.helper.held_commands.clear()
         self.helper.replies['wallet-app-offers'] = json.dumps(dict(ok=True, state=dict(state, appOffers=True, appOffersRunning=True)))
-        QMetaObject.invokeMethod(row, 'tapped'); QTest.qWait(40)
+        QMetaObject.invokeMethod(row, 'tapped')
+        self.wait_for(lambda: not self.window.property('walletBusy')
+                      and self.window.property('walletInfo').toVariant().get('appOffers') is True)
         self.assertTrue(self.window.property('walletInfo').toVariant()['appOffers'])
         self.assertFalse(self.window.property('walletChanged'))  # unrelated unlock policy
 
