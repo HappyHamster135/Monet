@@ -1,37 +1,31 @@
-name: Private panel diagnostics
+name: Private panel execution diagnostics
 on:
   push:
     branches: [codex/ci-panel-0.9.9]
 permissions:
   contents: read
 jobs:
-  panels:
+  execution:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Native test runtime
+      - name: Inspect runner policy
         run: |
-          if [ ! -c /dev/udmabuf ]; then
-            IFS=: read -r major minor < /sys/class/misc/udmabuf/dev
-            sudo mknod /dev/udmabuf c "$major" "$minor"
-          fi
-          sudo chown "$(id -u):$(id -g)" /dev/udmabuf
-          podman build -f tests/Containerfile -t localhost/monet-panel-tests .
-          mkdir -p target/panel-diagnostics
-      - name: Crowded panel
-        continue-on-error: true
+          sudo cat /etc/apparmor.d/plasmashell || true
+          cat /proc/self/attr/current
+          podman info --format '{{json .Host.Security}}'
+      - name: Reproduce path attachment
         run: |
-          podman run --rm --init --userns=keep-id --network=none --cap-drop=ALL --security-opt=no-new-privileges --device=/dev/udmabuf -v "$PWD:/src:ro" -v "$PWD/target/panel-diagnostics:/results" localhost/monet-panel-tests python3 -u tests/fixtures/panel-crowding-wayland.py /results/crowding
-      - name: Editor accessibility
-        continue-on-error: true
-        run: |
-          podman run --rm --init --userns=keep-id --network=none --cap-drop=ALL --security-opt=no-new-privileges --device=/dev/udmabuf -v "$PWD:/src:ro" -v "$PWD/target/panel-diagnostics:/results" localhost/monet-panel-tests python3 -u tests/fixtures/editor-accessibility.py /results/accessibility
-      - name: Editor pointer interactions
-        continue-on-error: true
-        run: |
-          podman run --rm --init --userns=keep-id --network=none --cap-drop=ALL --security-opt=no-new-privileges --device=/dev/udmabuf -e MONET_EDITOR_TRACE=1 -v "$PWD:/src:ro" -v "$PWD/target/panel-diagnostics:/results" localhost/monet-panel-tests python3 -u tests/fixtures/panel-editor-live.py /results/live
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+          mkdir -p /tmp/panel-exec-repro
+          cat > /tmp/panel-exec-repro/Containerfile <<'CONTAINER'
+          FROM registry.fedoraproject.org/fedora:45
+          RUN cp /bin/bash /usr/bin/plasmashell && cp /bin/bash /tmp/private-plasmashell
+          CONTAINER
+          podman build -t localhost/panel-exec-repro /tmp/panel-exec-repro
+          podman run --rm --userns=keep-id --network=none --cap-drop=ALL --security-opt=no-new-privileges localhost/panel-exec-repro /bin/bash -c '
+          for executable in /usr/bin/plasmashell /tmp/private-plasmashell; do
+            echo "EXECUTABLE: $executable"
+            "$executable" -c '\''IFS= read -r profile < /proc/self/attr/current; echo "PROFILE: $profile"; /usr/bin/true; echo "EXEC RESULT: $?"'\''
+          done'
+      - name: Inspect denial
         if: always()
-        with:
-          name: private-panel-diagnostics
-          path: target/panel-diagnostics
+        run: sudo journalctl -k --since '-5 min' --no-pager | grep -E 'apparmor=.*DENIED|no new privs' || true
