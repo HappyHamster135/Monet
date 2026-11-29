@@ -1,0 +1,21 @@
+name: Stop superseded 0.9.9 candidate
+on:
+  push:
+    branches: [codex/hold-0.9.9]
+permissions:
+  actions: write
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel candidate with reproduced pin-restoration failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          repo=HappyHamster135/Monet
+          run=46284068042
+          expected=ed1e200dd7af87351f707dc548e1643096b93f03
+          actual=$(gh api "repos/$repo/actions/runs/$run" --jq .head_sha)
+          test "$actual" = "$expected"
+          gh api --method POST "repos/$repo/actions/runs/$run/cancel"
