@@ -1,6 +1,7 @@
 """Native island controls route actions; tool filters keep their labels and keyboard behavior."""
 from pathlib import Path
 import tempfile
+import time
 import unittest
 
 try:
@@ -164,10 +165,19 @@ class Panels(unittest.TestCase):
                     if item.objectName().startswith('notch-tool-tool-') and item.isVisible()
                     and -0.1 <= item.mapToItem(grid, QPointF()).x() < grid.width() - 0.1}
 
-        capacity = grid.property('capacity')
         self.assertGreater(dots.property('count'), 1)
-        # GridView batches geometry changes while its capacity settles on open.
-        grid.forceLayout()
+        # GridView batches geometry and delegate creation across polish passes.
+        # forceLayout alone can leave a newly created delegate at its initial
+        # position until the next pass, especially while native builds run.
+        # Wait for the actual first-page layout, not an arbitrary startup delay;
+        # keep the exact capacity/disjoint-page assertions below.
+        deadline = time.monotonic() + 2
+        while True:
+            grid.forceLayout()
+            QTest.qWait(10)
+            capacity = grid.property('capacity')
+            if len(keys_in_view()) == capacity or time.monotonic() >= deadline:
+                break
         first = keys_in_view()
         self.assertEqual(len(first), capacity)
         dot = next(item for item in items() if item.objectName() == 'notch-tool-dot-1')
