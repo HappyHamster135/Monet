@@ -31,12 +31,18 @@ def run(output):
             while time.monotonic()<deadline:
                 if check(): return
                 time.sleep(.01)
-            raise AssertionError(message)
+            raise AssertionError(message() if callable(message) else message)
         bus = dbus.bus.BusConnection(env['DBUS_SESSION_BUS_ADDRESS'])
         try:
             kwin = start([str(binary),'--virtual','--width','1280','--height','800','--socket',env['WAYLAND_DISPLAY'],
                           '--no-lockscreen','--no-global-shortcuts','--no-kactivities'], 'kwin.log')
             until(lambda: bus.name_has_owner('org.kde.KWin'), 'Private compositor did not start')
+            def rendering():
+                if kwin.poll() is not None:
+                    raise AssertionError('Private KWin exited before it could render. A render node may be required.\n'+(output/'kwin.log').read_text())
+                info = str(bus.get_object('org.kde.KWin','/KWin').supportInformation(dbus_interface='org.kde.KWin'))
+                return 'Compositing is active' in info
+            until(rendering, lambda: 'Private KWin cannot render; expose a render node, not the host display.\n'+(output/'kwin.log').read_text())
             timings = {}
             for warm in (False, True):
                 name = 'warm' if warm else 'cold'; log = output/(name+'.log')
@@ -50,12 +56,12 @@ def run(output):
                     timings['warmIdleNoCapture'] = True
                     began = time.monotonic()
                     bus.get_object('org.kde.Spectacle','/').RectangularRegion(dbus.Int32(0), dbus_interface='org.kde.Spectacle')
-                until(lambda: '.attach(' in log.read_text(), 'Region overlay did not submit a buffer: '+log.read_text()[-2000:])
+                until(lambda: '.attach(' in log.read_text(), lambda: 'Region overlay did not submit a buffer: '+log.read_text()[-2000:])
                 timings[name+'FirstBufferSeconds'] = round(time.monotonic()-began, 3)
                 assert process.poll() is None, log.read_text()
                 stop(process); children.remove(process)
                 until(lambda: not bus.name_has_owner('org.kde.Spectacle'), 'Capture service did not stop')
-            timings.update(passed=True, scope='Private software-rendered KWin, no host screen or input; time to first region-overlay buffer, not physical-machine latency')
+            timings.update(passed=True, scope='Private KWin display, no host screen or input; time to first region-overlay buffer, not physical-machine latency')
             (output/'result.json').write_text(json.dumps(timings,indent=2)+'\n')
             print(json.dumps(timings))
         finally:

@@ -18,6 +18,17 @@ Window {
     property bool open: false
     property real speed: 1
     property bool smoke: false
+    property QtObject paletteProvider: null
+    property var appColors: ({})
+    readonly property color surfaceColor: appColors.background ?? (smoke ? "#242725" : "#f3f3ef")
+    readonly property bool surfaceDark: surfaceColor.hslLightness < 0.5
+    function refreshColors() { appColors = paletteProvider && window ? paletteProvider.colors(window) : ({}) }
+    onPaletteProviderChanged: refreshColors()
+    Connections {
+        target: bar.window
+        ignoreUnknownSignals: true
+        function onColorSchemeChanged() { bar.refreshColors() }
+    }
     // The frames' own buttons (tools/make-decoration.py; install.sh fills in where Monet's files are).
     property string art: "file://@DATADIR@/monet/window-buttons/"
     property var panels: []
@@ -27,13 +38,13 @@ Window {
     readonly property bool dragHeld: grip.holding || sideGrip.holding
     readonly property point dragOrigin: sideGrip.holding ? sideGrip.origin : grip.origin
     readonly property var dragSurface: sideGrip.holding ? sideBar : bar
-    readonly property bool held: dragHeld || (grip.pressedButtons & Qt.RightButton) !== 0
-        || (sideGrip.pressedButtons & Qt.RightButton) !== 0 || minimize.held || maximize.held || dismiss.held
+    readonly property bool held: visible && window !== null && (dragHeld || (grip.pressedButtons & Qt.RightButton) !== 0
+        || (sideGrip.pressedButtons & Qt.RightButton) !== 0 || minimize.held || maximize.held || dismiss.held)
     readonly property bool lit: window !== null && window.active
     readonly property bool filling: window !== null && Hover.filling(window.maximizeMode)
     readonly property bool inputReady: visible && window !== null && !window.deleted
         && !window.minimized && !window.fullScreen
-    readonly property color ink: lit ? (smoke ? "#EFECE6" : "#1C1B19") : (smoke ? "#B4AEA5" : "#6B665E")
+    readonly property color ink: appColors.text ?? (surfaceDark ? "#f0f3ef" : "#252a28")
 
     // What KWin does only for the active window, the script asks of it (main.qml).
     signal activateAsked()
@@ -65,6 +76,7 @@ Window {
             letGo()
         }
         window = w
+        refreshColors()
         if (!visible) {
             show()
         }
@@ -84,6 +96,9 @@ Window {
     function finishClosing() {
         if (open) return
         settle.stop()
+        // A client can disappear during a grab without delivering its release.
+        // Never let that stale intent prevent every later window from opening.
+        letGo()
         bar.hide()
         bar.window = null
     }
@@ -144,8 +159,10 @@ Window {
             id: label
             parent: bar.layout.side && bar.layout.side.width >= bar.width - buttons.width ? sideSheet : sheet
             readonly property real room: Math.max(0, parent.width - 2 * (parent === sheet ? buttons.width + 24 : 12))
-            anchors.centerIn: parent
-            spacing: 8
+            anchors.left: parent.left
+            anchors.leftMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 9
             visible: room > 40
             Kirigami.Icon {
                 id: icon
@@ -163,8 +180,9 @@ Window {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: bar.ink
-                font.family: "Fraunces 72pt SuperSoft"
-                font.pixelSize: 15
+                font.family: Qt.application.font.family
+                font.pixelSize: 13
+                font.weight: Font.Medium
             }
         }
 
@@ -178,7 +196,7 @@ Window {
                 kind: "minimize"
                 name: i18nd("monet", "Minimize")
                 folder: bar.art
-                smoke: bar.smoke
+                smoke: bar.surfaceDark
                 lit: bar.lit
                 ink: bar.ink
                 enabled: bar.inputReady && bar.window.minimizable
@@ -194,7 +212,7 @@ Window {
                 kind: bar.filling ? "restore" : "maximize"
                 name: bar.filling ? i18nd("monet", "Restore") : i18nd("monet", "Maximize")
                 folder: bar.art
-                smoke: bar.smoke
+                smoke: bar.surfaceDark
                 lit: bar.lit
                 ink: bar.ink
                 enabled: bar.inputReady && bar.window.maximizable
@@ -206,7 +224,7 @@ Window {
                 kind: "close"
                 name: i18nd("monet", "Close")
                 folder: bar.art
-                smoke: bar.smoke
+                smoke: bar.surfaceDark
                 lit: bar.lit
                 ink: bar.ink
                 enabled: bar.inputReady && bar.window.closeable
@@ -245,25 +263,15 @@ Window {
     }
 
     component TitleGlass: Item {
-        // The frames' matte glass, light along its top and a hairline under it.
         Rectangle {
             objectName: "titleGlass"
             anchors.fill: parent
-            color: bar.smoke ? Qt.rgba(34 / 255, 33 / 255, 31 / 255, 0.94) : Qt.rgba(247 / 255, 245 / 255, 241 / 255, 0.93)
+            anchors.margins: 2
+            radius: Math.min(10, height / 3)
+            color: Qt.rgba(bar.surfaceColor.r, bar.surfaceColor.g, bar.surfaceColor.b, 0.94)
+            border.width: 1
+            border.color: bar.surfaceDark ? Qt.rgba(1,1,1,0.12) : Qt.rgba(0,0,0,0.10)
         }
-        Rectangle {
-            y: 1
-            width: parent.width
-            height: 1
-            color: bar.smoke ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.47)
-        }
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: 1
-            color: bar.smoke ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.10)
-        }
-
     }
 
     // Held and dragged, the window moves; double-clicked, it fills the screen or gets its
@@ -332,22 +340,36 @@ Window {
         Accessible.name: name
         Accessible.onPressAction: if (enabled) { bar.keepOpen(); activated() }
         Image {
-            id: picture
+            id: artwork
             objectName: "titleArt-" + button.kind
             anchors.centerIn: parent
-            width: Math.min(26, button.width, button.height)
-            height: width
+            width: 26; height: 26
             sourceSize: Qt.size(78, 78)
-            source: Hover.art(button.folder, button.smoke, button.kind, press.pressed, press.containsMouse, button.lit)
+            readonly property string appearance: press.pressed ? "pressed"
+                : press.containsMouse ? "hover" : button.lit ? "active" : "inactive"
+            source: button.folder + (button.smoke ? "MonetSmoke" : "Monet")
+                + "-" + button.kind + "-" + appearance + ".svg"
             opacity: button.enabled ? 1 : 0.35
         }
-        Text {
+        Canvas {
+            id: sign
+            visible: artwork.status !== Image.Ready
             anchors.centerIn: parent
-            visible: picture.status !== Image.Ready
-            text: button.kind === "close" ? "×" : button.kind === "minimize" ? "−" : button.kind === "restore" ? "❐" : "□"
-            color: button.ink
-            font.pixelSize: 22
-            Accessible.ignored: true
+            width: 16; height: 16
+            opacity: button.enabled ? (button.lit ? 1 : 0.7) : 0.3
+            property color tint: button.ink
+            onTintChanged: requestPaint()
+            Connections { target: button; function onKindChanged() { sign.requestPaint() } }
+            onPaint: {
+                const ctx = getContext("2d"); ctx.reset()
+                ctx.strokeStyle = tint; ctx.lineWidth = 1.5; ctx.lineCap = "round"; ctx.lineJoin = "round"
+                ctx.beginPath()
+                if (button.kind === "close") { ctx.moveTo(4,4); ctx.lineTo(12,12); ctx.moveTo(12,4); ctx.lineTo(4,12) }
+                else if (button.kind === "minimize") { ctx.moveTo(3,8); ctx.lineTo(13,8) }
+                else if (button.kind === "restore") { ctx.rect(3,5,8,8); ctx.moveTo(5,3); ctx.lineTo(13,3); ctx.lineTo(13,11) }
+                else { ctx.rect(3.5,3.5,9,9) }
+                ctx.stroke()
+            }
         }
         MouseArea {
             id: press

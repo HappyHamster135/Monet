@@ -53,6 +53,7 @@ Item {
     property var preview: null
     property var lastClient: null
     property QtObject mouseMove: null
+    property QtObject windowPalette: null
     Component.onCompleted: {
         bar.updatePanels(Workspace.stackingOrder)
         // The image supplies a bridge built against its exact KWin runtime.
@@ -60,6 +61,9 @@ Item {
         try {
             mouseMove = Qt.createQmlObject('import org.monet.windowcontrols 1.0; WindowControls {}', root, "MonetTitleMove")
         } catch (error) { mouseMove = null }
+        try {
+            windowPalette = Qt.createQmlObject('import org.monet.windowpalette 1.0; WindowPalette {}', root, "MonetTitlePalette")
+        } catch (error) { windowPalette = null }
     }
 
     function startMove() {
@@ -139,6 +143,14 @@ Item {
         }
         const p = Workspace.cursorPos
         const w = bar.window
+        // A popup or another window can cover the old controls without moving the pointer.
+        if (bar.visible && w && !bar.held && !w.move && !w.resize
+                && (root.busy() || !root.canShow(w))) {
+            pending = null
+            reveal.stop()
+            away.stop()
+            bar.close(true)
+        }
         if (bar.visible && !bar.open && w && !root.busy() && root.canShow(w) && aroundBar(p)) {
             bar.keepOpen()
         }
@@ -186,7 +198,9 @@ Item {
             settleEdge.stop()
             root.queueEvaluation()
         }
+        function onStackingOrderChanged() { root.queueEvaluation() }
         function onWindowAdded(w) {
+            root.queueEvaluation()
             if (w && w.dock) bar.updatePanels(Workspace.stackingOrder)
             if (root.hovering && w && w.normalWindow && w.managed && !w.popupWindow && !w.transient) {
                 root.newWindow = w
@@ -194,6 +208,10 @@ Item {
             }
         }
         function onWindowRemoved(w) {
+            if (w === root.pending) { root.pending = null; reveal.stop() }
+            if (w === root.newWindow) { root.newWindow = null; introduce.stop() }
+            if (root.asked && root.asked.window === w) { root.asked = null; soon.stop() }
+            if (w === bar.window) bar.close(true)
             if (w && w.dock) bar.updatePanels(Workspace.stackingOrder)
             if (w && !root.ours(w)) root.edgeChanged()
         }
@@ -358,6 +376,7 @@ Item {
         id: bar
         speed: root.speed
         smoke: root.smoke
+        paletteProvider: root.windowPalette
         onOpenChanged: {
             if (!bar.open) {
                 previewTime.stop()

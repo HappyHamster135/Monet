@@ -37,3 +37,12 @@ set_target_properties(monet_cleaning PROPERTIES PREFIX "")
 add_library(monet_app_menu MODULE appmenu.cpp)
 target_link_libraries(monet_app_menu PRIVATE KWin::kwin Qt6::DBus)
 set_target_properties(monet_app_menu PROPERTIES PREFIX "")
+
+add_library(monet_pointer_shortcuts MODULE pointershortcuts.cpp windowpalette.h)
+target_link_libraries(monet_pointer_shortcuts PRIVATE KWin::kwin Qt6::GuiPrivate Qt6::DBus Qt6::Qml)
+set_target_properties(monet_pointer_shortcuts PROPERTIES PREFIX "")
+
+# Same implementation, importable by a user-local KWin preview script.
+add_library(monet_pointer_shortcuts_qml MODULE pointershortcuts.cpp windowpalette.h)
+target_compile_definitions(monet_pointer_shortcuts_qml PRIVATE MONET_SHORTCUT_QML)
+target_link_libraries(monet_pointer_shortcuts_qml PRIVATE KWin::kwin Qt6::GuiPrivate Qt6::DBus Qt6::Qml)

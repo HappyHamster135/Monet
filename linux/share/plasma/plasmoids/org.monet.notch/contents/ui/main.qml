@@ -53,6 +53,10 @@ PlasmoidItem {
     readonly property bool motion: Kirigami.Units.longDuration > 1
     readonly property bool editing: !!Plasmoid.containment?.corona.editMode
     readonly property bool ownEdge: Plasmoid.location === PlasmaCore.Types.TopEdge && Plasmoid.containment?.applets.length === 1
+    NotchPanelPolicy {
+        panel: root.Window.window
+        standalone: root.ownEdge
+    }
     readonly property int surfaceWidth: Math.min(Math.max(340, Math.min(640, Plasmoid.configuration.expandedWidth || 464)), Math.max(1, (root.Screen.width || 648) - 16))
     readonly property bool railSpace: ownEdge && root.Screen.width >= surfaceWidth + 112
     readonly property int restWidth: Plasmoid.configuration.wide ? 244 : 178
@@ -898,15 +902,18 @@ PlasmoidItem {
             Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; border.width: parent.activeFocus ? 1 : 0; border.color: "#a3ccff" }
         }
         width: root.surfaceWidth
-        // Common pages share a native surface. Moving between tiles only changes its contents.
+        // Keep the Wayland buffer stable during the animation, but size both
+        // the outline and its content from the animated height below.
         readonly property int wantedHeight: Math.min(Math.max(1, (root.Screen.height || 800) - 48), root.currentRoute === "music" ? (root.surfaceWidth < 402 ? 316 : 252) : root.currentRoute === "agents" ? 512 : root.currentRoute.startsWith("tool-") ? Math.max(316, Math.min(640, Plasmoid.configuration.toolHeight || 420)) : ["tools"].includes(root.currentRoute) ? 372 : 316)
         property real visualHeight: 1
+        readonly property int contentHeight: Math.max(1, Math.round(visualHeight))
         property real reservedHeight: 0
         height: Math.max(wantedHeight, reservedHeight)
         focus: true
         function resizePage() {
             resizeMotion.stop()
-            reservedHeight = Math.max(visualHeight, wantedHeight)
+            // A rapid reversal must retain the existing buffer until it settles.
+            reservedHeight = Math.max(height, visualHeight, wantedHeight)
             if (!root.motion || !popup.visible || revealProgress < 1 || !visualHeight
                     || root.currentRoute.startsWith("tool-") || body.current?.modelData === toolDetails) {
                 visualHeight = wantedHeight
@@ -971,17 +978,19 @@ PlasmoidItem {
         }
         readonly property real closedHeight: root.ownEdge ? 25 : 1
         readonly property real drawnWidth: root.restWidth - 10 + (width - root.restWidth + 10) * revealProgress
-        readonly property real drawnHeight: closedHeight + (visualHeight - closedHeight) * revealProgress
-        // Scale a settled outline. Its path and the layout beneath the clip stay stable across frames.
+        readonly property real drawnHeight: closedHeight + (contentHeight - closedHeight) * revealProgress
+        // Only the open/close reveal scales the outline. Page resizing keeps
+        // its corners at their natural radius and follows the actual content.
         IslandSurface {
-            width: pages.width; height: pages.wantedHeight
+            id: pageSurface
+            width: pages.width; height: pages.contentHeight
             opacity: root.ownEdge ? Math.min(1, pages.revealProgress * 4) : 1
             shoulder: root.ownEdge ? 8 : 0; chin: 22
             topColor: "#050506"; bottomColor: "#121214"
             transform: Scale {
                 origin.x: pages.width / 2
                 xScale: pages.drawnWidth / pages.width
-                yScale: pages.drawnHeight / pages.wantedHeight
+                yScale: pages.drawnHeight / pages.contentHeight
             }
         }
         Item {
@@ -991,7 +1000,7 @@ PlasmoidItem {
             C.Control {
                 id: skin
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: pages.width - 16; height: pages.wantedHeight
+                width: pages.width - 16; height: pages.contentHeight
                 padding: 0
                 background: null
                 palette.window: "#151517"; palette.windowText: "#f5f5f7"; palette.text: "#f5f5f7"
@@ -1003,7 +1012,7 @@ PlasmoidItem {
                 contentItem: Item {
                     ColumnLayout {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 2; width: parent.width - 16; height: pages.wantedHeight - 24
+                        y: 2; width: parent.width - 16; height: pages.contentHeight - 24
                         opacity: Math.max(0, (pages.revealProgress - 0.15) / 0.85)
                         transform: Translate { y: -5 * (1 - pages.revealProgress) }
                         spacing: 3

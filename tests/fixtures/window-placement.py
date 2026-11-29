@@ -22,7 +22,7 @@ if len(sys.argv) > 1:
             else:
                 self.windowHandle().startSystemMove()
 
-    w = StretchClient() if sys.argv[2] == 'stretched' else QWidget()
+    w = StretchClient() if sys.argv[2] == 'stretched' or sys.argv[1].startswith('org.example.Scaled') else QWidget()
     if isinstance(w, StretchClient):
         w.setWindowFlag(Qt.WindowType.FramelessWindowHint)
     w.setWindowTitle(sys.argv[2])
@@ -227,6 +227,128 @@ with private_session() as env:
         docked = open_client('docked')
         expect('docked', 1500, 270, 1040, 520)
         close_client(docked, 'docked')
+
+        # Scaling the SAME display down is also temporary. Closing a fitted
+        # window must not replace the preferred size with its smaller fallback.
+        scaled_app = 'org.example.ScaledPlacement'
+        large = open_client('before scale', scaled_app)
+        time.sleep(.4)
+        action('before scale', 'w.frameGeometry = {x:120, y:80, width:900, height:610};')
+        expect('before scale', 120, 80, 900, 610)
+        close_client(large, 'before scale')
+        first_output = r.kwin_script('reply(workspace.screens[0].name)')
+        def scale(value):
+            subprocess.run(['kscreen-doctor', 'output.'+first_output+'.scale.'+str(value)],
+                           env=env, check=True, capture_output=True, timeout=10)
+            time.sleep(.45)
+        scale(1.5)
+        small = open_client('scaled down', scaled_app)
+        area = r.kwin_script('const w=windows().find(w=>w.caption==="scaled down"); reply(rect(workspace.clientArea(KWin.MaximizeArea,w)));')
+        until(lambda: all(abs(window('scaled down')['rect'][k]-area[k]) <= 1 for k in area),
+              'Scaled window fits the fractional logical work area')
+        # A script update/reload must not turn the fitted frame into a preference.
+        r.dbus('org.kde.KWin', '/Scripting', 'org.kde.kwin.Scripting', 'unloadScript', 'monet-work')
+        ident = r.dbus('org.kde.KWin', '/Scripting', 'org.kde.kwin.Scripting', 'loadDeclarativeScript',
+                       str(Path(env['XDG_DATA_HOME'])/'kwin/scripts/monet-work/contents/ui/main.qml'), 'monet-work')[0]
+        assert ident >= 0
+        r.dbus('org.kde.KWin', '/Scripting', 'org.kde.kwin.Scripting', 'start')
+        def scaled_checkpoint():
+            return next(w for w in r.window_snapshot() if w['app'] == scaled_app+'.desktop')
+        try:
+            until(lambda: 'preferredPlacement' in scaled_checkpoint(), 'Checkpoint retains the preferred bounds')
+        except AssertionError:
+            history.sync()
+            print('Preference:', history.value('apps/'+scaled_app), 'Checkpoint:', scaled_checkpoint(), flush=True)
+            raise
+        checkpoint = scaled_checkpoint()
+        assert checkpoint['rect']['width'] < 900, checkpoint
+        close_client(small, 'scaled down')
+        scale(1)
+        restored = open_client('scale restored', scaled_app)
+        expect('scale restored', 120, 80, 900, 610)
+        assert r.place_windows([checkpoint], r.window_snapshot(), set())
+        expect('scale restored', 120, 80, 900, 610)
+        # The same transition with the window left open must recover as well.
+        scale(1.5)
+        until(lambda: all(abs(window('scale restored')['rect'][k]-area[k]) <= 1 for k in area),
+              'Live window fits the smaller work area')
+        scale(1)
+        expect('scale restored', 120, 80, 900, 610)
+        scale(1.5)
+        until(lambda: all(abs(window('scale restored')['rect'][k]-area[k]) <= 1 for k in area),
+              'Live window fits again')
+        # A deliberate drag on the smaller screen replaces the old preference.
+        pointer = Pointer(Path(env['XDG_RUNTIME_DIR'])/env['WAYLAND_DISPLAY'])
+        frame = window('scale restored')['rect']
+        x, y = round(frame['x']+frame['width']/2), round(frame['y']+frame['height']-8)
+        pointer.point(x, y); time.sleep(.08); pointer.button(True); time.sleep(.08)
+        pointer.point(x, y-90)
+        until(lambda: window('scale restored')['rect']['height'] < frame['height']-70, 'User resizes fitted window')
+        pointer.button(False); pointer.sock.close(); time.sleep(.5)
+        chosen = window('scale restored')['rect']
+        scale(1)
+        until(lambda: all(abs(window('scale restored')['rect'][k]-chosen[k]) <= 1 for k in chosen),
+              'Returning to the larger work area respects the user resize')
+        close_client(restored, 'scale restored')
+        chosen_again = open_client('chosen size reopened', scaled_app)
+        until(lambda: all(abs(window('chosen size reopened')['rect'][k]-chosen[k]) <= 1 for k in chosen),
+              'Explicit size survives closing and reopening')
+        close_client(chosen_again, 'chosen size reopened')
+
+        # Maximize/fullscreen on the constrained display must retain the same
+        # floating bounds when the user returns to the original screen size.
+        for mode in ('maximized', 'fullscreen'):
+            ident = 'org.example.Scaled'+mode.title()
+            client = open_client(mode, ident)
+            time.sleep(.4)
+            action(mode, 'w.frameGeometry = {x:120, y:80, width:900, height:610};')
+            expect(mode, 120, 80, 900, 610)
+            time.sleep(.4)
+            scale(1.5)
+            until(lambda: all(abs(window(mode)['rect'][k]-area[k]) <= 1 for k in area), 'Fit '+mode)
+            action(mode, 'w.setMaximize(true,true);' if mode == 'maximized' else 'w.fullScreen=true;')
+            time.sleep(.4)
+            scale(1)
+            action(mode, 'w.setMaximize(false,false);' if mode == 'maximized' else 'w.fullScreen=false;')
+            expect(mode, 120, 80, 900, 610)
+            close_client(client, mode)
+
+        # Dragging a maximized window back to floating is a deliberate new
+        # position, even if a display change occurred while it was maximized.
+        dragged = open_client('drag from maximized', 'org.example.ScaledDrag')
+        time.sleep(.4)
+        action('drag from maximized', 'w.frameGeometry={x:120,y:80,width:900,height:610};')
+        expect('drag from maximized', 120, 80, 900, 610)
+        time.sleep(.4)
+        scale(1.5)
+        action('drag from maximized', 'w.setMaximize(true,true);')
+        time.sleep(.4)
+        scale(1)
+        pointer = Pointer(Path(env['XDG_RUNTIME_DIR'])/env['WAYLAND_DISPLAY'])
+        pointer.point(500, 40); time.sleep(.08); pointer.button(True); time.sleep(.08)
+        pointer.point(700, 200)
+        until(lambda: window('drag from maximized')['mode'] == 0, 'Drag restores the floating window')
+        pointer.button(False); pointer.sock.close(); time.sleep(.12)
+        dragged_bounds = window('drag from maximized')['rect']
+        time.sleep(.5)
+        assert window('drag from maximized')['rect'] == dragged_bounds, state()
+        assert dragged_bounds['x'] != 120 or dragged_bounds['y'] != 80, dragged_bounds
+        close_client(dragged, 'drag from maximized')
+
+        siblings = [open_client('first document', 'org.example.Documents'),
+                    open_client('second document', 'org.example.Documents')]
+        time.sleep(.4)
+        action('first document', 'w.frameGeometry={x:120,y:80,width:900,height:610};')
+        action('second document', 'w.frameGeometry={x:640,y:400,width:580,height:300};')
+        expect('first document', 120, 80, 900, 610)
+        expect('second document', 640, 400, 580, 300)
+        time.sleep(.4)
+        scale(1.5)
+        scale(1)
+        expect('first document', 120, 80, 900, 610)
+        expect('second document', 640, 400, 580, 300)
+        for child, title in zip(siblings, ('first document', 'second document')):
+            close_client(child, title)
         logs = log.read_text()
         assert not any(error in logs for error in ('TypeError:', 'ReferenceError:', 'Component failed to load:')), logs
         print('Native application placement verified')

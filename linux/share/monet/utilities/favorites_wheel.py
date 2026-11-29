@@ -124,6 +124,7 @@ class FavoritesWheel(QDialog):
         self.hub = QPushButton(self)
         self.hub.setFlat(True)
         self.hub.setAutoDefault(False)
+        self.hub.installEventFilter(self)
         self.hub.clicked.connect(self.open_hub)
         self.hub_layout = QVBoxLayout(self.hub)
         self.hub_layout.setContentsMargins(0, 0, 0, 0)
@@ -272,7 +273,7 @@ class FavoritesWheel(QDialog):
             self.label.setText(tr("Empty wheel"))
             self.hub.setFocus(Qt.ShortcutFocusReason)
         if radial and enabled:
-            self.label.setText(tr('Radial menu'))
+            self.clear_radial_highlight()
         self.update()
 
     def present(self, items, available):
@@ -331,12 +332,25 @@ class FavoritesWheel(QDialog):
         painter.setBrush(self.palette().window())
         painter.drawEllipse(QRectF(self.rect()).adjusted(1, 1, -1, -1))
 
+    def clear_radial_highlight(self):
+        self.current = None
+        self.hub.setFocus(Qt.OtherFocusReason)
+        self.label.setText(tr('Radial menu'))
+        self.hub.setToolTip('')
+        self.hub.setAccessibleDescription(tr('Edit radial menu'))
+        self.update()
+
+    def eventFilter(self, watched, event):
+        if watched is self.hub and event.type() == QEvent.Enter and self.active_id == 'radial':
+            self.clear_radial_highlight()
+        return super().eventFilter(watched, event)
+
     def highlight(self, button):
         if not button.isEnabled():return
         previous = self.current
         self.current = button
         text = button.text()
-        self.hub.setToolTip(button.toolTip())
+        self.hub.setToolTip('' if self.active_id == 'radial' else button.toolTip())
         self.hub.setAccessibleDescription(text)
         # A long filename without spaces would otherwise extend beyond the hub.
         width = self.hub.width() - 2 * self.hub_layout.contentsMargins().left()

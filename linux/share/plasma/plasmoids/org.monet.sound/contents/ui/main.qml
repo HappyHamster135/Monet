@@ -77,7 +77,8 @@ PlasmoidItem {
         : volume < 34 ? "audio-volume-low" : volume < 67 ? "audio-volume-medium" : "audio-volume-high"
     Plasmoid.status: PlasmaCore.Types.ActiveStatus
     TaskManagerAction { id: taskManager; menuApplet: Plasmoid }
-    Plasmoid.contextualActions: taskManager.showInAppletMenu ? [taskManager] : []
+    PanelCustomizeAction { id: customize; applet: Plasmoid; helper: root.helper }
+    Plasmoid.contextualActions: taskManager.showInAppletMenu ? [customize, taskManager] : [customize]
     toolTipMainText: i18n("Sound")
     toolTipSubText: silent ? i18n("No speakers or headphones") : muted ? i18n("Muted")
         : typeof volume === "number" ? i18n("Volume %1%", volume) : ""
@@ -281,9 +282,14 @@ PlasmoidItem {
 
     compactRepresentation: MouseArea {
         id: compact
+        PanelInk { id: panelInk; target: compact }
         property real turned: 0
+        readonly property bool labelled: Plasmoid.configuration.showPercent === true && Plasmoid.formFactor !== PlasmaCore.Types.Vertical
+        readonly property real preferredContentWidth: 22 + (labelled ? 5 + Math.min(labelSize.width,64) : 0)
         // As wide as the bar is high, as Plasma's own icons in it are.
-        Layout.minimumWidth: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? 0 : height
+        Layout.minimumWidth: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? 0 : 32
+        Layout.preferredWidth: Math.max(height, preferredContentWidth+12)
+        Layout.maximumWidth: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? Infinity : Layout.preferredWidth
         Layout.minimumHeight: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? width : 0
         hoverEnabled: true
         activeFocusOnTab: true
@@ -295,13 +301,14 @@ PlasmoidItem {
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         onClicked: mouse => {
             if (mouse.button === Qt.MiddleButton) {
-                root.toggleMute()
+                if (Plasmoid.configuration.middleClickMute !== false) root.toggleMute()
             } else {
                 root.expanded = !root.expanded
             }
         }
         // A notch of the wheel is 5%; a touchpad's small turns add up to one.
         onWheel: wheel => {
+            if (Plasmoid.configuration.scrollVolume === false) { wheel.accepted = false; return }
             turned += wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : -wheel.angleDelta.x
             while (Math.abs(turned) >= 120) {
                 root.setVolume((root.volume || 0) + (turned > 0 ? 5 : -5))
@@ -309,12 +316,14 @@ PlasmoidItem {
             }
         }
         // The tray's size, beside its icons.
-        Kirigami.Icon {
+        TextMetrics { id: labelSize; text: compactLabel.text; font: compactLabel.font }
+        RowLayout {
+            id: compactRow
             anchors.centerIn: parent
-            width: Kirigami.Units.iconSizes.smallMedium
-            height: width
-            source: Plasmoid.icon
-            active: compact.containsMouse
+            width: Math.max(22, Math.min(compact.width-12, compact.preferredContentWidth))
+            spacing: 5
+            Kirigami.Icon { Layout.preferredWidth: 22; Layout.preferredHeight: 22; source: Plasmoid.icon; color: panelInk.text; active: compact.containsMouse }
+            PlasmaComponents.Label { id: compactLabel; color: panelInk.text; objectName: "compactStatusLabel"; visible: compact.labelled && compact.width >= 64; text: root.muted ? i18n("Muted") : Math.round(root.volume || 0)+"%"; font.features: ({"tnum":1}); Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.maximumWidth: 64; elide: Text.ElideRight }
         }
         Rectangle {
             anchors.fill: parent; anchors.margins: 3
@@ -520,10 +529,12 @@ PlasmoidItem {
 
             PlasmaComponents.Label {
                 Layout.fillWidth: true
+                visible: Plasmoid.configuration.showMicrophone !== false
                 text: i18n("Microphone")
                 font.weight: Font.DemiBold
             }
             Pane {
+                visible: Plasmoid.configuration.showMicrophone !== false
                 PlasmaComponents.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
@@ -581,7 +592,7 @@ PlasmoidItem {
             Loader {
                 id: mixerLoader
                 active: root.expanded
-                visible: !!item && item.appCount > 0 && !root.silent
+                visible: Plasmoid.configuration.showApps !== false && !!item && item.appCount > 0 && !root.silent
                 Layout.fillWidth: true
                 Layout.preferredHeight: item && visible ? Math.min(275, item.contentHeight) : 0
                 source: "VolumeMixer.qml"
@@ -593,13 +604,13 @@ PlasmoidItem {
             // The wpctl mixer remains available on hosts without the native audio controls.
             PlasmaComponents.Label {
                 Layout.leftMargin: 2
-                visible: mixerLoader.status !== Loader.Ready && root.sound.apps.length > 0 && !root.silent
+                visible: Plasmoid.configuration.showApps !== false && mixerLoader.status !== Loader.Ready && root.sound.apps.length > 0 && !root.silent
                 opacity: 0.66
                 font: Kirigami.Theme.smallFont
                 text: i18n("Apps playing sound")
             }
             Pane {
-                visible: mixerLoader.status !== Loader.Ready && root.sound.apps.length > 0 && !root.silent
+                visible: Plasmoid.configuration.showApps !== false && mixerLoader.status !== Loader.Ready && root.sound.apps.length > 0 && !root.silent
                 Repeater {
                     model: root.sound.apps
                     RowLayout {

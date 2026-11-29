@@ -95,3 +95,21 @@ window's ID, process, title and exported menu address. The provider reads the
 menu on demand and checks the window again before invoking a selection.
 Test duplicate actions, focus changes and disabled commands with
 `python3 tests/fixtures/app-menu-wayland.py --plugin /path/to/monet_app_menu.so`.
+
+The `monet_pointer_shortcuts` module reads validated keyboard modifiers plus a
+side/middle button or physical wheel direction from `Monet/PointerShortcuts`.
+It leaves ordinary scrolling and primary clicks alone, consumes both halves of
+a matched click, and coalesces wheel bursts. Capture temporarily suspends these
+bindings; an owner watcher and deadline restore keyboard shortcuts if the
+recorder exits. Locked sessions, constrained pointers and shortcut inhibition
+are respected. Utilities owns the settings and launches on demand.
+
+It also supplies an in-process window palette reader for the dropdown title bar.
+This reads the application's declared color scheme, not window pixels. Apps
+without a declared scheme use the desktop palette.
+
+Run `tests/fixtures/pointer-shortcuts-wayland.py --plugin PATH --driver PATH`
+against the module; add `--qml` and use `libmonet_pointer_shortcuts_qml.so` to
+check the account-local loader. Both run on a private virtual compositor.
+The account-local extension uses the same implementation, with exact executable
+and direct-library hashes checked by `pointer-preview.py` before every load.

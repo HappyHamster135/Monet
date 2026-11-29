@@ -58,6 +58,10 @@ COPY image/launcher /src/launcher
 COPY LICENSE /src/launcher/LICENSE
 RUN MONET_LAUNCHER_TESTING=1 sh /src/launcher/build.sh /out
 
+FROM desktop-runtime AS panel-editor
+COPY image/panel-editor /src/panel-editor
+RUN MONET_PANEL_EDITOR_TESTING=ON sh /src/panel-editor/build.sh /out
+
 FROM desktop-runtime AS graphics
 COPY image/graphics /src/graphics
 COPY LICENSE /src/graphics/LICENSE
@@ -99,7 +103,7 @@ COPY --from=wallet /out/ /usr/
 COPY tools/agenda-requirements.txt /tmp/agenda-requirements.txt
 RUN dnf -y install python3-pip && dnf clean all \
  && python3 -m pip install --no-deps --require-hashes --only-binary=:all: --prefix=/usr/local -r /tmp/agenda-requirements.txt
-RUN dnf -y install binutils kf6-bluez-qt bluedevil spectacle filelight flatpak-libs python3-pyatspi at-spi2-core && dnf clean all
+RUN dnf -y install binutils kf6-bluez-qt bluedevil spectacle filelight flatpak-libs python3-pyatspi at-spi2-core orca && dnf clean all
 COPY --from=archive-recovery /out /tmp/monet-archive-recovery
 RUN python3 /tmp/monet-archive-recovery/bundle.py install /tmp/monet-archive-recovery \
  && rm -rf /tmp/monet-archive-recovery
@@ -115,6 +119,13 @@ RUN python3 /tmp/monet-launcher/bundle.py install /tmp/monet-launcher \
  && cp /tmp/monet-launcher/tests/* /opt/monet-test-launcher/ \
  && rm -rf /tmp/monet-launcher
 ENV MONET_LAUNCHER_FIXTURE=/opt/monet-test-launcher/launcher-test
+COPY --from=panel-editor /out /tmp/monet-panel-editor
+RUN python3 /tmp/monet-panel-editor/bundle.py install /tmp/monet-panel-editor \
+ && mkdir -p /opt/monet-test-panel-editor \
+ && cp -a /tmp/monet-panel-editor/. /opt/monet-test-panel-editor/ \
+ && rm -rf /tmp/monet-panel-editor
+ENV MONET_INLINE_SETTINGS_FIXTURE=/opt/monet-test-panel-editor/tests/inline-settings-test
+ENV MONET_PANEL_EDITOR_BUNDLE=/opt/monet-test-panel-editor
 COPY --from=graphics /out /tmp/monet-graphics
 RUN python3 /tmp/monet-graphics/bundle.py install /tmp/monet-graphics \
  && mkdir -p /opt/monet-test-graphics \

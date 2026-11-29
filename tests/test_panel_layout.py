@@ -23,7 +23,7 @@ class PanelLayouts(unittest.TestCase):
         var printed='', all=[], sequence=20, failMove=false, failAfter=-1, moveCount=0;
         var knownWidgetTypes=['org.monet.menu','org.monet.games','org.kde.plasma.icontasks',
             'org.kde.plasma.marginsseparator','org.kde.plasma.trash','org.monet.weather',
-            'org.monet.quick','org.monet.sound','org.kde.plasma.systemtray','org.monet.clock'];
+            'org.monet.quick','org.monet.sound','org.monet.wifi','org.monet.battery','org.kde.plasma.systemtray','org.monet.clock'];
         function print(value){printed=value}
         function config(o) {
             o.data={}; o.currentConfigGroup=[];

@@ -59,6 +59,14 @@ def run(action, key, caption, ident='', runner=None):
     if action == 'capture':
         # Maximizing must not overwrite the normal window's saved dimensions.
         if not info['mode']:
+            try:
+                previous = json.loads(path.read_text())
+                if previous.get('screen') not in {area['name'] for area in info['outputs']}:
+                    # The compositor moved the editor after a cable unplug.
+                    # Retain its intended monitor/size for the next reconnect.
+                    return {'ok': True, 'id': info['id']}
+            except (OSError,ValueError,KeyError,TypeError):
+                pass
             STATE.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(mode='w', dir=STATE, delete=False) as stream:
                 json.dump(info, stream)

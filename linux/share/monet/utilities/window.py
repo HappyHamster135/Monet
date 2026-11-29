@@ -883,7 +883,11 @@ class Window(QMainWindow):
     @Slot("QStringList")
     def Open(self, args):
         key = args[0] if args else "tools"
-        if args == ['radial']:
+        if args in (['radial'], ['radial', '--pointer']):
+            # Wheel bursts only reveal; they must not toggle a just-opened menu shut.
+            if len(args) > 1 and ((self.favorites_wheel and self.favorites_wheel.isVisible()
+                                  and self.favorites_wheel.active_id == 'radial') or self.wheel_request):
+                return
             self.wheel('radial')
             return
         if key == 'notch-shortcut':

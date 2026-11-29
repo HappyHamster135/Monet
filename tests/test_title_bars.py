@@ -25,7 +25,7 @@ UI = SCRIPT / "contents/ui"
 SETTINGS_QML = SHARE / "monet/settings-app/MonetSettings.qml"
 try:
     from PySide6.QtCore import QObject, QPoint, QUrl, Qt, Slot
-    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtGui import QColor, QGuiApplication
     from PySide6.QtQml import QJSEngine, QQmlApplicationEngine
     from PySide6.QtQuick import QQuickWindow
     from PySide6.QtTest import QTest
@@ -393,6 +393,34 @@ class Behaviour(unittest.TestCase):
         window = self.bar.property("window")
         return window.property("caption") if window is not None else ""
 
+    def test_monet_title_text_keeps_contrast_over_light_and_dark_content(self):
+        def luminance(color):
+            values = (color.redF(), color.greenF(), color.blueF())
+            return sum(weight * (value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4)
+                       for value, weight in zip(values, (.2126, .7152, .0722)))
+        self.stack("app")
+        self.point(500, 102, 400)
+        glass = self.bar.findChild(QObject, "titleGlass")
+        caption = self.bar.findChild(QObject, "titleCaption")
+        for name in ("MonetLight", "MonetDark"):
+            scheme = configparser.ConfigParser()
+            scheme.read(SHARE / "color-schemes" / (name + ".colors"))
+            colors = scheme["Colors:Window"]
+            palette = {key: QColor(*map(int, colors[role].split(',')))
+                       for key, role in (("background", "BackgroundNormal"), ("text", "ForegroundNormal"))}
+            self.bar.setProperty("appColors", palette)
+            QTest.qWait(30)
+            ink = caption.property("color")
+            surface = glass.property("color")
+            for behind in (0.0, 1.0):
+                with self.subTest(scheme=name, behind=behind):
+                    alpha = surface.alphaF()
+                    background = QColor.fromRgbF(*[value * alpha + behind * (1 - alpha)
+                        for value in (surface.redF(), surface.greenF(), surface.blueF())])
+                    low, high = sorted((luminance(ink), luminance(background)))
+                    self.assertGreaterEqual((high + .05) / (low + .05), 4.5)
+        self.assertFalse(self.errors, "\n".join(self.errors))
+
     def test_pointing_at_the_top_brings_the_bar_over_the_window(self):
         self.stack("app")
         self.point(500, 400, 300)
@@ -582,11 +610,12 @@ class Behaviour(unittest.TestCase):
 
     def test_the_buttons_minimize_fill_and_close(self):
         self.reveal()
-        for name in ("titleMinimize", "titleMaximize", "titleClose"):
-            art = self.bar.findChild(QObject, "titleArt-" + self.bar.findChild(QObject, name).property("kind"))
-            self.assertTrue(art.property("source").toString().endswith("-active.svg") or
-                            art.property("source").toString().endswith("-inactive.svg"))
-            self.assertTrue(self.js("status === Image.Ready", art), name)   # the frames' art loads
+        for kind in ("minimize", "maximize", "close"):
+            art = self.bar.findChild(QObject, "titleArt-" + kind)
+            self.assertIsNotNone(art)
+            self.assertTrue(self.js("status === Image.Ready", art), kind)
+            self.assertTrue(art.property("source").toString().endswith(kind + "-active.svg") or
+                            art.property("source").toString().endswith(kind + "-inactive.svg"))
         self.click("titleMaximize")
         self.assertEqual(self.js("scene.app.log"), ["maximize true true"])
         self.click("titleMaximize")
@@ -623,6 +652,21 @@ class Behaviour(unittest.TestCase):
         self.assertFalse(self.bar.property("open"))
         QTest.mouseClick(self.bar, Qt.LeftButton, Qt.NoModifier, QPoint(self.bar.width() - 1, 1))
         self.assertEqual(self.js("scene.app.log"), ["close"])
+
+    def test_closing_a_client_during_a_grab_does_not_block_later_dropdowns(self):
+        self.reveal()
+        grip = self.bar.findChild(QObject, "titleGrip")
+        # The client disappears while KWin owns the grab, so Qt may never
+        # deliver the release that normally clears our move intent.
+        grip.setProperty("holding", True)
+        self.assertTrue(self.bar.property("held"))
+        self.js("scene.app.closed()")
+        QTest.qWait(30)
+        self.assertFalse(self.bar.property("held"))
+        self.assertFalse(grip.property("holding"))
+        self.point(500, 300, 30)
+        self.point(500, 102, 400)
+        self.assertEqual(self.shown_for(), "Files")
 
     def test_a_visible_fading_bar_accepts_the_first_drag(self):
         self.reveal()

@@ -154,6 +154,271 @@ alpha value, for apps that draw their own title bars.
 
 ## Glass
 
+### Spotify appearance trial
+
+`linux/share/monet/spotify` is a local, opt-in appearance layer for the Spotify
+Flatpak. It uses Monet's Mist and Smoke paintings behind translucent library,
+content and playback surfaces, Fraunces headings, lily selections and a sun
+play button. Spotify's window remains opaque: the glass is inside the client,
+not a view of applications behind it. The client-reported system color scheme
+updates the appearance in both directions without restarting.
+
+The navigation and player arrangement draw on Juxtopposed's
+[Spotify UI redesign](https://www.youtube.com/watch?v=suhEIUapSJQ&t=932s):
+Home, Browse and Library have visible labels; Library opens Spotify's own expanded
+view, including from its collapsed rail. Category filters wrap into readable rows
+instead of hiding behind carousel arrows. Following the later player reference,
+the compact player puts play/pause first, then previous/next, shuffle, repeat and
+the straight timeline on the left, artwork and track details in the middle, and
+native tools on the right. Below 1100px the timeline wraps underneath so seeking
+and all playback actions remain available. Colored Browse tiles retain a light
+text palette even in Mist.
+
+The reference's structure is adapted to Monet rather than replacing Spotify's
+data model: saved items, sorting, searching, lyrics, queues and playback still use
+native controls. Monet adds two navigation proxies and styles existing nodes; it
+does not reparent React-owned content, rebuild virtualized library lists, or invent
+unavailable features from the video. A coalesced observer handles native remounts
+without polling, deduplicating attribute writes and ignoring playback-text updates.
+Player layout opts in only when its expected control structure is present. Real
+album artwork, Spotify's recommendation ordering and its existing queue contents
+remain intact.
+
+Artist pages have a compact cover and Overview, Albums, Singles & EPs, All
+releases, About and More sections. Release tabs use the authenticated client's
+existing history router and full discography filters, keeping sorting, playback,
+saving and loading native. Clicking a release header, artwork or title expands
+its track list; play/save/menu buttons retain their separate actions. “Open album”
+opens the album page, which uses a responsive grid: native tracks and actions on
+the left, artwork and credited artists in a static, normal-flow column on the
+right. The title and controls use content-sized rows, with any extra sidebar
+height assigned below them; a compilation's credits cannot push its tracks out
+of the first screen. Album credits initially show eight artists, with an explicit
+button to reveal all; only visible portraits are requested. Its full height
+reserves space above merchandise and recommendations.
+Playlists use the same layout, with up to ten artists ranked by track appearances
+across the complete, paginated playlist, including collaborative tracks. Albums
+and playlists show discovery chips above the credits linking to real Spotify
+curated mixes (or artist radio) from the credited artists' native overview data;
+they exclude the current playlist and do not assert guessed album genres. Artist metadata and portraits are cached
+in memory and loaded two at a time. Main panes at 780 px or narrower return to
+Spotify's original compact layout, with the extra sidebar hidden. Artists come
+from album and track metadata; available portraits use the native artist query,
+with initials as the fallback.
+
+“Most listened to by you” precedes Popular. It uses Spotify's authenticated
+`userTopContent` query with `PLAY_COUNT` / `LONG_TERM`, preserving the service's
+ranking while filtering by artist. Requests paginate in the background, are shared
+and cached in memory for the session, and stop after ten matches or the available
+ranking. Compact results also persist in Spotify's account-scoped storage: up to
+40 artists and 256 KiB, fresh for six hours with stale results usable during a
+background refresh. No separate credentials or audio files are stored. The
+artist's main Play starts this ordered context of up to ten tracks with shuffle off; repeated
+clicks pause/resume it. Empty or unavailable personal rankings retain native public
+playback and show an explicit empty/error state. Profile queries are version-pinned
+with the appearance layer, and failures never substitute likes for play counts.
+Confirmed native audio/video associations collapse to one audio track at the
+earliest position in the ranking. Titles alone never merge remixes or live
+recordings. Up to 128 compact associations persist within the same storage
+budget, and a shortened top ten is refilled with unique songs. Spotify does not
+provide numeric personal counts here, so the adapter does not invent summed
+audio/video play counts.
+The native menu's title-bar height follows the navigation row's center; CSS alone
+cannot position the native three-dot control.
+The adapter guards the known page structure and leaves unrecognized artist routes
+alone; it does not move React-owned nodes. Asynchronous shelves and route reuse
+are handled so section controls neither disappear nor drift above the cover.
+
+Distant shelves and cards keep measured placeholders with explicit
+`content-visibility: hidden`; an IntersectionObserver restores them 400px before
+they enter view. Focused content stays live. Unlike `content-visibility: auto`,
+this does not let native carousel measurements repeatedly unlock off-screen
+subtrees. Visible cards reflow during resize, and observers register only on
+structural mounts rather than every hover or playback-text mutation. A local
+Home scrolling comparison reduced renderer task time from 2.03s to 1.45s;
+resizing still showed long frames, so this is not a claim of uniformly smooth
+resizing. The bottleneck is Chromium layout, not background compute that moving
+to Rust would directly fix.
+The outer application grid fills the viewport directly, with zero minimum sizes
+on its ancestors and the main pane. This avoids the body's native flexbox
+intrinsic-size negotiation during interactive resizing without freezing the
+content, throttling native resize events, or changing the display scale.
+Play buttons fade in place instead of sliding and scaling simultaneously.
+Navigation and playback stay out of view-transition snapshots so rapid clicks
+reach live controls. Named content panes retain a short transition, respecting
+reduced motion. Spotify's native renderer still has frame-time spikes when
+resizing a large feed; this is not a guarantee of a constant frame rate.
+
+Prepare and install the appearance for this account's normal **Spotify** launcher:
+
+```sh
+python3 tools/prepare-spotify-theme.py \
+  --output "$HOME/.var/app/com.spotify.Client/data/monet/spotify/theme/Apps" \
+  --install-default
+```
+
+The user-level `com.spotify.Client.desktop` keeps Spotify's app identity, pinned
+icon and URI handler, but runs the Monet launcher. An existing personal launcher
+is backed up once as `com.spotify.Client.desktop.before-monet`. The former preview
+entry stays as a hidden compatibility entry for old pins. `--install-preview`
+instead adds only the separate **Spotify (Monet preview)** launcher.
+Quit Spotify before switching appearances; an already running instance keeps
+its appearance. The launcher's **Open original Spotify** action opens the stock
+client. To restore the stock launch behavior, remove the user-level
+`com.spotify.Client.desktop` override (or restore its personal backup).
+Generated resources live under `~/.var/app/com.spotify.Client/data/monet/spotify/theme`;
+neither Spotify's installed files nor its preferences are patched.
+
+The preparation step resolves the installed client's layout classes from their
+grid roles and refuses unknown layouts. Installation also saves a self-contained
+theme builder and its assets under `~/.local/lib/monet/spotify/source`. After a
+Flatpak update, the launcher rebuilds once against the new deployment before
+opening Spotify; ordinary launches reuse the prepared copy. Preparation validates
+and stages resources before replacing them, keeping `Apps.previous` as a backup.
+If rebuilding fails or the layout is unknown, the launcher opens original Spotify.
+The explicit Original action and forwarding to a running client skip rebuilding.
+No debugging port is enabled by the launcher. Home's top promotional
+banner is hidden, including its reserved space. Navigation, sign-in, playback
+and account controls remain Spotify's.
+
+The preview uses Spotify's X11 compatibility mode on this Wayland desktop to
+support native window movement. Its Linux CEF host consumes CSS drag regions
+without starting a move in our local checks. Instead, a small local helper
+hands a held-left-button drag on blank space to KWin. It accepts only the
+Spotify page origin and a per-launch token, checks that Spotify is focused and
+the pointer is inside it, and exposes no other operation. It runs only while
+the preview is open; the normal Flatpak permissions are unchanged. Subsequent
+launches forward to the running client without replacing its helper. Text,
+artwork, tracks, controls, sliders, scrollbars and modified gestures retain
+their normal behavior. Without X11 the appearance still works, using the
+client's normal window movement.
+
+Validated with the authenticated Spotify 1.2.95.453 client: saved-playlist
+navigation, play/pause, queue opening/closing, playlist scrolling, blank-player
+dragging without a geometry jump, and 850/1100/1450px windows in both light
+modes. Playlist actions wrap when space runs out. Large surfaces use a
+pre-softened painting rather than multiple full-panel live blur layers.
+Editorial playlist photo/gradient layers outside the scroll route are suppressed
+on collection pages, and sticky title/column headers use an opaque Monet surface
+so scrolled text cannot show through. The Browse proxy is marked directly rather
+than using a document-wide `:has()` selector: native tooltip mutations must not
+invalidate styles across the entire page. Transport columns size to their actual
+controls so the cover cannot overlap Repeat at compact widths.
+Track-row play/pause icons use Monet's foreground in both light modes.
+Collapsing the right panel removes its rail and gives the full column back to
+the current page. A small panel button beside the profile control reopens it
+through Spotify's native action and moves keyboard focus into the panel.
+The adapter watches the native inert state, so Queue and other open panels keep
+their normal layout. Unknown panel structures retain the original rail.
+Saved visibility is restored once at startup; it must not repeatedly close
+Connect or Queue when the user opens them. Device-picker actions also persist
+their resulting panel state.
+Local music videos reconcile their native SDK volume with the active desktop
+slider after playback/device transitions and native volume events. This repairs
+a stale video volume after a Connect transfer without modifying the slider,
+Spotify's cubic volume curve, normalization settings, or system volume. The
+check is event driven and skips remote playback, audio tracks and podcasts.
+Matched ten-second excerpts of Timeless measured -14.3/-14.4 LUFS at full
+volume and approximately -32.4 LUFS at half volume after reconciliation; this
+does not guarantee identical loudness for different audio/video mixes.
+Track names, artist photography, progress bars and device status each keep an
+appropriate contrasting palette. The sample-library fixture remains only a
+fixture, not evidence of account or playback integration. Recheck the actual
+client when preparing a trial for a new Spotify version.
+
+The player’s Lyrics button opens a nonmodal Monet popup; its expand control opens
+the full song page, with Lyrics, Credits and More like this tabs. Collapse returns
+to the previous route. The popup stays open across outside clicks, Escape and
+page navigation; pressing the player’s Lyrics button again dismisses it without
+interrupting playback. Clicking a lyric opens its Genius breakdown inside Notes.
+Enabling Notes immediately selects the current playback line, then follows lyric
+boundaries as the song plays. Clicking a lyric pins its breakdown until the user
+chooses Follow current lyric (or Resume following). The card labels both states.
+Manual scrolling pauses text scrolling without pinning the breakdown. Untimed
+lyrics use the first visible line. While Notes
+is enabled, mint speech-bubble markers and subtle underlines identify lines with
+available Genius annotations. A legend explains the markers and lookup status.
+Closing the breakdown card reveals the lyrics while keeping those markers visible;
+pressing Notes again turns the mode off.
+Matching is cached once per song response rather than repeated on playback ticks.
+The breakdown only redraws when its line changes; a provider failure requires an
+explicit retry rather than triggering requests at each lyric boundary.
+The card's explicit Jump to control seeks through the native player.
+Dragging the popup's header moves it inside the Spotify window, with the player
+controls kept clear. Its relative position is saved and adapts to window resizing.
+Header arrow keys move it, Shift moves in larger steps, Home or a double-click
+resets placement, and Escape during a drag cancels that move. Pointer capture and
+frame-coalesced transforms keep movement continuous without moving the app window.
+All eight edges and corners resize the popup live, with generous hit areas and
+a visible bottom-right grip. The grip also accepts arrow keys (Shift for larger
+steps); Home or a double-click resets the size. Escape cancels an active resize.
+The chosen size is saved separately from position. Smaller Spotify windows fit
+the popup into the available space; expanding restores the preferred size.
+Manual scrolling pauses following until Resume following is chosen. Static mode,
+font size, translation choice and controls, and Genius mode are saved locally.
+Expanding or collapsing transfers the open/closed breakdown card, pin or automatic
+mode, and reading settings without cancelling an in-flight lyric or annotation
+request. Pins are specific to the current song; a new song follows its own lyrics.
+Replacing Spotify's route host reparents the existing lyrics view to retain state.
+Short windows use a compact song header and
+icon controls to preserve the reading area. Both Monet light modes are supported.
+
+`lyrics.js` obtains lyrics and track credits through the authenticated client’s
+existing request builder. No credentials are extracted and lyrics are not stored
+on disk. Timing is line-level; missing timing becomes static text. Translations
+are offered only when supplied and aligned by the service. Genius breakdowns are
+fetched on demand from its public search and referents endpoints through Monet's
+local bridge. The lookup requires a matching title and primary artist, preserves
+distinct live/remix/translation versions, and then matches the selected lyric
+against annotated fragments. Missing song matches, unannotated lines and network
+failures have distinct inline states; no explanation is invented. Content is
+rendered as plain text with contributor attribution, review status and an optional
+Genius source link. A line click itself never opens a website.
+
+Only the title and artist names are sent to Genius, with no Spotify credentials.
+The bridge accepts bounded metadata requests from the authenticated Spotify
+origin, constructs fixed Genius API paths, rejects redirects and keeps at most
+two network lookups active. Annotation work does not block native window movement.
+Both renderer and bridge use bounded 15-minute memory caches; annotation content
+is not written to disk. Track changes abort renderer requests, and late responses
+cannot replace a newly selected line or song. Errors remain retryable.
+In compact views, Notes opens inside the reading area instead of an offscreen grid
+column. Its heading, close control and Genius attribution remain visible while
+long selections and breakdowns scroll within the card. Wide views keep Notes
+alongside the lyrics.
+Track changes abort requests and reject stale
+responses. A bounded memory cache is shared between views. The position timer
+runs only for visible, playing, synced lyrics; only changed line states are
+updated. The reading area has its own contained scroller, without live blur.
+
+Lyrics validation on Spotify 1.2.95.453: 25 packaging/bridge/provider tests, 81 synthetic
+model/lifecycle checks in `tests/spotify_lyrics.test.js` (evaluate in the prepared
+client’s DevTools context), and live popup, route, credits, preference, seeking,
+and light/dark responsive checks. The 900×620 window leaves 152 CSS px for full
+lyrics and 262 px in the popup, with no horizontal overflow. A 70-step resize
+profile recorded 19.5ms median and 70.2ms p95 frames; no samples were attributed
+to the lyrics module, but native renderer frame-time spikes remain. Actual-client
+resize checks cover all eight handles, movement before release, cancellation,
+keyboard sizing, reopen/reload persistence, small-window fitting and restoration,
+and visible Genius controls without horizontal overflow at minimum and wide sizes.
+Inline Genius validation also covers a real annotation in the running client,
+compact 360×420 light/dark popups, full-page Notes, no website navigation on line
+click, cached line switching, stale results, text-only rendering and retry states.
+Automatic Genius checks cover playback-clock progression, backward seeks, manual
+pins, resuming on the same line, Static scrolling, and avoiding retries after
+provider errors. Live client checks verify position-following, pinned selection,
+expansion/collapse state, and visible follow controls in a 360×420 popup; playback
+and saved preferences are restored after validation.
+
+Monet's native Qt theme also allows window movement from empty tab bars,
+toolbars and suitable sidebar space, with button dragging disabled. Checked
+in Files, Terminal and Documents: these surfaces move the window, while file
+selection, terminal text selection and document panning do not. Terminal's
+glass is slightly denser (90% Mist, 88% Smoke), and Mist's ANSI colors use
+readable ink, including applications that request bright white text.
+
+### Desktop glass
+
 Two kinds, chosen by the light (Quick Settings → Light: Hours, Mist or Smoke):
 
 - **Mist** (dawn and midday): paper at about 10% on the bar, 34% on popovers.

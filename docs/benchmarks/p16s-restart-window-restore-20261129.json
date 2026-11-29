@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-29",
+  "host": "ThinkPad P16s",
+  "boot_id": "ccac0804-c1d3-4eb6-bec4-7ecbbf99e470",
+  "boot_route": "normal Monet GRUB entry; BOOT_IMAGE present, no monet.uefi_trial",
+  "owner_report": {
+    "approximate_seconds": 20,
+    "timing_interval_not_reconfirmed": true,
+    "window_sizes_and_positions_unchanged": true
+  },
+  "systemd_seconds": {
+    "firmware": 13.362,
+    "loader": 4.432,
+    "kernel": 1.742,
+    "initrd": 4.99,
+    "userspace": 6.072,
+    "total": 30.599,
+    "graphical_target_within_userspace": 3.962
+  },
+  "previous_shutdown_seconds": {
+    "mpris_proxy": 0.047934,
+    "kwin": 0.248468
+  },
+  "shutdown_policy": {
+    "mpris_proxy_timeout_seconds": 3,
+    "failure_mode": "kill"
+  },
+  "window_verification": {
+    "script_loaded_at_signin": true,
+    "placement_errors_at_signin": 0,
+    "system_monitor_matches_checkpoint": true,
+    "local_identity_fix_reloaded": true,
+    "placement_errors_after_reload": 0,
+    "open_windows_unchanged_by_reload": 4,
+    "spotify_checkpoint_identity": "com.spotify.Client.desktop",
+    "spotify_return_reconciled_without_relaunch": "already-running",
+    "zen_native_session_receipt": "unconfirmed; running window left untouched, browser tabs not independently verified"
+  },
+  "checks": {
+    "targeted_tests": 131,
+    "failures": 0,
+    "skips": 0,
+    "native_wayland_placement_fixture": "passed (27.762 seconds)"
+  },
+  "installed_sha256": {
+    "linux/libexec/monet-resume": "aa704cd3a512e3834b3ba61848e449a0faab0f0898ad128f32c09b20ffec48f7",
+    "linux/share/kwin/scripts/monet-work/contents/ui/main.qml": "882f4e1877988a03f1ac24f16080bd2278eb8f83cdb221b9472746a77f514152",
+    "linux/share/kwin/scripts/monet-work/contents/ui/WindowPlacement.qml": "3b647c0496431a1985a654d2b6257df44c9086076ad3fbf6ed31aa1c0ad022b5",
+    "tools/prepare-spotify-theme.py": "a256b53f2b1c84b90ac286ebc4513c17668454c94801adc518516757b0ea51d3"
+  },
+  "local_install_receipts": [
+    "20261129T085309.078175Z/receipt.json",
+    "20261129T085416Z-spotify-identity/manifest.json"
+  ],
+  "firmware_or_boot_configuration_changed_during_verification": false
+}

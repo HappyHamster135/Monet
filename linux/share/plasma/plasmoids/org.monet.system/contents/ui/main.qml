@@ -106,9 +106,14 @@ PlasmoidItem {
         property color lily
         // Lily while there's room to spare, ochre when it's busy, the sun when it's nearly full.
         readonly property color stroke: shown < 60 ? lily : shown < 85 ? "#D9963A" : "#F2552C"
-        property real shown: Math.max(0, Math.min(100, value))
+        // The label and arc share whole-percent precision. Tiny sensor changes
+        // must not animate the entire desktop between otherwise identical reads.
+        // Settle promptly so regular samples leave time for the renderer to idle.
+        readonly property bool animate: root.dashboardSampling && visible && Kirigami.Units.longDuration > 1
+        property real shown: Math.round(Math.max(0, Math.min(100, value)))
         Behavior on shown {
-            NumberAnimation { duration: Kirigami.Units.longDuration * 2; easing.type: Easing.OutCubic }
+            enabled: dial.animate
+            NumberAnimation { duration: Math.min(180, Kirigami.Units.shortDuration); easing.type: Easing.OutCubic }
         }
         spacing: 0
 
@@ -131,7 +136,8 @@ PlasmoidItem {
                 ShapePath {
                     strokeColor: dial.stroke
                     Behavior on strokeColor {
-                        ColorAnimation { duration: Kirigami.Units.longDuration }
+                        enabled: dial.animate
+                        ColorAnimation { duration: Math.min(180, Kirigami.Units.shortDuration) }
                     }
                     strokeWidth: 6
                     fillColor: "transparent"

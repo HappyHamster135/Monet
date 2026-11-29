@@ -60,6 +60,7 @@ apps_seen="$CACHE/monet/apps-seen"
 # chip, a desktop's card), Zen wears Monet's look, and Task Manager knows each Steam game by
 # its name.
 if [ "${1:-}" = --later ]; then
+    [ -n "$GUEST" ] || python3 "$DATADIR/monet/spotify/source/tools/prepare-spotify-theme.py" --install-launcher >/dev/null 2>&1
     "$LIBEXECDIR/monet-quick" game-names >/dev/null 2>&1
     "$LIBEXECDIR/monet-quick" frames >/dev/null 2>&1
     "$LIBEXECDIR/monet-look" --games-gpu >/dev/null 2>&1
@@ -116,7 +117,7 @@ fi
 
 # Monet's look, once per account (and again when the look changes).
 looks="${XDG_CONFIG_HOME:-$HOME/.config}/monet"
-current="$looks/look-0.9.8-9"
+current="$looks/look-0.9.9"
 # Only new accounts created from the image carry this marker. Never reset an
 # existing account's display scale during an upgrade or a later sign-in.
 if [ -f "$looks/display-defaults-pending" ]; then

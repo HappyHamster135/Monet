@@ -153,6 +153,7 @@ def dbus(service, path, interface, method, *args):
 WINDOWS_JS = r"""
 function appId(w) {
     let id = String(w.desktopFileName || "");
+    if (id.replace(/\.desktop$/, "") === "org.monet.SpotifyPreview") id = "com.spotify.Client";
     return /^[\w.+-]+$/.test(id) ? (id.endsWith(".desktop") ? id : id + ".desktop") : "";
 }
 function windowClass(w) {
@@ -281,7 +282,7 @@ def window_snapshot():
         raise OSError("Could not check the open windows; try again.") from error
     if not isinstance(result, list):
         raise OSError("The open-window response was incomplete; try again.")
-    return [w for w in resolve_window_classes(result) if w.get("app")]
+    return with_preferred_placements([w for w in resolve_window_classes(result) if w.get("app")])
 
 
 def desktop_snapshot():
@@ -291,8 +292,41 @@ def desktop_snapshot():
         raise OSError("Could not check the desktop; try again.") from error
     if not isinstance(result, dict) or not isinstance(result.get("windows"), list):
         raise OSError("The desktop response was incomplete; try again.")
-    result["windows"] = [w for w in resolve_window_classes(result["windows"]) if w.get("app")]
+    result["windows"] = with_preferred_placements([w for w in resolve_window_classes(result["windows"]) if w.get("app")])
     return result
+
+
+def with_preferred_placements(frames):
+    """Keep temporary screen fitting out of restart preferences, without changing the live snapshot."""
+    if not frames:
+        return frames
+    from PySide6.QtCore import QSettings
+    path = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "monet/window-placements.conf"
+    history = QSettings(str(path), QSettings.IniFormat)
+    history.sync()
+    counts = Counter(w.get("app") for w in frames)
+    for frame in frames:
+        if counts[frame.get("app")] != 1 or frame.get("fullscreen") or maximize_mode(frame):
+            continue
+        key = ("classes/" + frame["windowClass"].lower() if frame.get("windowClass")
+               else "apps/" + frame.get("app", "").removesuffix(".desktop"))
+        try:
+            previous = history.value("apps/org.monet.SpotifyPreview", "null") if key == "apps/com.spotify.Client" else "null"
+            preferred = json.loads(history.value(key, previous))
+            fitted = preferred["fitted"]
+            if fitted["id"] != frame["id"] or fitted["screen"] != frame["screen"]:
+                continue
+            if not all(math.isfinite(frame["rect"][k]) and math.isfinite(fitted["rect"][k])
+                       and abs(frame["rect"][k] - fitted["rect"][k]) <= 1 for k in ("x", "y", "width", "height")):
+                continue
+            bounds = {k: preferred[k] for k in ("x", "y", "width", "height")}
+            placement = {"rect": bounds, "area": dict(bounds, x=0, y=0),
+                         "screen": preferred["screen"]["name"], "display": preferred["screen"]}
+            if placed_rect(placement, placement["area"]) is not None:
+                frame["preferredPlacement"] = placement
+        except (KeyError, TypeError, ValueError, OverflowError):
+            pass  # Missing, outdated or malformed metadata: retain the actual window.
+    return frames
 
 
 def departure_windows(close=None):
@@ -1132,8 +1166,12 @@ def place_windows(saved, current, initial_ids, identities=None):
             continue
         window = next((w for w in candidates if w.get("role") == previous.get("role")), candidates[0])
         used.add(window["id"])
-        output = matching_output(previous, window.get("outputs", []))
-        target = placed_rect(previous, output.get("area", window.get("area", {})))
+        geometry = previous
+        preferred = previous.get("preferredPlacement")
+        if isinstance(preferred, dict) and placed_rect(preferred, preferred.get("area", {})) is not None:
+            geometry = {**previous, **{k: preferred[k] for k in ("rect", "area", "screen", "display") if k in preferred}}
+        output = matching_output(geometry, window.get("outputs", []))
+        target = placed_rect(geometry, output.get("area", window.get("area", {})))
         if target:
             placements.append({"id": window["id"], "saved": previous, "rect": target, "mode": maximize_mode(previous)})
     if not placements:
@@ -2200,6 +2238,26 @@ def restore_locked(path, off, running, entry, launch, freshness, selected, reque
     saved = read_state(path)
     if request is not None and (not saved or request != trip_id(saved)):
         return []
+    # Older Monet launchers gave Spotify a second window identity. Preserve the
+    # checkpoint's identity and geometry, but recognize the normal launcher so
+    # Retry never opens another window just because the desktop entry changed.
+    preview, spotify = "org.monet.SpotifyPreview.desktop", "com.spotify.Client.desktop"
+    if isinstance(saved.get("apps"), list) and preview in saved["apps"]:
+        saved["id"] = trip_id(saved)
+        for field in ("apps", "done"):
+            if isinstance(saved.get(field), list):
+                saved[field] = list(dict.fromkeys(spotify if app == preview else app
+                    for app in saved[field] if isinstance(app, str)))
+        for window in saved.get("windows", []) if isinstance(saved.get("windows"), list) else []:
+            if isinstance(window, dict) and window.get("app") == preview:
+                window["app"] = spotify
+        if valid_return(saved.get("return")):
+            items = saved["return"]["items"]
+            if preview in items:
+                previous = items.pop(preview)
+                items.setdefault(spotify, previous)
+    if selected == preview:
+        selected = spotify
     if off.exists():
         discard(path, saved)
         return_path(path).unlink(missing_ok=True)

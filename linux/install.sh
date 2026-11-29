@@ -104,6 +104,11 @@ fill() {
 install -D -m 755 "$SRC/monet" "$BINDIR/monet"
 install -D -m 755 "$SRC/libexec/monet-measure" "$LIBEXECDIR/monet-measure"
 put 755 "$SRC/libexec/monet-switch" "$LIBEXECDIR/monet-switch"
+put 755 "$SRC/libexec/monet-spotify-preview" "$LIBEXECDIR/monet-spotify-preview"
+tree "$SRC/share/monet/spotify" "$DATADIR/monet/spotify"
+if [ ! -f "$DATADIR/monet/spotify/source/tools/prepare-spotify-theme.py" ]; then
+    python3 "$SRC/../tools/prepare-spotify-theme.py" --bundle-source "$DATADIR/monet/spotify/source"
+fi
 regional="$SRC/libexec/monet_region.py"
 [ -f "$regional" ] || regional="$SRC/../setup/monet_setup/region.py"
 install -D -m 644 "$regional" "$LIBEXECDIR/monet_region.py"
@@ -235,7 +240,7 @@ done
 tree "$SRC/share/plasma/avatars/Monet" "$DATADIR/plasma/avatars/Monet"
 for applet in org.monet.menu org.monet.games org.monet.quick org.monet.placard org.monet.clock org.monet.weather \
     org.monet.calendar org.monet.nowplaying org.monet.notes org.monet.frame org.monet.system org.monet.played \
-    org.monet.timer org.monet.worldclock org.monet.network org.monet.storage org.monet.batteries org.monet.sound org.monet.stacks org.monet.transfers org.monet.notch; do
+    org.monet.timer org.monet.worldclock org.monet.network org.monet.storage org.monet.batteries org.monet.sound org.monet.stacks org.monet.transfers org.monet.notch org.monet.battery org.monet.wifi org.monet.bluetooth org.monet.brightness org.monet.nightlight org.monet.quiet; do
     tree "$SRC/share/plasma/plasmoids/$applet" "$DATADIR/plasma/plasmoids/$applet"
 done
 # Sound settings, the panel and the notch share one on-demand volume mixer.
@@ -245,17 +250,34 @@ for applet in org.monet.notch org.monet.sound; do
     done
 done
 install -m 644 "$SRC/share/monet/settings-app/DisplayBrightness.qml" "$DATADIR/plasma/plasmoids/org.monet.quick/contents/ui/DisplayBrightness.qml"
+# Standalone taskbar controls share the working Monet Quick Settings pages.
+for control in battery wifi bluetooth brightness nightlight quiet; do
+    target="$DATADIR/plasma/plasmoids/org.monet.$control/contents/ui"
+    rm -f "$target/main.qml"
+    install -m 644 "$SRC/share/plasma/plasmoids/org.monet.quick/contents/ui/main.qml" "$target/main.qml"
+    for part in QuickOptions QuickTools NetworkEvents BluetoothEvents WindowsProgram; do
+        install -m 644 "$SRC/share/plasma/plasmoids/org.monet.quick/contents/ui/$part.qml" "$target/$part.qml"
+    done
+    install -m 644 "$SRC/share/monet/settings-app/DisplayBrightness.qml" "$target/DisplayBrightness.qml"
+    install -m 644 "$SRC/share/monet/widgets/ActionButton.qml" "$target/ActionButton.qml"
+done
+for control in quick sound battery wifi bluetooth brightness nightlight quiet; do
+    install -m 644 "$SRC/share/monet/panel/PanelCustomizeAction.qml" "$DATADIR/plasma/plasmoids/org.monet.$control/contents/ui/PanelCustomizeAction.qml"
+done
 # The desktop widgets share one glass.
 put 644 "$SRC/share/monet/bar-defaults.js" "$DATADIR/monet/bar-defaults.js"
 put 644 "$SRC/share/monet/panel/EditorWindows.js" "$DATADIR/monet/panel/EditorWindows.js"
-for component in EditorHost EditorAppWindow PanelEditorWindow WidgetEditorWindow WindowControls; do
+for component in EditorHost EditorAppWindow EditorWindowPlacement PanelEditorWindow WidgetEditorWindow WindowControls PanelItemsModel PanelItemsEditor PanelItemPicker PanelItemDragArea LayoutHistory SavedLayouts InlineWidgetSettings NativeLayoutState WidgetOptions; do
     put 644 "$SRC/share/monet/panel/$component.qml" "$DATADIR/monet/panel/$component.qml"
 done
+put 644 "$SRC/share/monet/widgets/PanelInk.qml" "$DATADIR/monet/panel/PanelInk.qml"
 put 644 "$SRC/share/monet/panel/NotchEditor.qml" "$DATADIR/monet/panel/NotchEditor.qml"
 put 644 "$SRC/share/monet/panel/ResizeGrip.qml" "$DATADIR/monet/panel/ResizeGrip.qml"
 put 644 "$SRC/share/monet/panel/IslandGlyph.qml" "$DATADIR/monet/panel/IslandGlyph.qml"
 put 644 "$SRC/share/monet/panel/IslandSymbols.js" "$DATADIR/monet/panel/IslandSymbols.js"
 put 644 "$SRC/share/monet/panel-notch.js" "$DATADIR/monet/panel-notch.js"
+put 644 "$SRC/share/monet/desktop-layouts.js" "$DATADIR/monet/desktop-layouts.js"
+put 644 "$SRC/share/monet/panel-items.js" "$DATADIR/monet/panel-items.js"
 put 644 "$SRC/share/monet/panel-layout.js" "$DATADIR/monet/panel-layout.js"
 put 644 "$SRC/share/monet/repair-sound.js" "$DATADIR/monet/repair-sound.js"
 put 644 "$SRC/share/monet/tray-duplicates.js" "$DATADIR/monet/tray-duplicates.js"
@@ -275,7 +297,7 @@ for applet in org.monet.sound org.monet.quick; do
     install -m 644 "$SRC/share/monet/widgets/ActionButton.qml" "$DATADIR/plasma/plasmoids/$applet/contents/ui/ActionButton.qml"
 done
 for applet in "$DATADIR"/plasma/plasmoids/org.monet.*; do
-    for part in LayoutGuard.qml LayoutMath.js NoteLogic.js PanelFit.qml ClockFormat.qml TaskManagerAction.qml GlassSettings.qml SessionActivity.qml GraphicsPolicy.qml LaunchController.qml LaunchFeedback.qml FolderOpenController.qml ScrollInput.qml; do
+    for part in PanelInk.qml LayoutGuard.qml LayoutMath.js NoteLogic.js PanelFit.qml ClockFormat.qml TaskManagerAction.qml GlassSettings.qml SessionActivity.qml GraphicsPolicy.qml LaunchController.qml LaunchFeedback.qml FolderOpenController.qml ScrollInput.qml; do
         install -m 644 "$SRC/share/monet/widgets/$part" "$applet/contents/ui/$part"
     done
 done

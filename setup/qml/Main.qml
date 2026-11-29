@@ -903,7 +903,7 @@ ApplicationWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: phase === "install"
-                    ? tr("The download is complete. Monet is unpacking and writing the system to your disk. Keep the PC on and the USB stick connected until All set appears.")
+                    ? tr("The download is complete. Monet is unpacking and writing the system to your disk. Keep the PC on and the USB stick connected.")
                     : tr("You can leave it running. If the connection drops, Monet picks up where it stopped.")
                 font.family: sans; font.pixelSize: px(13); lineHeight: px(19); lineHeightMode: Text.FixedHeight; color: dim
             }

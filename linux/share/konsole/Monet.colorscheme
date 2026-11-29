@@ -23,25 +23,25 @@ Color=200,71,58
 Color=214,140,130
 
 [Color1Intense]
-Color=222,96,80
+Color=181,59,44
 
 [Color2]
-Color=47,138,85
+Color=39,117,73
 
 [Color2Faint]
 Color=130,180,150
 
 [Color2Intense]
-Color=62,166,104
+Color=39,117,73
 
 [Color3]
-Color=168,116,30
+Color=137,93,21
 
 [Color3Faint]
 Color=200,170,120
 
 [Color3Intense]
-Color=196,140,44
+Color=137,93,21
 
 [Color4]
 Color=61,111,182
@@ -50,7 +50,7 @@ Color=61,111,182
 Color=140,166,204
 
 [Color4Intense]
-Color=84,138,206
+Color=52,103,170
 
 [Color5]
 Color=138,91,184
@@ -59,7 +59,7 @@ Color=138,91,184
 Color=180,156,206
 
 [Color5Intense]
-Color=164,118,206
+Color=130,79,174
 
 [Color6]
 Color=42,125,112
@@ -68,16 +68,16 @@ Color=42,125,112
 Color=130,176,168
 
 [Color6Intense]
-Color=53,150,134
+Color=36,114,101
 
 [Color7]
-Color=214,209,201
+Color=107,102,94
 
 [Color7Faint]
-Color=226,222,216
+Color=120,116,110
 
 [Color7Intense]
-Color=243,241,236
+Color=58,55,52
 
 [Foreground]
 Color=28,27,25
@@ -94,7 +94,7 @@ Blur=true
 ColorRandomization=false
 Description=Monet
 FillStyle=Tile
-Opacity=0.86
+Opacity=0.90
 Wallpaper=
 WallpaperFlipType=NoFlip
 WallpaperOpacity=1

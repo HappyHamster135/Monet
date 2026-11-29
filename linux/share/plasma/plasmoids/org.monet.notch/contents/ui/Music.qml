@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import QtQuick.Controls as C
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.mpris as Mpris
-import org.kde.plasma.plasma5support as P5
 import org.kde.plasma.workspace.dbus as DBus
 
 ColumnLayout {
@@ -44,86 +43,69 @@ ColumnLayout {
         if (!metadataRead?.isFinished) return
         const reply = metadataRead
         metadataRead = null
-        if (reply.isValid) trackId = String(reply.value?.["mpris:trackid"] || "")
+        if (reply.isValid) acceptMetadata(reply.value)
     }
     Connections {
         target: page.metadataRead
         function onFinished() { page.finishMetadata() }
     }
+    property string suppliedLyrics: ""
+    function acceptMetadata(metadata) {
+        trackId = String(metadata?.["mpris:trackid"] || "")
+        const text = String(metadata?.["xesam:asText"] || "")
+        if (text !== suppliedLyrics) { suppliedLyrics = text; lyricsRequest.invalidate() }
+    }
     onServiceChanged: readTrackId()
+    // Tab selection is deliberately excluded from the identity of the playing track.
     readonly property string selection: player ? JSON.stringify({service: service, pid: player.instancePid, identity: player.identity,
-        title: player.track, artist: player.artist, detail: view === 2 ? "queue" : "lyrics"}) : ""
-    readonly property bool detailed: view > 0
-    readonly property string watchedService: detailed ? service || details.service || "" : ""
-    property var details: ({})
-    readonly property var lines: details.lyrics?.timed || []
-    property int loadedEpoch: -1
-    property int epoch: 0
-    property int requestedEpoch: -1
-    property bool busy: false
+        title: player.track, artist: player.artist, trackId: trackId}) : ""
+    readonly property bool detailed: visible && view > 0
+    readonly property string watchedService: service
+    readonly property var details: view === 2 ? queueRequest.snapshot : lyricsRequest.snapshot
+    readonly property var lyricDetails: lyricsRequest.snapshot
+    readonly property var lines: lyricDetails.lyrics?.timed || []
+    readonly property bool fresh: view === 2 ? queueRequest.fresh : lyricsRequest.fresh
+    readonly property int epoch: lyricsRequest.revision + queueRequest.revision
+    readonly property bool busy: view === 2 ? queueRequest.busy : lyricsRequest.busy
+    property bool queueVisited: false
     property bool follow: true
     property int currentLine: -1
     property double anchorTime: 0
     property double anchorPosition: 0
     readonly property double rate: page.playing ? Math.max(0, player?.rate ?? 1) : 0
-    readonly property string readerCommand: "/usr/bin/python3 '@DATADIR@/monet/utilities/player.py' "
+    property string readerCommand: "/usr/bin/python3 '@DATADIR@/monet/utilities/player.py' "
 
-    function refresh(clear) {
-        ++epoch
-        if (clear) {
-            details = ({})
-            currentLine = -1
-            follow = true
-        }
-        if (detailed && selection) refreshTimer.restart()
+    PlayerDetail {
+        id: lyricsRequest; objectName: "notchLyricsRequest"
+        selection: page.selection; detail: "lyrics"; command: page.readerCommand
+        selected: page.detailed && page.view === 1 && !page.metadataRead
+        onSnapshotChanged: Qt.callLater(page.syncPosition)
     }
-    onSelectionChanged: { refresh(true); Qt.callLater(syncPosition) }
-    onTrackIdChanged: if (detailed) refresh(true)
-    onPlayerChanged: { refresh(true); Qt.callLater(syncPosition) }
-    onDetailedChanged: if (detailed) refresh(false)
-    // Cover changes made after the first snapshot but before the D-Bus subscription.
-    onWatchedServiceChanged: if (watchedService) refresh(false)
+    PlayerDetail {
+        id: queueRequest; objectName: "notchQueueRequest"
+        selection: page.selection; detail: "queue"; command: page.readerCommand
+        selected: page.detailed && page.view === 2 && !page.metadataRead
+    }
+    function refresh(clear) { (view === 2 ? queueRequest : lyricsRequest).invalidate(clear) }
+    onSelectionChanged: { follow = true; currentLine = -1; Qt.callLater(syncPosition) }
     onViewChanged: {
         if (view !== 1) boundary.stop()
+        if (view === 2) queueVisited = true
         Qt.callLater(syncPosition)
     }
-    Component.onCompleted: if (detailed) refresh(false)
-    Timer {
-        id: refreshTimer; interval: 60
-        onTriggered: {
-            if (page.busy || !page.selection || !page.detailed) return
-            const bytes = unescape(encodeURIComponent(page.selection))
-            const key = Array.from(bytes, c => c.charCodeAt(0).toString(16).padStart(2, "0")).join("")
-            page.requestedEpoch = page.epoch
-            page.busy = true
-            reader.connectSource(page.readerCommand + key)
-        }
+    onVisibleChanged: {
+        if (!visible) boundary.stop()
+        else Qt.callLater(syncPosition)
     }
-    P5.DataSource {
-        id: reader
-        engine: "executable"; connectedSources: []
-        onNewData: (source, data) => {
-            disconnectSource(source)
-            page.busy = false
-            if (page.requestedEpoch !== page.epoch) {
-                refreshTimer.restart()
-                return
-            }
-            let state = {}
-            try { state = JSON.parse(data.stdout) } catch (_) {}
-            page.details = state
-            page.loadedEpoch = page.requestedEpoch
-            if (page.view === 1) page.syncPosition()
-        }
-    }
+    Component.onCompleted: if (view === 2) queueVisited = true
     DBus.SignalWatcher {
-        enabled: page.view === 2 && !!page.watchedService
+        enabled: !!page.watchedService
         busType: DBus.BusType.Session; service: page.watchedService
         path: "/org/mpris/MediaPlayer2"; iface: "org.mpris.MediaPlayer2.TrackList"
-        function dbusTrackListReplaced() { page.refresh(false) }
-        function dbusTrackAdded() { page.refresh(false) }
-        function dbusTrackRemoved() { page.refresh(false) }
-        function dbusTrackMetadataChanged() { page.refresh(false) }
+        function dbusTrackListReplaced() { queueRequest.invalidate() }
+        function dbusTrackAdded() { queueRequest.invalidate() }
+        function dbusTrackRemoved() { queueRequest.invalidate() }
+        function dbusTrackMetadataChanged() { queueRequest.invalidate() }
     }
     DBus.SignalWatcher {
         enabled: !!(page.service || page.watchedService)
@@ -132,13 +114,24 @@ ColumnLayout {
         function dbusPropertiesChanged(iface, changed, invalidated) {
             if (String(iface) === page.playerInterface && (changed.Metadata !== undefined || invalidated.includes("Metadata"))) {
                 page.metadataRead = null
-                if (changed.Metadata !== undefined) page.trackId = String(changed.Metadata["mpris:trackid"] || "")
+                if (changed.Metadata !== undefined) page.acceptMetadata(changed.Metadata)
                 else page.readTrackId()
-                if (page.detailed) page.refresh(false)
                 Qt.callLater(page.syncPosition)
-            } else if (page.view === 2 && String(iface) === "org.mpris.MediaPlayer2.TrackList" && (changed.Tracks !== undefined || invalidated.includes("Tracks"))) {
-                page.refresh(false)
+            } else if (String(iface) === "org.mpris.MediaPlayer2.TrackList" && (changed.Tracks !== undefined || invalidated.includes("Tracks"))) {
+                queueRequest.invalidate()
             }
+        }
+    }
+    DBus.SignalWatcher {
+        enabled: !!page.service && page.service.toLowerCase().startsWith("org.mpris.mediaplayer2.spotify")
+        busType: DBus.BusType.Session; service: "org.monet.SpotifyMedia"
+        path: "/org/monet/SpotifyMedia"; iface: "org.monet.SpotifyMedia"
+        function dbusChanged(kind, uri) {
+            if (String(kind) === "track") {
+                // MPRIS changes the selection itself; also cover a late bridge connection.
+                lyricsRequest.invalidate()
+                queueRequest.invalidate()
+            } else if (String(kind) === "queue") queueRequest.invalidate()
         }
     }
     readonly property double lengthMs: Math.max(0, (player?.length ?? 0) / 1000)
@@ -179,7 +172,7 @@ ColumnLayout {
     }
     function updateLine() {
         boundary.stop()
-        if (!lines.length || view !== 1) return
+        if (!visible || !lines.length || view !== 1) return
         const at = estimatePosition(Date.now())
         let low = 0, high = lines.length
         while (low < high) {
@@ -299,7 +292,7 @@ ColumnLayout {
         IslandButton { caption: true; base: "#1f1f22"; visible: page.offerDetails && (!!page.player || page.view !== 0); text: i18n("Lyrics"); checked: page.view === 1; onClicked: page.viewRequested(1) }
         IslandButton { caption: true; base: "#1f1f22"; visible: page.offerDetails && (!!page.player || page.view !== 0); text: i18n("Up next"); checked: page.view === 2; onClicked: page.viewRequested(2) }
         IslandButton {
-            plain: true; visible: page.view === 2
+            plain: true; visible: page.view > 0
             icon.name: "view-refresh"
             Accessible.name: i18n("Refresh")
             enabled: !!page.player && !page.playback?.busy
@@ -336,35 +329,47 @@ ColumnLayout {
                     color: line.highlighted ? "#f5f5f7" : "#777781" }
                 Accessible.role: page.player?.canSeek ? Accessible.Button : Accessible.StaticText
                 Accessible.name: modelData.text || i18n("Instrumental")
-                onClicked: if (page.player?.canSeek && page.trackId && page.details.trackId === page.trackId) page.seek(modelData.at)
+                onClicked: if (page.player?.canSeek && page.trackId && page.lyricDetails.trackId === page.trackId) page.seek(modelData.at)
             }
         }
         C.ScrollView {
             id: plainLyrics
             anchors.fill: parent; clip: true; implicitWidth: 240; implicitHeight: 150
             C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff
-            visible: page.view === 1 && !page.lines.length && !!page.details.lyrics?.text
+            visible: page.view === 1 && !page.lines.length && !!page.lyricDetails.lyrics?.text
             contentWidth: availableWidth
-            C.Label { width: plainLyrics.availableWidth; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pixelSize: 15; color: "#b8b8c2"; padding: 10; text: page.details.lyrics?.text || "" }
+            C.Label { width: plainLyrics.availableWidth; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pixelSize: 15; color: "#b8b8c2"; padding: 10; text: page.lyricDetails.lyrics?.text || "" }
         }
         Loader {
             anchors.fill: parent
-            active: page.view === 2
+            active: page.queueVisited
+            visible: page.view === 2
+            asynchronous: true
             sourceComponent: NotchQueue {
                 player: page.player
                 service: page.service
                 track: page.trackId
-                snapshot: page.details
-                fresh: page.loadedEpoch === page.epoch
+                snapshot: queueRequest.snapshot
+                fresh: queueRequest.fresh
                 playback: page.playback
                 onRefreshRequested: page.refresh(false)
             }
         }
         IslandEmpty {
             anchors.fill: parent
-            visible: page.view === 1 && !page.lines.length && !page.details.lyrics?.text
-            symbol: "music"; title: page.busy ? i18n("Loading lyrics…") : i18n("No lyrics for this track")
-            detail: i18n("Lyrics appear when your player shares them.")
+            visible: page.view === 1 && !page.lines.length && !page.lyricDetails.lyrics?.text
+            symbol: "music"; title: page.busy ? i18n("Loading lyrics…") : page.lyricDetails.lyrics?.status === "instrumental"
+                ? i18n("Instrumental") : page.lyricDetails.lyrics?.status === "unavailable" ? i18n("Lyrics couldn’t be loaded") : i18n("No lyrics for this track")
+            detail: page.busy ? i18n("Looking up this song’s lyrics…") : page.lyricDetails.lyrics?.status === "unavailable"
+                ? i18n("Check your connection, then refresh to try again.") : page.lyricDetails.lyrics?.status === "instrumental"
+                ? i18n("This track has no sung lyrics.") : i18n("Lyrics aren’t available for every song or video.")
         }
     }
+    C.Label {
+        visible: page.view === 1 && !!page.lyricDetails.lyrics?.provider && (page.lines.length > 0 || !!page.lyricDetails.lyrics?.text)
+        Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+        text: i18n("Lyrics · %1", page.lyricDetails.lyrics?.provider || "")
+        color: "#9999a3"; font.pixelSize: 10; textFormat: Text.PlainText
+    }
+
 }

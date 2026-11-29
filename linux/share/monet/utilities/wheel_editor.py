@@ -281,73 +281,40 @@ class WheelEditor(QWidget):
             self.refresh()
 
     def edit_shortcut(self):
-        from PySide6.QtQuickWidgets import QQuickWidget
+        from shortcut_capture import ShortcutCapture
         from wheel_shortcuts import assign, current
+        import pointer_shortcuts as pointer
+        from notch_settings_style import apply_style
         import dbus
-        key = self.selector.currentData()
-        name = self.selector.currentText()
-        dialog = QDialog(self)
-        dialog.setWindowTitle(tr("Keyboard shortcut"))
-        layout = QVBoxLayout(dialog)
-        label = QLabel(tr("Open wheel “%1”").replace("%1", name))
-        label.setTextFormat(Qt.PlainText)
-        label.setWordWrap(True)
-        layout.addWidget(label)
-        recorder = QQuickWidget(dialog)
-        # KDE inhibits existing desktop shortcuts only while recording keys.
-        # We check conflicts on Save so another app never loses its binding.
-        recorder.setInitialProperties({"checkForConflictsAgainst": 0, "multiKeyShortcutsAllowed": False,
-                                       "showClearButton": False, "showCancelButton": False})
-        recorder.setResizeMode(QQuickWidget.SizeRootObjectToView)
-        recorder.loadFromModule("org.kde.kquickcontrols", "KeySequenceItem")
-        item = recorder.rootObject()
-        if not item:
-            self.owner.issue(tr("The desktop shortcut recorder is unavailable."))
-            dialog.deleteLater()
-            return
-        try:
-            item.setProperty("keySequence", current(key, name))
+        key = self.selector.currentData(); name = self.selector.currentText()
+        dialog = QDialog(self); dialog.setObjectName('settingsPage')
+        dialog.setWindowTitle(tr('Open wheel “%1”').replace('%1',name)); dialog.resize(460,260)
+        layout = QVBoxLayout(dialog); layout.setContentsMargins(22,20,22,20); layout.setSpacing(12)
+        label = QLabel(tr('Choose a keyboard shortcut, mouse button or modified scroll.'))
+        label.setWordWrap(True); layout.addWidget(label)
+        keyboard = ShortcutCapture(parent=dialog); mouse = ShortcutCapture(mouse=True,parent=dialog)
+        try: keyboard.setBinding(current(key,name)); mouse.setBinding(pointer.current(key))
         except dbus.DBusException:
-            self.owner.issue(tr("Couldn’t reach the desktop shortcut service."))
-            dialog.deleteLater()
-            return
-        recorder.setFixedHeight(max(32, round(item.implicitHeight())))
-        recorder.setMinimumWidth(recorder.fontMetrics().horizontalAdvance("Meta+Ctrl+Shift+F12") + 48)
-        recorder.setClearColor(dialog.palette().window().color())
-        row = QHBoxLayout()
-        layout.addLayout(row)
-        row.addWidget(recorder, 1)
-        clear = QPushButton(tr("Clear"))
-        clear.clicked.connect(lambda: item.setProperty("keySequence", QKeySequence()))
-        def update_clear():
-            clear.setEnabled(not item.property("keySequence").isEmpty())
-        item.keySequenceChanged.connect(update_clear)
-        update_clear()
-        row.addWidget(clear)
-        status = QLabel()
-        status.setTextFormat(Qt.PlainText)
-        status.setWordWrap(True)
-        status.hide()
-        layout.addWidget(status)
-        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        layout.addWidget(buttons)
-
+            self.owner.issue(tr('Shortcut service unavailable.')); dialog.deleteLater(); return
+        for title, recorder in ((tr('Keyboard'),keyboard),(tr('Mouse'),mouse)):
+            layout.addWidget(QLabel(title)); row=QHBoxLayout();layout.addLayout(row);row.addWidget(recorder,1)
+            clear=QPushButton('×');clear.setFixedWidth(36);clear.setAccessibleName(tr('Clear')+' '+title)
+            clear.clicked.connect(recorder.clear);row.addWidget(clear)
+        status=QLabel(tr('Click a shortcut to record. Esc cancels recording.'));status.setWordWrap(True);layout.addWidget(status)
+        buttons=QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel);layout.addWidget(buttons)
         def save():
+            previous=pointer.current(key)
             try:
-                assign(key, name, self.owner.helpers, item.property("keySequence"))
-            except (OSError, ValueError) as error:
-                status.setText(str(error))
-            except dbus.DBusException:
-                status.setText(tr("Couldn’t reach the desktop shortcut service."))
-            else:
-                dialog.accept()
-                return
-            status.show()
-
-        buttons.accepted.connect(save)
-        buttons.rejected.connect(dialog.reject)
-        dialog.exec()
-        dialog.deleteLater()
+                if mouse.binding != previous:pointer.assign(key,mouse.binding)
+                try:assign(key,name,self.owner.helpers,keyboard.binding)
+                except (OSError,ValueError,dbus.DBusException):
+                    if mouse.binding != previous:pointer.assign(key,previous)
+                    raise
+            except (OSError,ValueError) as error:status.setText(str(error))
+            except dbus.DBusException:status.setText(tr('Could not save the shortcut. Try again.'))
+            else:dialog.accept()
+        buttons.accepted.connect(save);buttons.rejected.connect(dialog.reject)
+        apply_style(dialog);dialog.exec();keyboard.cancel();mouse.cancel();dialog.deleteLater()
 
     def rename_profile(self):
         if name := self.profile_name(self.selector.currentText()):

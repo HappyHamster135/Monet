@@ -8448,6 +8448,12 @@ def set_screen_feature(name, what, on):
         run("kscreen-doctor", f"output.{name}.{'hdr' if what == 'hdr' else 'vrrpolicy'}.{value}", timeout=30)
 
 
+def panel_items(args):
+    import runpy
+    module = Path(DATADIR) / 'monet/monet_runtime/panel_items.py'
+    return runpy.run_path(str(module))["command"](args, busjson, DATADIR, _)
+
+
 def panel_icons(ident, choice=None):
     if not re.fullmatch(r'[0-9]{1,10}', str(ident)):
         return {"ok": False}
@@ -11497,6 +11503,16 @@ def main(argv):
         emit(display_sizes())
     elif cmd == "display-defaults":
         emit(initial_display_sizes())
+    elif cmd == "desktop-layout":
+        import runpy
+        module = Path(DATADIR) / 'monet/monet_runtime/desktop_layouts.py'
+        result = runpy.run_path(str(module))["command"](args, busjson, DATADIR, _)
+        emit(result)
+        return 0 if result.get("ok") else 1
+    elif cmd == "panel-items":
+        result = panel_items(args)
+        emit(result)
+        return 0 if result.get("ok") else 1
     elif cmd == "panel-icons" and len(args) in (1, 2):
         result = panel_icons(args[0], args[1] if len(args) == 2 else None)
         emit(result)

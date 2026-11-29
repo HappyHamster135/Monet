@@ -381,6 +381,7 @@ class Workflows(unittest.TestCase):
         release = "\n".join(step.get("run", "") for step in jobs["release"]["steps"])
         self.assertIn('gh release create "v$VERSION" dist/*', release)
         self.assertIn('if gh release view "v$VERSION" >/dev/null 2>&1; then', release)
+        self.assertIn('--prerelease=false --latest', release)
         beta_release = "\n".join(step.get("run", "") for step in jobs["beta-release"]["steps"])
         self.assertIn('gh release create "$RELEASE"', beta_release)
         self.assertIn('--title "Monet $VERSION beta $NUMBER"', beta_release)

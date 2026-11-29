@@ -257,7 +257,7 @@ class SoundChoicesInThePanels(unittest.TestCase):
                      'outputRequest = requestSource("output " + output.id + deviceKey(output))',
                      'if (source !== root.outputRequest) return',
                      'root.outputError = result.ok === true && data["exit code"] === 0 ? "" : root.outputFailure(result.problem)',
-                     'if (!outputsBusy && !outputRequest) {',
+                     'if (shown("showVolume") && !outputsBusy && !outputRequest) {',
                      'readonly property bool moving: root.outputRequest !== "" && root.sameOutput(modelData, root.outputWanted)',
                      'onClicked: root.playThrough(root.outputWanted)'):
             self.assertIn(line, qml)

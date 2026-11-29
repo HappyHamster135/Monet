@@ -1,6 +1,7 @@
 """Exercise settings and local tools without running capture or desktop actions."""
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import subprocess
 import sys
@@ -8,19 +9,26 @@ import unittest
 from unittest.mock import patch
 
 from tests import test_notch_compact_tools as compact
-from PySide6.QtCore import QObject, QPointF, QSettings, Qt, QUrl
+from PySide6.QtCore import QObject, QPoint, QPointF, QSettings, Qt, QUrl
 from PySide6.QtQuick import QQuickView
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QPalette
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton, QToolButton, QWidget
 from actions import preferences, stored
 from notch_preferences import RADIAL_DEFAULT, RADIAL_PRESETS, radial_slots, save_radial
-from notch_settings import LayoutBridge, NotchSettingsWindow, present, SERVICE
+from notch_settings import LayoutBridge, NotchSettingsWindow, WindowEdge, present, SERVICE
 from quick_text_colors import ColorToolsPage, color_values, transform_text
 from window import Window
 
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / 'linux/share/plasma/plasmoids/org.monet.notch/contents/ui'
+
+
+@unittest.skipUnless(shutil.which('kwin_wayland'), 'native KWin display runtime')
+class NativeSettingsNavigation(unittest.TestCase):
+    def test_first_quick_tab_does_not_recreate_the_native_window(self):
+        subprocess.run([sys.executable, str(ROOT/'tests/fixtures/notch-settings-navigation.py')],
+                       check=True, timeout=60)
 
 
 class LocalTools(unittest.TestCase):
@@ -96,6 +104,76 @@ class Settings(unittest.TestCase):
     def tearDown(self):
         self.dialog.close(); self.dialog.deleteLater(); self.owner.deleteLater()
         QTest.qWait(30); self.folder.cleanup()
+
+    def test_permanent_close_control_survives_navigation_scrolling_and_reopening(self):
+        dismissed=[];self.owner.panelDismissed.connect(lambda:dismissed.append(True))
+        self.assertTrue(self.dialog.windowFlags() & Qt.FramelessWindowHint)
+        close=self.dialog.findChild(QToolButton,'settings-close')
+        for route in ('radial','tools','radial'):
+            self.dialog.resize(640,460);self.dialog.open_page(route);QTest.qWait(80)
+            container=self.dialog.containers[route]
+            if hasattr(container,'verticalScrollBar'):
+                scroll=container.verticalScrollBar();scroll.setValue(scroll.maximum())
+            self.assertTrue(close.isVisible())
+            point=close.mapTo(self.dialog,close.rect().center())
+            self.assertTrue(self.dialog.rect().contains(point))
+            self.assertIs(self.dialog.childAt(point),close)
+            QTest.mouseClick(close,Qt.LeftButton);QTest.qWait(10)
+            self.assertFalse(self.dialog.isVisible())
+        self.assertEqual(len(dismissed),3)
+        self.dialog.open_page('tools');QTest.qWait(20)
+        QTest.keyClick(self.dialog,Qt.Key_W,Qt.ControlModifier);QTest.qWait(10)
+        self.assertFalse(self.dialog.isVisible())
+
+    def test_window_controls_maximize_restore_and_minimize(self):
+        self.dialog.open_page('tools');QTest.qWait(30)
+        maximize=self.dialog.findChild(QToolButton,'settings-maximize')
+        QTest.mouseClick(maximize,Qt.LeftButton);QTest.qWait(30)
+        self.assertTrue(self.dialog.isMaximized())
+        self.assertEqual(maximize.accessibleName(),'Restore')
+        self.assertFalse(any(edge.isVisible() for edge in self.dialog.resize_edges))
+        QTest.mouseClick(maximize,Qt.LeftButton);QTest.qWait(30)
+        self.assertFalse(self.dialog.isMaximized())
+        self.assertTrue(all(edge.isVisible() for edge in self.dialog.resize_edges))
+        minimize=self.dialog.findChild(QToolButton,'settings-minimize')
+        QTest.mouseClick(minimize,Qt.LeftButton);QTest.qWait(30)
+        self.assertTrue(self.dialog.isMinimized())
+        self.dialog.open_page('tools');QTest.qWait(30)
+        self.assertFalse(self.dialog.isMinimized())
+
+    def test_resize_targets_are_forgiving_without_covering_window_buttons(self):
+        self.dialog.open_page('overview');QTest.qWait(50)
+        for width,height in ((1000,780),(640,460)):
+            self.dialog.resize(width,height);QTest.qWait(50)
+            targets=((9,height//2,Qt.LeftEdge),(width-10,height//2,Qt.RightEdge),
+                     (width//2,9,Qt.TopEdge),(width//2,height-10,Qt.BottomEdge),
+                     (20,20,Qt.LeftEdge|Qt.TopEdge),(width-10,20,Qt.RightEdge|Qt.TopEdge),
+                     (20,height-21,Qt.LeftEdge|Qt.BottomEdge),(width-21,height-21,Qt.RightEdge|Qt.BottomEdge))
+            for x,y,edges in targets:
+                point=QPoint(x,y);hit=self.dialog.childAt(point)
+                self.assertIsInstance(hit,WindowEdge,(width,height,x,y,hit))
+                self.assertEqual(hit.edges,edges)
+            for name in ('minimize','maximize','close'):
+                button=self.dialog.findChild(QToolButton,'settings-'+name)
+                for point in (QPoint(2,2),QPoint(button.width()-3,2),button.rect().center()):
+                    self.assertIs(self.dialog.childAt(button.mapTo(self.dialog,point)),button)
+
+    def test_sidebar_and_header_paint_the_settings_palette(self):
+        from notch_settings_style import apply_style
+        from tests.test_notch_settings_contrast import contrast
+        self.dialog.open_page('tools')
+        for dark,expected in ((True,'#1e1d1b'),(False,'#ece9e3')):
+            apply_style(self.dialog,dark);QTest.qWait(30)
+            image=self.dialog.centralWidget().grab().toImage()
+            background=image.pixelColor(2,80)
+            self.assertEqual(background.name(),expected)
+            self.assertEqual(image.pixelColor(0,0).alpha(),0)
+            close=self.dialog.findChild(QToolButton,'settings-close')
+            art=close.grab().toImage()
+            pixels=[art.pixelColor(x,y) for y in range(art.height()) for x in range(art.width())
+                    if art.pixelColor(x,y).alpha()>230]
+            self.assertTrue(pixels)
+            self.assertGreaterEqual(max(contrast(pixel,background) for pixel in pixels),3)
 
     def test_radial_choices_validate_and_do_not_write_on_open(self):
         self.assertEqual(radial_slots(self.owner.settings), RADIAL_DEFAULT)
@@ -283,7 +361,7 @@ class SettingsProcess(unittest.TestCase):
         bus=QDBusConnection.sessionBus()
         with tempfile.TemporaryDirectory() as folder:
             private=Path(folder)/'preview';private.mkdir()
-            for name in ('notch_settings.py','notch_settings_style.py','tool_pages.py','compact_system.py',
+            for name in ('notch_settings.py','notch_settings_style.py','notch_settings_chrome.py','tool_pages.py','compact_system.py',
                          'notch_pages.py','notch_preferences.py','radial_actions.py','actions.py','links.py'):
                 shutil.copy2(modules/name,private/name)
             helper=Path(folder)/'monet-quick';helper.write_text('#!/usr/bin/python3\nprint("{}")\n');helper.chmod(0o755)

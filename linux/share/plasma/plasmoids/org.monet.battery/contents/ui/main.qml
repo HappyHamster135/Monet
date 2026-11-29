@@ -1,0 +1,1 @@
+../../../org.monet.quick/contents/ui/main.qml

@@ -437,14 +437,18 @@ def apply(source):
             height: taskList.height''')
     replace(context, 'text: editModeAction ? editModeAction.text : ""',
             'text: editModeAction ? i18nd("monet", "Customize Home Bar…") : ""')
-    replace(applet/'CMakeLists.txt','        qml/Task.qml','        qml/Task.qml\n        qml/MonetDockMotion.qml\n        qml/MonetDockHover.qml\n        qml/MonetAppVolume.qml')
+    replace(applet/'CMakeLists.txt','        qml/Task.qml','        qml/Task.qml\n        qml/MonetDockMotion.qml\n        qml/MonetDockHover.qml\n        qml/MonetAppVolume.qml\n        qml/MonetTaskOverflow.qml')
     prepend(applet/'qml/main.qml', 'import QtQuick\n', 'import QtQuick.Controls as MonetControls\n')
     prepend(applet/'qml/main.qml', '    property Task toolTipOpenedByClick', '''    readonly property bool monetSingleRowDock: iconsOnly && !vertical
         && Plasmoid.location === PlasmaCore.Types.BottomEdge && Plasmoid.configuration.maxStripes === 1
     readonly property real monetRequiredWidth: taskList.count * TaskManagerApplet.LayoutMetrics.preferredMinWidth()
     readonly property bool monetOverflow: monetSingleRowDock && monetRequiredWidth > width + 1
+    readonly property bool monetCompactOverflow: monetOverflow && width < TaskManagerApplet.LayoutMetrics.preferredMinWidth() + 48
+    property QtObject monetAppsPopup: null
+    onMonetCompactOverflowChanged: if (!monetCompactOverflow && monetAppsPopup) monetAppsPopup.visible = false
+    Component { id: monetAppsPopupFactory; MonetTaskOverflow {} }
     function monetRevealTask(item) {
-        if (!monetOverflow || !item || item.parent !== taskList) return;
+        if (!monetOverflow || monetCompactOverflow || !item || item.parent !== taskList) return;
         const point = item.mapToItem(monetViewport.contentItem, 0, 0);
         if (point.x < monetViewport.contentX) monetViewport.contentX = Math.max(0, point.x);
         else if (point.x + item.width > monetViewport.contentX + monetViewport.width)
@@ -456,6 +460,7 @@ def apply(source):
             id: tmf''', '''        Flickable {
             id: monetViewport
             objectName: "monetTaskViewport"
+            visible: !tasks.monetCompactOverflow
             anchors.fill: parent
             anchors.leftMargin: tasks.monetOverflow ? 24 : 0
             anchors.rightMargin: tasks.monetOverflow ? 24 : 0
@@ -470,7 +475,7 @@ def apply(source):
             objectName: "monetPreviousTasks"
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
             width: 24; height: Math.min(40, parent.height)
-            visible: tasks.monetOverflow
+            visible: tasks.monetOverflow && !tasks.monetCompactOverflow
             enabled: monetViewport.contentX > 0
             text: i18nd("monet", "Show previous apps")
             icon.name: "arrow-left"; display: MonetControls.AbstractButton.IconOnly
@@ -480,11 +485,27 @@ def apply(source):
             objectName: "monetNextTasks"
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             width: 24; height: Math.min(40, parent.height)
-            visible: tasks.monetOverflow
+            visible: tasks.monetOverflow && !tasks.monetCompactOverflow
             enabled: monetViewport.contentX < monetViewport.contentWidth - monetViewport.width
             text: i18nd("monet", "Show more apps")
             icon.name: "arrow-right"; display: MonetControls.AbstractButton.IconOnly
             onClicked: monetViewport.contentX = Math.min(monetViewport.contentWidth - monetViewport.width, monetViewport.contentX + monetViewport.width * .7)
+        }
+        MonetControls.ToolButton {
+            id: monetCompactApps
+            objectName: "monetCompactApps"
+            anchors.fill: parent
+            anchors.margins: 4
+            visible: tasks.monetCompactOverflow
+            text: i18nd("monet", "Apps")
+            icon.name: "view-grid"
+            display: MonetControls.AbstractButton.IconOnly
+            onClicked: {
+                if (!tasks.monetAppsPopup) tasks.monetAppsPopup = monetAppsPopupFactory.createObject(tasks,
+                    {tasksModel: tasksModel, launcher: tasks.monetLauncher, visualParent: monetCompactApps});
+                if (tasks.monetAppsPopup.visible) tasks.monetAppsPopup.visible = false;
+                else tasks.monetAppsPopup.open();
+            }
         }
         TriangleMouseFilter {
             id: tmf
@@ -791,6 +812,7 @@ def apply(source):
         });''')
     (applet/'qml/MonetDockMotion.qml').write_bytes(Path(__file__).with_name('MonetDockMotion.qml').read_bytes())
     (applet/'qml/MonetDockHover.qml').write_bytes(Path(__file__).with_name('MonetDockHover.qml').read_bytes())
+    (applet/'qml/MonetTaskOverflow.qml').write_bytes(Path(__file__).with_name('MonetTaskOverflow.qml').read_bytes())
     trash = source/'applets/trash'
     replace(trash/'CMakeLists.txt', '        main.qml', '        main.qml\n        MonetDockMotion.qml\n        MonetDockHover.qml')
     replace(trash/'main.qml', 'import QtQuick\n', 'import QtQuick\nimport QtQuick.Layouts\n')

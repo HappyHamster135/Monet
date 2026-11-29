@@ -216,6 +216,7 @@ def widget():
     pactl('set-sink-volume', 'monet_one', '45%')
     folder = TEMP / 'data/plasma/plasmoids/org.monet.sound'
     shutil.copytree(UI.parent.parent, folder)
+    shutil.copy2(ROOT / 'linux/share/monet/panel/PanelCustomizeAction.qml', folder / 'contents/ui/PanelCustomizeAction.qml')
     for part in (ROOT / 'linux/share/monet/widgets').iterdir():
         if part.is_file(): shutil.copy2(part, folder / 'contents/ui' / part.name)
     for name in ("VolumeMixer.qml", "MixerModel.qml"):

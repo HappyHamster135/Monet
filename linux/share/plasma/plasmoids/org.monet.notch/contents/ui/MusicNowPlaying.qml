@@ -91,9 +91,9 @@ Item {
                     background: Rectangle { radius: 6; color: sourceButton.hovered ? "#202724" : "transparent"; border.width: sourceButton.visualFocus ? 1 : 0; border.color: "#9ed3c1" }
                 }
                 Loader {
-                    visible: !!page.player; active: visible && nowPlaying.visible
+                    visible: !!page.player; active: visible
                     Layout.preferredWidth: 15; Layout.preferredHeight: 13
-                    sourceComponent: MusicLevel { player: page.player; sources: page.sources; bars: 4; playing: page.playing; monitoring: page.liveLevels; tint: "#8bd1b9" }
+                    sourceComponent: MusicLevel { player: page.player; sources: page.sources; bars: 4; playing: nowPlaying.visible && page.playing; monitoring: nowPlaying.visible && page.liveLevels; tint: "#8bd1b9" }
                 }
                 Item { visible: nowPlaying.narrow; Layout.fillWidth: true }
             }

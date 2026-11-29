@@ -4,12 +4,12 @@ from pathlib import Path
 import re
 
 import dbus
-from PySide6.QtCore import QIODevice, QSaveFile, QStandardPaths, Qt
+from PySide6.QtCore import QIODevice, QSaveFile, QStandardPaths, Qt, Signal
 from PySide6.QtDBus import QDBusConnection, QDBusMessage
 from PySide6.QtGui import QCursor, QKeySequence
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout
 from actions import tr
-from wheel_shortcuts import registry
+from wheel_shortcuts import registry, validate_sequence
 
 LAUNCHER = None
 SHORTCUTS = {'radial': ('org.monet.NotchRadial.desktop', 'Radial menu'),
@@ -53,13 +53,13 @@ def assign(key, helpers, sequence):
         if previous: api.unregister(action[0], action[1], timeout=2)
         path.unlink(missing_ok=True)
         return
+    validate_sequence(sequence)
     chord = sequence[0]
-    if sequence.count() != 1 or (chord.key() < Qt.Key_Escape and not chord.keyboardModifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)):
-        raise ValueError(tr('Use a single shortcut with Ctrl, Alt or Super.'))
     wanted = dbus.Struct((dbus.Array([chord.toCombined(), 0, 0, 0], signature='i'),), signature='ai')
     owned = wanted in previous and api.actionList(wanted, timeout=2)[:2] == action[:2]
     if not owned and not api.globalShortcutAvailable(wanted, action[0], timeout=2):
-        raise ValueError(tr('That shortcut is already in use. Choose another.'))
+        from shortcut_catalog import conflict_message
+        raise ValueError(conflict_message(api,wanted))
     old_file = path.read_bytes() if path.exists() else None
     try:
         write_launcher(key, helpers)
@@ -107,68 +107,92 @@ def trigger(owner, key):
 
 
 class ShortcutCard(QFrame):
-    def __init__(self, owner, key):
-        super().__init__(); self.owner = owner; self.key = key; self.loaded = False; self.recorder = None
+    changed = Signal()
+    def __init__(self, owner, key, *, title=None, reader=None, writer=None):
+        super().__init__(); self.owner = owner; self.key = key; self.loaded = False
+        self.reader = reader or (lambda: current(key))
+        self.writer = writer or (lambda value: assign(key,owner.helpers,value))
+        self.recorder = None; self.mouse_recorder = None
         self.setObjectName('settingsCard')
         box = QVBoxLayout(self); box.setContentsMargins(18,16,18,16); box.setSpacing(10)
         top = QHBoxLayout(); box.addLayout(top)
-        title = QLabel(tr(SHORTCUTS[key][1])); title.setWordWrap(True); title.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
-        font = title.font(); font.setBold(True); title.setFont(font); top.addWidget(title, 1)
-        self.value = QPushButton(tr('Set shortcut')); self.value.clicked.connect(self.edit); top.addWidget(self.value)
-        self.editor = QFrame(); self.editor.setVisible(False); self.editor_box = QVBoxLayout(self.editor); self.editor_box.setContentsMargins(0,0,0,0)
+        title = QLabel(title or tr(SHORTCUTS[key][1])); title.setWordWrap(True)
+        title.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+        font = title.font(); font.setBold(True); title.setFont(font); top.addWidget(title,1)
+        self.value = QPushButton(tr('Change')); self.value.setProperty('quiet',True)
+        self.value.clicked.connect(self.edit); top.addWidget(self.value)
+        self.summary = QLabel(); self.summary.setWordWrap(True); self.summary.setProperty('muted',True)
+        self.summary.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred); box.addWidget(self.summary)
+        self.editor = QFrame(); self.editor.hide()
+        self.editor_box = QVBoxLayout(self.editor); self.editor_box.setContentsMargins(0,0,0,0); self.editor_box.setSpacing(10)
         box.addWidget(self.editor)
-        self.message = QLabel(''); self.message.setWordWrap(True); self.message.setProperty('muted',True)
+        self.message = QLabel(); self.message.setWordWrap(True); self.message.setProperty('muted',True)
         self.message.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred); box.addWidget(self.message)
         self.refresh()
 
     def refresh(self):
-        if self.editor.isVisible(): return
+        if self.recorder is not None: return
+        import pointer_shortcuts as pointer
         try:
-            self.sequence = current(self.key); self.loaded = True
-            self.value.setText(self.sequence.toString(QKeySequence.NativeText).replace('Meta','Super') or tr('Set shortcut'))
-            self.message.setText(tr('Works anywhere on your desktop. Click the shortcut to change it.'))
+            self.sequence = self.reader(); self.pointer = pointer.current(self.key); self.loaded = True
+            keyboard = self.sequence.toString(QKeySequence.NativeText).replace('Meta','Super').replace('+',' + ')
+            self.summary.setText('  ·  '.join(v for v in (keyboard, pointer.label(self.pointer) if self.pointer else '') if v)
+                                 or tr('No shortcut assigned'))
+            self.message.setText(tr('Global shortcut. Mouse bindings pause when a game captures the pointer or an app inhibits shortcuts.'))
         except dbus.DBusException:
-            self.loaded = False; self.message.setText(tr('Shortcut service unavailable. Click to retry.'))
+            self.loaded = False; self.message.setText(tr('Shortcut service unavailable. Click Change to retry.'))
 
     def edit(self):
+        if self.recorder is not None: return
         if not self.loaded:
             self.refresh()
             if not self.loaded: return
-        if self.recorder is None:
-            from PySide6.QtQuickWidgets import QQuickWidget
-            self.recorder = QQuickWidget()
-            self.recorder.setInitialProperties({'checkForConflictsAgainst':0,'multiKeyShortcutsAllowed':False,
-                'showClearButton':False,'showCancelButton':True})
-            self.recorder.setResizeMode(QQuickWidget.SizeRootObjectToView)
-            self.recorder.loadFromModule('org.kde.kquickcontrols','KeySequenceItem')
-            if not self.recorder.rootObject():
-                self.message.setText(tr('Shortcut recorder unavailable.')); self.recorder.deleteLater(); self.recorder = None; return
-            self.recorder.setMinimumWidth(0); self.recorder.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed)
-            self.recorder.setFixedHeight(max(40,round(self.recorder.rootObject().implicitHeight())))
-            self.recorder.setClearColor(self.palette().window().color()); self.editor_box.addWidget(self.recorder)
-            buttons = QHBoxLayout(); self.editor_box.addLayout(buttons)
-            for label, callback in ((tr('Clear'),self.clear),(tr('Cancel'),self.cancel),(tr('Save shortcut'),self.save)):
-                button = QPushButton(label); button.clicked.connect(callback); buttons.addWidget(button)
-                if callback == self.save: button.setProperty('primary',True)
-        self.recorder.rootObject().setProperty('keySequence',self.sequence)
-        self.editor.show(); self.value.hide()
-        self.message.setText(tr('Click the recorder, then press your shortcut. Save to apply.'))
+        from shortcut_capture import ShortcutCapture
+        self.recorder = ShortcutCapture(parent=self.editor); self.recorder.setBinding(self.sequence)
+        self.mouse_recorder = ShortcutCapture(mouse=True,parent=self.editor); self.mouse_recorder.setBinding(self.pointer)
+        for title, recorder in ((tr('Keyboard'),self.recorder),(tr('Mouse'),self.mouse_recorder)):
+            row = QHBoxLayout(); row.setSpacing(10); self.editor_box.addLayout(row)
+            label = QLabel(title); label.setFixedWidth(max(64,self.fontMetrics().horizontalAdvance(tr('Keyboard'))+8)); row.addWidget(label)
+            recorder.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed); row.addWidget(recorder,1)
+            clear = QPushButton('×'); clear.setProperty('quiet',True); clear.setFixedWidth(36)
+            clear.setAccessibleName(tr('Clear')+' '+title); clear.clicked.connect(recorder.clear); row.addWidget(clear)
+        buttons = QHBoxLayout(); self.editor_box.addLayout(buttons)
+        reset = QPushButton(tr('Reset')); reset.setProperty('quiet',True)
+        reset.clicked.connect(lambda: (self.recorder.setBinding(QKeySequence('Ctrl+Shift+Space') if self.key=='radial' else QKeySequence()),self.mouse_recorder.setBinding(None)))
+        buttons.addWidget(reset); buttons.addStretch()
+        for label, callback in ((tr('Cancel'),self.cancel),(tr('Save'),self.save)):
+            button=QPushButton(label);button.clicked.connect(callback);buttons.addWidget(button)
+            if callback==self.save:button.setProperty('primary',True)
+        self.summary.hide(); self.value.hide(); self.editor.show()
+        self.message.setText(tr('Click a shortcut to record it. Esc cancels recording; Save applies your changes.'))
 
-    def clear(self): self.recorder.rootObject().setProperty('keySequence',QKeySequence())
     def hideEvent(self,event):
         if self.recorder is not None:self.cancel()
         super().hideEvent(event)
+
     def cancel(self):
-        # Destroy the recorder so an unfinished capture always releases inhibition.
-        self.recorder.deleteLater(); self.recorder = None
-        while self.editor_box.count():
-            item = self.editor_box.takeAt(0)
-            if item.layout():
-                while item.layout().count(): item.layout().takeAt(0).widget().deleteLater()
-                item.layout().deleteLater()
-        self.editor.hide(); self.value.show(); self.refresh()
+        for recorder in (self.recorder,self.mouse_recorder):
+            if recorder: recorder.cancel()
+        def clear_layout(layout):
+            while layout.count():
+                item=layout.takeAt(0)
+                if item.layout(): clear_layout(item.layout()); item.layout().deleteLater()
+                if item.widget(): item.widget().deleteLater()
+        clear_layout(self.editor_box)
+        self.recorder=None;self.mouse_recorder=None
+        self.editor.hide();self.summary.show();self.value.show();self.refresh()
+
     def save(self):
-        try: assign(self.key,self.owner.helpers,self.recorder.rootObject().property('keySequence'))
-        except (ValueError,OSError) as error: self.message.setText(str(error)); return
-        except dbus.DBusException: self.message.setText(tr('Could not save the shortcut. Your previous binding is kept.')); return
-        self.cancel(); self.message.setText(tr('Shortcut saved.') if not self.sequence.isEmpty() else tr('Shortcut cleared.'))
+        import pointer_shortcuts as pointer
+        try:
+            # Validate both before touching the existing keyboard shortcut.
+            wanted=pointer.validate(self.mouse_recorder.binding)
+            previous=pointer.current(self.key)
+            if wanted != previous: pointer.assign(self.key,wanted)
+            try: self.writer(self.recorder.binding)
+            except (ValueError,OSError,dbus.DBusException):
+                if wanted != previous: pointer.assign(self.key,previous)
+                raise
+        except (ValueError,OSError) as error:self.message.setText(str(error));return
+        except dbus.DBusException:self.message.setText(tr('Could not save the shortcut. Your previous binding is kept.'));return
+        self.cancel();self.message.setText(tr('Shortcuts saved.'));self.changed.emit()

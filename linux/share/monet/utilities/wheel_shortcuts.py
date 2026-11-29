@@ -67,7 +67,9 @@ def current(ident, name):
     return QKeySequence()
 
 
-def remove(ident):
+def remove(ident, *, pointer=True):
+    from pointer_shortcuts import assign as assign_pointer
+    if pointer: assign_pointer(ident, None)
     path = launcher(ident)
     if path.exists():
         registry().unregister(path.name, "_launch", timeout=2)
@@ -81,13 +83,20 @@ def rename(ident, name, helpers):
         registry().doRegister(action(path, name), timeout=2)
 
 
+def validate_sequence(sequence):
+    if sequence.isEmpty():return
+    chord=sequence[0]
+    if sequence.count()!=1 or chord.key() in (Qt.Key_Shift,Qt.Key_Control,Qt.Key_Alt,Qt.Key_Meta,Qt.Key_AltGr,Qt.Key_unknown,0):
+        raise ValueError(tr('Add a key after the modifiers, or use the Mouse shortcut field.'))
+    if chord.key()<Qt.Key_Escape and not chord.keyboardModifiers() & (Qt.ControlModifier|Qt.AltModifier|Qt.MetaModifier):
+        raise ValueError(tr('Include Ctrl, Alt or Super with a typing key.'))
+
+
 def assign(ident, name, helpers, sequence):
     if sequence.isEmpty():
-        remove(ident)
+        remove(ident, pointer=False)
         return
-    chord = sequence[0]
-    if chord.key() < Qt.Key_Escape and not chord.keyboardModifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier):
-        raise ValueError(tr("Include Ctrl, Alt or Super with a typing key."))
+    validate_sequence(sequence)
     path = launcher(ident)
     api = registry()
     details = action(path, name)
@@ -100,7 +109,8 @@ def assign(ident, name, helpers, sequence):
     if existed and wanted in previous and api.actionList(wanted, timeout=2)[:2] == details[:2]:
         return
     if wanted not in previous and not api.globalShortcutAvailable(wanted, path.name, timeout=2):
-        raise ValueError(tr("That shortcut is already in use. Choose another."))
+        from shortcut_catalog import conflict_message
+        raise ValueError(conflict_message(api,wanted))
     write_launcher(path, ident, name, helpers)
     api.doRegister(details, timeout=2)
     # NoAutoloading | SetPresent. The daemon owns the binding across sessions.
@@ -109,5 +119,5 @@ def assign(ident, name, helpers, sequence):
         if existed:
             api.setShortcutKeys(details, previous, dbus.UInt32(6), timeout=2)
         else:
-            remove(ident)
+            remove(ident, pointer=False)
         raise ValueError(tr("The desktop couldn’t assign that shortcut. Choose another."))

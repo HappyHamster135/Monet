@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="tiles" type="String"><default>network,bluetooth,night,quiet</default></entry>
+    <entry name="showBrightness" type="Bool"><default>true</default></entry>
+    <entry name="showKeyboard" type="Bool"><default>true</default></entry>
+    <entry name="showVolume" type="Bool"><default>true</default></entry>
+    <entry name="showLight" type="Bool"><default>true</default></entry>
+    <entry name="showBattery" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

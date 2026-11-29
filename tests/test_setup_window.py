@@ -229,6 +229,29 @@ class SetupWindow(unittest.TestCase):
             self.assertFalse(self.setup.restarting)
             self.assertIn('try again', self.setup.restartError)
 
+    def test_restart_subprocess_failure_allows_retry(self):
+        import time
+        self.setup._phase = 'done'; self.setup.progressChanged.emit()
+        # Removing live media can make exec's error pipe unreadable. Python
+        # raises SubprocessError rather than OSError in that case.
+        failures = [app.subprocess.SubprocessError("Bad exception data from child: b'5'"),
+                    mock.Mock(returncode=0)]
+        with mock.patch.object(app, 'DEMO', False), mock.patch.object(app.subprocess, 'run', side_effect=failures) as request:
+            self.setup.restart()
+            for _ in range(100):
+                if not self.setup.restarting: break
+                time.sleep(.005)
+                QTest.qWait(20)
+            self.assertFalse(self.setup.restarting)
+            self.assertIn('try again', self.setup.restartError)
+            self.setup.restart()
+            for _ in range(100):
+                if request.call_count == 2: break
+                time.sleep(.005)
+                QTest.qWait(20)
+            self.assertEqual(request.call_count, 2)
+            self.assertEqual(self.setup.restartError, '')
+
     def test_encrypted_completion_keeps_the_recovery_step(self):
         self.worker("print('{\"recovery\": \"synthetic-test-key\"}'); print('{\"done\": true}')")
         self.assertEqual(self.window.property("phase"), "done")

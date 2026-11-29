@@ -123,7 +123,20 @@ import json
 import sys
 from pathlib import Path
 choice = sys.argv[3] if len(sys.argv) > 3 else ""
-if sys.argv[1] == "panel-add":
+if sys.argv[1] == "panel-items":
+    state = Path(__file__).with_name("items.json")
+    rows = json.loads(state.read_text()) if state.exists() else [
+        dict(id=11,plugin="org.monet.quick",name="Quick Settings",icon="configure",settings=dict(tiles="network,bluetooth,night,quiet",showVolume=True)),
+        dict(id=12,plugin="org.monet.sound",name="Sound",icon="audio-volume-high",settings=dict(showPercent=False,showApps=True)),
+        dict(id=13,plugin="org.monet.battery",name="Battery",icon="battery",settings=dict(showLabel=True))]
+    selected=0
+    if choice == "set":
+        selected=int(sys.argv[4]); key=sys.argv[5]; value=sys.argv[6]
+        for row in rows:
+            if row['id'] == selected: row['settings'][key] = value if key == 'tiles' else value == 'true'
+        state.write_text(json.dumps(rows))
+    print(json.dumps(dict(ok=True,items=rows,catalog=[dict(plugin="org.monet.battery",name="Battery",description="Charge and power mode",icon="battery")],selected=selected)))
+elif sys.argv[1] == "panel-add":
     print(json.dumps(dict(ok=choice in ("empty","home"), id=19, edge="left")))
 elif sys.argv[1] == "panel-notch":
     saved = Path(__file__).with_name("notch-size.json")
@@ -270,6 +283,8 @@ Window {
         self.window = self.engine.rootObjects()[0]
         self.panel = self.window.findChild(QObject, 'testPanel')
         self.window.show(); self.window.requestActivate(); QTest.qWait(300)
+        self.item("monetPanelEditor").selectPage(0)
+        QTest.qWait(80)
         self.assertFalse(self.errors)
 
     def tearDown(self):
@@ -637,6 +652,37 @@ Window {
                 point = item.mapToScene(QPointF())
                 self.assertGreaterEqual(point.y(), -1, item.property('text'))
                 self.assertLessEqual(point.y() + item.height(), self.window.height() + 1, item.property('text'))
+
+    def test_items_select_sound_and_save_options_without_leaving_editor(self):
+        self.click('panelItemsPage')
+        self.wait_for(lambda: self.window.control('panelItem-12') is not None, 'Sound item appeared')
+        self.click('panelItem-12')
+        self.click('itemSetting-showPercent')
+        saved = Path(self.temp.name)/'items.json'
+        self.wait_for(lambda: saved.exists(), 'Saved Sound options')
+        self.assertTrue(next(row for row in json.loads(saved.read_text()) if row['id']==12)['settings']['showPercent'])
+        self.item('monetPanelEditor').selectWidget(11)
+        self.wait_for(lambda: self.window.control('quickTile-network') is not None, 'Live taskbar click selected Quick Settings')
+        self.click('quickTile-network')
+        self.wait_for(lambda: 'network' not in json.loads(saved.read_text())[0]['settings']['tiles'], 'Saved tile visibility')
+        self.click('panelLayoutPage'); self.click('panelItemsPage')
+        self.assertFalse(self.item('quickTile-network').property('checked'))
+
+    def test_item_options_fit_narrow_window_and_preview_has_no_overlapping_text(self):
+        self.window.setWidth(360)
+        self.click('panelItemsPage')
+        self.wait_for(lambda: self.window.control('quickTile-network') is not None, 'Quick Settings options appeared')
+        for name in ('panelItem-11','panelItem-12','panelItem-13','quickTile-network','quickTile-bluetooth','itemSetting-showVolume','panelAddItem-org.monet.battery'):
+            item=self.item(name)
+            point=item.mapToScene(QPointF(0,0))
+            self.assertGreaterEqual(point.x(),0,name)
+            self.assertLessEqual(point.x()+item.width(),self.window.width(),name)
+            content=item.property('contentItem')
+            self.assertLessEqual(content.implicitHeight(),content.height()+1,name+' text height')
+        import os
+        if os.environ.get('MONET_PANEL_ARTIFACTS'):
+            folder=Path(os.environ['MONET_PANEL_ARTIFACTS']);folder.mkdir(exist_ok=True)
+            self.window.grabWindow().save(str(folder/'panel-items.png'))
 
     def test_app_center_and_start_use_the_selected_panel(self):
         self.click('panelIconsCenter'); QTest.qWait(200)

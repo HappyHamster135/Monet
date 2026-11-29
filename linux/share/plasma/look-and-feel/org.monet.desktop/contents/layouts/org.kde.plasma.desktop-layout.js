@@ -71,6 +71,8 @@ var right = island("right")
 right.addWidget("org.monet.weather")
 right.addWidget("org.monet.quick")
 right.addWidget("org.monet.sound")
+right.addWidget("org.monet.wifi")
+right.addWidget("org.monet.battery")
 var tray = right.addWidget("org.kde.plasma.systemtray")
 // Everyday controls in view; specialist tools remain in Settings and Configure System Tray.
 // Applied once when adopting Monet's look, never on --keep upgrades.
@@ -79,13 +81,13 @@ function monetTray(tray) {
     function list(key) { return String(tray.readConfig(key, "")).split(",").filter(Boolean); }
     function union(a, b) { return a.concat(b.filter(function (id) { return a.indexOf(id) < 0; })); }
     // Sound, Bluetooth and brightness are Monet's own, in Quick Settings and beside it.
-    var removed = ["org.kde.plasma.brightness", "org.kde.plasma.volume", "org.kde.plasma.bluetooth",
+    var removed = ["org.kde.plasma.battery", "org.kde.plasma.networkmanagement", "org.kde.plasma.brightness", "org.kde.plasma.volume", "org.kde.plasma.bluetooth",
         "org.kde.plasma.weather", "org.kde.kscreen", "org.kde.plasma.manage-inputmethod",
         "org.kde.plasma.keyboardindicator", "org.kde.plasma.vault"];
     // Keyboard layout switching stays available for multilingual users. Camera/privacy
     // indicators, print jobs and other apps retain their normal active/passive behavior.
-    var visible = ["org.kde.plasma.networkmanagement"];
-    var enabled = visible.concat(["org.kde.plasma.notifications", "org.kde.plasma.battery",
+    var visible = [];
+    var enabled = visible.concat(["org.kde.plasma.notifications",
         "org.kde.plasma.devicenotifier", "org.kde.plasma.clipboard"]);
     tray.writeConfig("knownItems", union(list("knownItems"), removed.concat(enabled)));
     tray.writeConfig("extraItems", union(list("extraItems").filter(function (id) { return removed.indexOf(id) < 0; }), enabled));

@@ -38,12 +38,12 @@ ColumnLayout {
     readonly property var options: notchState.options || ({})
     readonly property var tabs: notchState.tabs || []
     readonly property bool enabledNotch: !!notchState.mode && notchState.mode !== "off"
-    readonly property color accent: "#438f7d"
+    readonly property color accent: dark ? "#4DB4A0" : "#357F72"
     readonly property bool dark: K.Theme.backgroundColor.hslLightness < 0.5
-    readonly property color ink: dark ? "#eef1f0" : "#25292c"
-    readonly property color surface: dark ? "#292b30" : "#ffffff"
-    readonly property color field: dark ? "#222428" : "#f4f5f2"
-    readonly property color outline: dark ? "#3b4044" : "#dce1db"
+    readonly property color ink: dark ? "#F1EEE8" : "#1C1B19"
+    readonly property color surface: dark ? "#2a2927" : "#F3F2EF"
+    readonly property color field: dark ? "#1F1E1C" : "#FBFAF7"
+    readonly property color outline: dark ? "#353432" : "#E9E8E5"
     readonly property var sections: [
         {key:"music",name:qsTr("Music"),icon:"media-playback-start"}, {key:"activity",name:qsTr("Activity"),icon:"view-history"},
         {key:"time",name:qsTr("Time"),icon:"chronometer"}, {key:"calendar",name:qsTr("Calendar"),icon:"view-calendar"},
@@ -84,7 +84,7 @@ ColumnLayout {
     component Help: TextLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 13 }
     component Card: C.Pane {
         Layout.fillWidth: true; Layout.minimumWidth: 0; padding: 20
-        background: Rectangle { radius: 18; color: editor.surface }
+        background: Rectangle { radius: 16; color: editor.surface; border.width: 1; border.color: editor.outline }
     }
     // Fully styled here. The desktop style's editable cursor assumes a TextField
     // and cannot be inherited when the visible content is our own label.
@@ -345,6 +345,8 @@ ColumnLayout {
                 contentItem: TextLabel { text: sectionTab.text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; color: editor.ink; font.weight: sectionTab.checked ? Font.DemiBold : Font.Normal; elide: Text.ElideRight }
                 background: Rectangle { radius: 9; color: parent.checked ? Qt.rgba(editor.accent.r,editor.accent.g,editor.accent.b,0.16) : Qt.rgba(0.5,0.5,0.5,0.09); border.width: parent.visualFocus ? 1 : 0; border.color: editor.accent }
                 objectName: ["notchLayoutTab","editNotchTabs","notchActivityTab","notchBehaviorTab"][index]
+                Accessible.role: Accessible.PageTab
+                Accessible.selected: checked
                 Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 1; text: modelData; checked: editor.page === index
                 onClicked: editor.page = index
             }

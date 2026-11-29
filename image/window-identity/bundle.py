@@ -17,8 +17,9 @@ WHEEL_PLUGIN = "monet_wheel_scroll.so"
 CLICK_PLUGIN = "monet_click_filter.so"
 CLEANING_PLUGIN = "monet_cleaning.so"
 MENU_PLUGIN = "monet_app_menu.so"
+POINTER_PLUGIN = "monet_pointer_shortcuts.so"
 # Each schema adds one module to the ABI-matched bundle.
-MODULES = (PLUGIN, PASTE_PLUGIN, QUIT_PLUGIN, WHEEL_PLUGIN, CLICK_PLUGIN, CLEANING_PLUGIN, MENU_PLUGIN)
+MODULES = (PLUGIN, PASTE_PLUGIN, QUIT_PLUGIN, WHEEL_PLUGIN, CLICK_PLUGIN, CLEANING_PLUGIN, MENU_PLUGIN, POINTER_PLUGIN)
 PLUGINS = {version: MODULES[:version] for version in range(1, len(MODULES) + 1)}
 EXECUTABLE = "/usr/bin/kwin_wayland"
 
@@ -52,7 +53,7 @@ def capture():
     names = {"kwin-common"}
     for path in {EXECUTABLE, str(library), *re.findall(r"(?:=>\s+|^\s*)(/\S+)", linked, re.M)}:
         names.update(run("rpm", "-qf", "--qf", "%{NAME}.%{ARCH}\n", str(Path(path).resolve())).splitlines())
-    return {"schema": 7, "path": str(plugin_directory() / PLUGIN), "library": str(library),
+    return {"schema": 8, "path": str(plugin_directory() / PLUGIN), "library": str(library),
             "library_sha256": digest(library), "executable_sha256": digest(EXECUTABLE),
             "package_names": sorted(names), "packages": packages(sorted(names))}
 

@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Monet"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Screen warmth and Night Light",
+        "Icon": "weather-clear-night",
+        "Id": "org.monet.nightlight",
+        "License": "GPL-3.0-or-later",
+        "Name": "Night Light",
+        "Version": "0.9.9"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -5,7 +5,25 @@ EditorAppWindow {
     required property QtObject plasmoid
     readonly property bool contentReady: page.status === Loader.Ready
     required property url pageSource
+    property QtObject layoutHistory: history
+    readonly property bool historyBusy: !!page.item?.historyBusy
     property QtObject configDialog: window
+    property int openingRequest: 0
+    property bool requestDismissed: false
+    function settleRequest() {
+        requestDeadline.stop()
+        if (closingPending || !openingRequest) return
+        openingRequest = 0
+        requestDismissed = false
+        plasmoid.corona.editMode = true
+    }
+    function completeRequest() {
+        requestDismissed = true
+        if (active) settleRequest()
+        else { requestActivate(); requestDeadline.restart() }
+    }
+    onActiveChanged: if (active && requestDismissed) settleRequest()
+    Timer { id: requestDeadline; interval: 1000; onTriggered: window.settleRequest() }
     property QtObject panelConfiguration: QtObject {
         property QtObject panelRulerView: QtObject { property bool visible: false }
     }
@@ -17,7 +35,8 @@ EditorAppWindow {
         // A notch on this screen belongs to the same desktop editor. Retain the
         // taskbar context so switching back does not open a second window.
         if (nextPlasmoid === plasmoid || (notch && nextPanel.screenToFollow === panel.screenToFollow)) {
-            page.item?.selectPage?.(notch ? 3 : 0)
+            page.item?.selectPage?.(notch ? 3 : 5)
+            if (!notch) page.item?.refreshRequestedItem?.()
             return
         }
         page.source = ""
@@ -30,7 +49,9 @@ EditorAppWindow {
     function finishEditing() { plasmoid.corona.editMode = false; close() }
     Connections {
         target: window.plasmoid.corona
-        function onEditModeChanged() { if (!window.plasmoid.corona.editMode) window.close() }
+        // Plasma clears edit mode when its temporary configuration popup loses
+        // focus. That handoff must not close the managed editor it just opened.
+        function onEditModeChanged() { if (!window.plasmoid.corona.editMode && !window.openingRequest) window.close() }
     }
     onFinished: {
         if (host.panelWindow === window) host.panelWindow = null

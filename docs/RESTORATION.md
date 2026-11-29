@@ -255,6 +255,42 @@ back to an available output; window sizes and positions are clamped to its work 
 Only newly opened windows are moved. Existing apps are left alone, which also prevents
 duplicate launches when Plasma or the app has already restored itself.
 
+The per-app floating-window preference survives temporary display scaling and smaller
+work areas. After output changes settle, an open single-window app fits the available
+space and recovers its preferred bounds when space returns. An interactive move or resize
+replaces that preference. Closing the fitted window or reloading the placement script
+does not overwrite it. Restart checkpoints retain both the observed frame and the preferred
+bounds only when the placement record matches the exact window ID, monitor and frame;
+multiple windows, stale records and maximized/fullscreen windows use the existing checkpoint
+path. When leaving maximized/fullscreen mode after a display change, the floating window
+recovers its preferred bounds. Dragging it out of maximized mode instead keeps the new
+position chosen by the user. `tests.test_window_placement` exercises these transitions with real Wayland clients,
+fractional scaling, an interactive resize, a script reload and checkpoint replay.
+
+For a reversible account-local preview, run
+`python3 tools/install-desktop-preview.py --window-placement --apply` and sign in again.
+The KWin package loads at the next sign-in; the local work-service override and autostart
+entry use the new checkpoint reader while retaining installed session work and adapters.
+The installer prints a restore receipt and refuses to overwrite a custom session command.
+
+The 29 November 2026 physical restart loaded this preview without placement errors;
+the owner confirmed unchanged window sizes and positions. System Monitor also
+matched its checkpoint geometry and minimized state. Spotify's old hidden
+`org.monet.SpotifyPreview` launcher was competing with `com.spotify.Client` for
+window identity, causing an unconfirmed return and separate geometry preferences.
+Capture and placement now use the normal Spotify identity, with fallback to the
+older geometry record. Retry converts old preview checkpoints without changing
+their request identity or opening a duplicate. The hidden compatibility launcher
+keeps old pins working but no longer claims the window class, Flatpak ID or URI
+handler when the normal Monet-styled Spotify launcher is installed.
+
+The identity fix passed 131 targeted checks and the real Wayland placement
+fixture. Its account-local installation and live script reload left all four open
+windows unchanged; the running checkpoint now records Spotify under its normal
+ID. Zen was running after the restart, but its native-session receipt remained
+unconfirmed. Its current window and session were left untouched; this physical
+check does not independently prove restoration of every browser tab.
+
 Windows also retain their virtual-desktop memberships, all-desktops flag and above/below
 state. Existing desktop IDs are preferred, with an unambiguous name fallback; removed
 desktops are not recreated over a person's changed configuration. The first automatic

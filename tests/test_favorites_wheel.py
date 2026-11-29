@@ -167,6 +167,8 @@ class Wheel(unittest.TestCase):
         chosen=[];wheel.chosen.disconnect(self.window.open_favorite);wheel.chosen.connect(chosen.append)
         QTest.keyClick(wheel.current,Qt.Key_2)
         self.assertTrue(wheel.isVisible());self.assertEqual(chosen,[])
+        self.assertIsNone(wheel.current)
+        QTest.keyClick(wheel,Qt.Key_Right);self.assertIs(wheel.current,wheel.buttons[0])
         QTest.keyClick(wheel.current,Qt.Key_Right);self.assertIs(wheel.current,wheel.buttons[2])
         QTest.keyClick(wheel.current,Qt.Key_3)
         self.assertEqual(chosen,['text-tools']);self.assertFalse(wheel.isVisible())

@@ -1,6 +1,8 @@
 """Run the real QML motion component without touching the desktop panels."""
 import os
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 import unittest
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
@@ -22,6 +24,16 @@ class NativeDockMotion(unittest.TestCase):
             with self.subTest(arguments=arguments):
                 subprocess.run([os.environ["MONET_DOCK_HOVER_FIXTURE"], *arguments], check=True, timeout=30,
                                env=dict(os.environ, QT_FORCE_STDERR_LOGGING="1"))
+
+    def test_crowded_panel_apps_are_reachable_at_fractional_and_double_scale(self):
+        with tempfile.TemporaryDirectory(prefix="monet-crowding-") as output:
+            command = [sys.executable, str(Path(__file__).parent/'fixtures/panel-crowding-wayland.py'), output]
+            if os.environ.get('MONET_TEST_DOCK_BUNDLE'):
+                command.append(os.environ['MONET_TEST_DOCK_BUNDLE'])
+            result = subprocess.run(command, capture_output=True, text=True, timeout=90)
+            log = Path(output)/'session.log'
+            self.assertEqual(result.returncode, 0, result.stdout+result.stderr+
+                             (log.read_text()[-6000:] if log.exists() else ''))
 
 @unittest.skipUnless(HAVE_QT, "Qt runtime")
 class DockMotion(unittest.TestCase):

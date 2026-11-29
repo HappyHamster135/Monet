@@ -95,6 +95,7 @@ PlasmoidItem {
 
     compactRepresentation: T.AbstractButton {
         id: weatherButton
+        PanelInk { id: panelInk; target: weatherButton }
         activeFocusOnTab: true
         hoverEnabled: true
         // The panel's themed active highlight is inset eight pixels horizontally.
@@ -136,7 +137,9 @@ PlasmoidItem {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.weather ? Math.round(root.weather.current.temperature_2m) + "°" : ""
                     font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium
-                    color: Kirigami.Theme.textColor
+                    color: panelInk.text
+                    style: panelInk.adaptive ? Text.Raised : Text.Normal
+                    styleColor: panelInk.shadow
                 }
             }
         }

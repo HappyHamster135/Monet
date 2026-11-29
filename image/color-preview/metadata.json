@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Id": "monetcolorpreview",
+        "Name": "Monet color preview",
+        "Description": "Preview the screen color beneath the pointer while picking",
+        "License": "GPL-3.0-or-later",
+        "EnabledByDefault": true
+    },
+    "org.kde.kwin.effect": { "internal": true }
+}

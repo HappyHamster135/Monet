@@ -62,6 +62,7 @@ def private_display(env, folder):
 assert os.environ['HOME'].startswith('/tmp/monet-tests-')
 width, height = map(int, sys.argv[1:3])
 consent = sys.argv[3] == 'consent'
+retry = sys.argv[3] == 'retry'
 prompt = sys.argv[3] != 'clock'
 cleaning = sys.argv[3].removeprefix('clean-') if sys.argv[3].startswith('clean-') else ''
 with tempfile.TemporaryDirectory(prefix='monet-lockscreen-') as temporary:
@@ -81,6 +82,7 @@ with tempfile.TemporaryDirectory(prefix='monet-lockscreen-') as temporary:
     source = main.read_text()
     instrumentation = '''
     property int fixtureStage: 0
+    property bool fixtureRejected: false
     Timer {
         interval: 250; running: true; repeat: true
         onTriggered: {
@@ -93,9 +95,16 @@ with tempfile.TemporaryDirectory(prefix='monet-lockscreen-') as temporary:
             if (fixtureStage === 3 && CONSENT) block.open = true;
             if (fixtureStage === 3 && PROMPT) console.log("MONET_LOCK_REQUEST_KEY");
             if (fixtureStage > 6) {
+                if (RETRY && !fixtureRejected) {
+                    fixtureRejected = true;
+                    // Submitting a real password moves focus off the field.
+                    sunButton.forceActiveFocus();
+                    authenticator.failed(0, null);
+                }
                 console.log("MONET_LOCK_STATE", JSON.stringify({prompt:lockScreenRoot.uiVisible,
                     passwordFocus:passwordBox.activeFocus, passwordCursor:passwordBox.cursorVisible,
-                    passwordLength:passwordBox.length}));
+                    passwordLength:passwordBox.length, passwordEnabled:passwordBox.enabled,
+                    retryDelay:graceLockTimer.running}));
                 return;
             }
             if (fixtureStage++ !== 5) return;
@@ -116,7 +125,7 @@ with tempfile.TemporaryDirectory(prefix='monet-lockscreen-') as temporary:
             });
         }
     }
-'''.replace('WIDTH', str(width)).replace('HEIGHT', str(height)).replace('PROMPT', str(prompt).lower()).replace('CONSENT', str(consent).lower()).replace('SNAPSHOT', json.dumps(str(folder / 'screen.png')))
+'''.replace('WIDTH', str(width)).replace('HEIGHT', str(height)).replace('PROMPT', str(prompt).lower()).replace('CONSENT', str(consent).lower()).replace('RETRY', str(retry).lower()).replace('SNAPSHOT', json.dumps(str(folder / 'screen.png')))
     main.write_text(source[:source.rfind('}')] + instrumentation + '}\n')
     if cleaning:
         from PySide6.QtCore import QSettings
@@ -209,6 +218,19 @@ with tempfile.TemporaryDirectory(prefix='monet-lockscreen-') as temporary:
                     assert state['consentFocus'] and not state['passwordFocus'] and not state['passwordCursor'], state
                 else:
                     assert state['passwordFocus'] and state['passwordCursor'], state
+                    if retry:
+                        deadline = time.monotonic() + 6
+                        saw_delay = False
+                        while time.monotonic() < deadline:
+                            text = (folder / 'greeter.log').read_text()
+                            states = [json.loads(line.split('MONET_LOCK_STATE ', 1)[1]) for line in text.splitlines() if 'MONET_LOCK_STATE ' in line]
+                            saw_delay = saw_delay or any(row['retryDelay'] for row in states)
+                            if (saw_delay and states and not states[-1]['retryDelay']
+                                    and states[-1]['passwordEnabled'] and states[-1]['passwordFocus']):
+                                break
+                            time.sleep(.05)
+                        else:
+                            raise AssertionError(('Password input did not recover after a failed attempt', text))
                     send_input(env, point=(state['passwordX']*state['scale'], state['passwordY']*state['scale']))
                     send_input(env, 'x')
                     deadline = time.monotonic() + 3

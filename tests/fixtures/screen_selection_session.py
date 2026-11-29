@@ -1,5 +1,6 @@
 """Run screen-selection tests in a private compositor and session bus."""
 from pathlib import Path
+import os
 import shlex
 import shutil
 import subprocess
@@ -27,7 +28,8 @@ def run_selection_test(fixture, installed, display, *, kwin_rules=None):
             args.append("--installed")
         session.write_text("#!/bin/sh\nexec " + shlex.join(args) + "\n")
         session.chmod(0o700)
-        server = subprocess.Popen([binary, "--virtual", "--width", "900", "--height", "560", "--no-lockscreen",
+        server = subprocess.Popen([binary, "--virtual", "--width", "900", "--height", "560",
+                                   "--scale", os.environ.get('MONET_SELECTION_SCALE', '1'), "--no-lockscreen",
                                    "--no-kactivities", "--socket", env["WAYLAND_DISPLAY"],
                                    "--exit-with-session", session], env=env, start_new_session=True)
         try:

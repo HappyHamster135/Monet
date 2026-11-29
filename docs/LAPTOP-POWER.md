@@ -443,3 +443,41 @@ The loader phase fell from 3.851 to 1.896 seconds. Firmware remains 13.875 secon
 while graphical.target was reached 3.943 seconds into userspace. These endpoints
 are not the same as the owner's observed desktop-ready time. No further firmware
 changes or permanent boot-order changes were made during the editor repair.
+
+### Follow-up audit, 29 November 2026
+
+The laptop is still on EFI-trial boot `9ad57b19-1f92-408d-b6ba-d022333394f7`;
+there is no newer physical boot measurement. The EFI selection was one-time,
+so the next ordinary restart uses the retained Monet/GRUB entry unless another
+entry is explicitly selected. The faster trial is not a permanent, update-aware
+boot installation.
+
+The preceding boot's journal confirms the Bluetooth proxy shutdown stall did
+not recur: `mpris-proxy.service` stopped at 2132.401193 seconds after its stop
+request at 2132.384062 (0.017 seconds). KWin stopped in 1.715 seconds, from
+2132.605988 to 2134.321340. The installed proxy-specific stop limit remains
+three seconds with `TimeoutStopFailureMode=kill`. These service measurements
+do not measure firmware reset time or prove the duration of the visible black
+screen. Application save deadlines remain unchanged.
+
+### Physical restart and window check, 29 November 2026
+
+The next physical restart is boot `ccac0804-c1d3-4eb6-bec4-7ecbbf99e470`.
+The owner reported roughly 20 seconds and confirmed that the windows retained
+their sizes and positions. This boot used the normal Monet/GRUB entry: the kernel
+command line contains `BOOT_IMAGE` and no `monet.uefi_trial`. The one-time EFI
+trial is not required for this observed result.
+
+Systemd recorded 13.362 seconds firmware, 4.432 loader, 1.742 kernel, 4.990 initrd
+and 6.072 userspace (30.599 seconds total). `graphical.target` was reached 3.962
+seconds into userspace. The owner's approximate visible measurement and systemd's
+phase accounting have different endpoints; do not report the systemd total as
+20 seconds. Firmware and the loader still account for 17.794 seconds. No firmware
+or boot configuration was changed during this verification.
+
+The preceding shutdown stopped `mpris-proxy.service` in 0.048 seconds and KWin in
+0.25 seconds. The proxy's three-second limit remains active. The local placement
+script loaded without errors at sign-in, and the restored system-monitor window
+matched its saved geometry and minimized state. The owner confirmed the other
+windows visually. See `benchmarks/p16s-restart-window-restore-20261129.json` for the
+measurement and verification summary.

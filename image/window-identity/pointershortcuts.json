@@ -1,0 +1,8 @@
+{
+  "KPlugin": {
+    "Name": "Monet mouse shortcuts",
+    "Description": "Open Monet menus with side buttons and modified wheel gestures",
+    "License": "GPL-3.0-or-later",
+    "EnabledByDefault": true
+  }
+}

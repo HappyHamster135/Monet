@@ -3,9 +3,9 @@
 One USB stick installs everything: Monet, and Windows for the games that need
 it. Some PCs need a firmware setting enabled to trust Linux boot media; see below.
 
-These instructions are for the **0.9.8-7 preview**. The release page has the USB
+These instructions are for **Monet 0.9.9**. The release page has the USB
 maker, Monet Setup, and the Fedora fallback installer.
-[Monet 0.9.8-7 downloads](https://github.com/HappyHamster135/Monet/releases/tag/v0.9.8-7)
+[Monet 0.9.9 downloads](https://github.com/HappyHamster135/Monet/releases/tag/v0.9.9)
 
 You need:
 
@@ -39,7 +39,7 @@ and use 4 KiB physical sectors.
 
 On a Windows PC (this one, or any other):
 
-1. Download **Monet-0.9.8-7-Make-USB-Stick.exe** from the release page and
+1. Download **Monet-0.9.9-Make-USB-Stick.exe** from the release page and
    double-click it. Say **Yes** when Windows asks to let it make changes
    (it writes a whole USB stick).
 

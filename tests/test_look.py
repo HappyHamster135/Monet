@@ -2675,7 +2675,8 @@ class EverydayScreens(unittest.TestCase):
         self.assertEqual(set(bar + desktop), widgets - {"notch"})
         for names in (bar, desktop):
             self.assertEqual(len(names), len(set(names)))
-        for name in set(bar + desktop):
+        # Compact controls use a live icon preview in both lights.
+        for name in set(bar + desktop) - {"battery","wifi","bluetooth","brightness","nightlight","quiet"}:
             for picture in ("screenshot.png", "screenshot-smoke.png"):
                 self.assertTrue((PLASMA / "plasmoids" / f"org.monet.{name}" / "contents" / picture).is_file(), (name, picture))
         install = (ROOT / "linux/install.sh").read_text()
@@ -3408,7 +3409,7 @@ GENERAL.STATE:100 (connected)
         tile = main[main.index("id: networkTile"):]
         tile = tile[:tile.index('onOpened: root.openOptions("wifi", networkTile)')]
         for piece in ("readonly property bool wired: root.info.lanConnected === true",
-                      "visible: root.info.wifi !== null || wired",
+                      'visible: root.tileOrder.includes("network") && (root.info.wifi !== null || wired)',
                       'title: wired ? i18n("LAN") : i18n("Wi-Fi")',
                       'icon: wired ? "network-wired" : "network-wireless"',
                       "active: wired || root.info.wifi === true",
@@ -3453,12 +3454,12 @@ GENERAL.STATE:100 (connected)
             (Path(tmp) / "hci0").mkdir()
             self.assertTrue(quick.bluetooth_here(Path(tmp)))
         main = (ROOT / "linux/share/plasma/plasmoids/org.monet.quick/contents/ui/main.qml").read_text(encoding="utf-8")
-        self.assertIn('visible: brightnessRows.count > 0 || typeof root.info.volume === "number" || typeof root.info.brightness === "number"', main)
+        self.assertIn('visible: (root.shown("showBrightness") && (brightnessRows.count > 0 || typeof root.info.brightness === "number")) || (root.shown("showVolume") && typeof root.info.volume === "number") || (root.shown("showKeyboard") && !!root.info.keyboard)', main)
         # And no Wi-Fi or Bluetooth tile on a PC without them, as in Windows (not "Unavailable"),
         # unless the PC is on a cable: then the tile says LAN.
-        self.assertIn("visible: root.info.wifi !== null || wired", main)
+        self.assertIn('visible: root.tileOrder.includes("network") && (root.info.wifi !== null || wired)', main)
         self.assertIn('title: wired ? i18n("LAN") : i18n("Wi-Fi")', main)
-        self.assertIn("visible: root.info.bluetooth !== null", main)
+        self.assertIn('visible: root.tileOrder.includes("bluetooth") && root.info.bluetooth !== null', main)
 
     def test_play_on_windows_without_windows(self):
         # Found by the test bench: a Monet-only PC was told "Windows isn't ready" and "Not found".
@@ -4257,7 +4258,9 @@ class SmallFixesFor090(unittest.TestCase):
         self.assertIn("width: navList.width - (navList.interactive ? navScroll.width + 4 : 0)", settings)
         self.assertIn("T.ScrollBar.vertical: SettingsControls.Rail { id: navScroll; tone: look }", settings)
         # Quick Settings no longer keeps Settings' size: the window does (QtCore's Settings).
-        self.assertFalse((PLASMA / "plasmoids/org.monet.quick/contents/config/main.xml").exists())
+        config = (PLASMA / "plasmoids/org.monet.quick/contents/config/main.xml").read_text()
+        self.assertNotIn('name="settingsWidth"', config)
+        self.assertNotIn('name="settingsHeight"', config)
 
     def test_clearer_glass_everywhere(self):
         # Clear by default, as Apple's glass: little blur, no grain (monet-light, by Settings' Glass slider).

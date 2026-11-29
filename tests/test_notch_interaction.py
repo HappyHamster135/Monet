@@ -100,6 +100,7 @@ class Shortcuts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'already in use'):shortcuts.assign('radial',self.root,QKeySequence('Meta+F9'))
         self.assertEqual(path.read_bytes(),saved);self.assertEqual(self.api.setShortcutKeys.call_count,1)
         with self.assertRaises(ValueError):shortcuts.assign('radial',self.root,QKeySequence('R'))
+        with self.assertRaises(ValueError):shortcuts.assign('radial',self.root,QKeySequence('Ctrl+Shift'))
 
     def test_failed_registration_restores_previous_binding_and_launcher(self):
         path=shortcuts.path_for('radial');path.write_bytes(b'previous launcher')
@@ -141,8 +142,9 @@ class Shortcuts(unittest.TestCase):
         self.assertEqual(dialog.navigation.currentItem().data(Qt.UserRole),'overview')
         page=dialog.pages['overview'];self.assertEqual(len(page.shortcuts),2)
         card=page.shortcuts[0];card.edit();QTest.qWait(50)
-        self.assertIsNotNone(card.recorder.rootObject())
-        card.recorder.rootObject().setProperty('keySequence',QKeySequence('Meta+Alt+R'))
+        self.assertIsNotNone(card.recorder)
+        self.assertIsNotNone(card.mouse_recorder)
+        card.recorder.setBinding(QKeySequence('Meta+Alt+R'))
         dialog.open_page('tools');QTest.qWait(40)
         self.assertIsNone(card.recorder);self.api.setShortcutKeys.assert_not_called()
         dialog.open_page('overview');dialog.resize(640,460);QTest.qWait(150)

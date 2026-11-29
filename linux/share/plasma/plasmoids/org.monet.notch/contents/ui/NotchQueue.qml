@@ -14,7 +14,7 @@ ColumnLayout {
     required property var playback
     signal refreshRequested()
     readonly property bool shared: Array.isArray(snapshot.queue)
-    readonly property bool canChoose: !!playback && fresh && snapshot.service === service && snapshot.trackId === track
+    readonly property bool canChoose: !!playback && !snapshot.queueReadOnly && fresh && snapshot.service === service && snapshot.trackId === track
         && !!snapshot.owner && !!player?.canControl && !!player?.canPlay
     readonly property bool pending: !!playback?.busy
     readonly property bool failed: !!playback?.failedOwner && playback.failedOwner === snapshot.owner
@@ -84,7 +84,7 @@ ColumnLayout {
                     C.Label { Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText; visible: !!text; font.pixelSize: 11; color: "#9999a3"; text: row.modelData.artist }
                 }
                 Item {
-                    visible: !!page.player?.canControl && !!page.player?.canPlay
+                    visible: page.canChoose
                     Layout.preferredHeight: Kirigami.Units.iconSizes.small
                     Layout.preferredWidth: Layout.preferredHeight
                     IslandGlyph { anchors.fill: parent; visible: !progress.running; source: "media-playback-start" }

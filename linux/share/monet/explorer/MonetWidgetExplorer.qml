@@ -52,7 +52,7 @@ Item {
     readonly property color lily: smoke ? "#4DB4A0" : "#357F72"
     // Adding to a panel: the bar's widgets; to the desktop: the desktop's.
     readonly property bool forBar: containment !== null && (containment.containmentType === 1 || containment.containmentType === 128)
-    readonly property string mineIds: forBar ? "clock|games|menu|quick|sound|system|transfers" : "batteries|calendar|frame|network|notes|nowplaying|placard|played|stacks|storage|system|timer|weather|worldclock"
+    readonly property string mineIds: forBar ? "clock|games|menu|quick|sound|battery|wifi|bluetooth|brightness|nightlight|quiet|system|transfers" : "batteries|calendar|frame|network|notes|nowplaying|placard|played|stacks|storage|system|timer|weather|worldclock"
 
     readonly property bool notchMatch: !!search.text.trim() && !!containment &&
         [i18nd("monet","Top-center notch"), "notch"].some(label => label.toLocaleLowerCase().includes(search.text.trim().toLocaleLowerCase()))
@@ -446,6 +446,7 @@ Item {
         property string description
         property var sign
         property string screenshot
+        readonly property bool compactControl: ["battery","wifi","bluetooth","brightness","nightlight","quiet"].includes(pluginName.replace("org.monet.", ""))
         property int running: 0
         property bool supported: true
 
@@ -572,9 +573,21 @@ Item {
                         }
                     }
                 }
+                Rectangle {
+                    visible: card.compactControl
+                    anchors.centerIn: parent
+                    width: controlPreview.implicitWidth + 32; height: 54; radius: 18
+                    color: card.wash; border.color: card.ring
+                    RowLayout {
+                        id: controlPreview
+                        anchors.centerIn: parent; spacing: 8
+                        Kirigami.Icon { source: card.sign; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
+                        Text { visible: card.pluginName === "org.monet.battery"; text: "80%"; color: card.ink; font.family: "Inter"; font.pixelSize: 14 }
+                    }
+                }
                 Kirigami.Icon {
                     anchors.centerIn: parent
-                    visible: !look.visible
+                    visible: !look.visible && !card.compactControl
                     width: 64
                     height: 64
                     source: card.sign

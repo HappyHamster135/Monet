@@ -155,7 +155,7 @@ class EverydayBar(unittest.TestCase):
         engine.evaluate('''
             var added = [], tray = {readConfig:k=>config[k]||"", writeConfig:(k,v)=>config[k]=v.join(","), reloadConfig:()=>{}};
             var otherAdded = [];
-            var panel = {widgets:id=>id==="org.monet.quick"?[{index:2}]:id==="org.kde.plasma.systemtray"?[tray]:added,
+            var panel = {widgets:id=>id==="org.monet.quick"?[{index:2}]:id==="org.kde.plasma.systemtray"?[tray]:added.filter(w=>w.type===id),
                          addWidget:id=>{var w={type:id,index:0};added.push(w);return w;}};
             function panels() { return [panel,{widgets:id=>[],addWidget:id=>otherAdded.push(id)}]; }
         ''')
@@ -169,10 +169,12 @@ class EverydayBar(unittest.TestCase):
         result = self.policy({"extraItems": "example.user-app,org.kde.plasma.keyboardlayout,org.kde.plasma.cameraindicator,org.kde.kscreen,org.kde.plasma.manage-inputmethod",
                               "disabledStatusNotifiers": "My deliberately disabled app"})
         enabled = result["config"]["extraItems"].split(",")
-        for item in ("example.user-app", "org.kde.plasma.keyboardlayout", "org.kde.plasma.cameraindicator", "org.kde.plasma.networkmanagement"):
+        for item in ("example.user-app", "org.kde.plasma.keyboardlayout", "org.kde.plasma.cameraindicator"):
             self.assertIn(item, enabled)
-        # Quick Settings has Bluetooth and brightness, and Monet's sound control sits beside the tray.
-        for item in ("org.kde.plasma.bluetooth", "org.kde.plasma.brightness", "org.kde.plasma.volume"):
+        # Everyday controls now have Monet representations; app and privacy
+        # indicators remain in the native background tray.
+        for item in ("org.kde.plasma.bluetooth", "org.kde.plasma.brightness", "org.kde.plasma.volume",
+                     "org.kde.plasma.networkmanagement", "org.kde.plasma.battery"):
             self.assertNotIn(item, enabled)
             self.assertIn(item, result["config"]["knownItems"])
         self.assertNotIn("org.kde.kscreen", enabled)
@@ -182,7 +184,9 @@ class EverydayBar(unittest.TestCase):
 
     def test_reapplying_does_not_duplicate_widgets_or_reenable_removed_items(self):
         result = self.policy({}, repeat=2)
-        self.assertEqual(result["added"], [{"type": "org.monet.weather", "index": 2}])
+        self.assertEqual(result["added"], [{"type":"org.monet.wifi","index":0},
+                                          {"type":"org.monet.battery","index":0},
+                                          {"type":"org.monet.weather","index":2}])
         for key, value in result["config"].items():
             self.assertEqual(len(value.split(",")), len(set(value.split(","))), key)
         self.assertIn("org.kde.plasma.weather", result["config"]["knownItems"])
@@ -196,7 +200,7 @@ class EverydayBar(unittest.TestCase):
             self.assertNotIn(item, config['shownItems'].split(','))
             self.assertIn(item, config['hiddenItems'].split(','))
         self.assertIn('org.kde.plasma.clipboard', config['extraItems'])
-        self.assertIn('org.kde.plasma.networkmanagement', config['extraItems'])
+        self.assertNotIn('org.kde.plasma.networkmanagement', config['extraItems'])
 
 
 @unittest.skipUnless(QJSEngine, "Qt JavaScript runtime")

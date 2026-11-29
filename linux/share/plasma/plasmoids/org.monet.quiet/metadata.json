@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Monet"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Choose when notifications can interrupt you",
+        "Icon": "notifications-disabled",
+        "Id": "org.monet.quiet",
+        "License": "GPL-3.0-or-later",
+        "Name": "Do Not Disturb",
+        "Version": "0.9.9"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

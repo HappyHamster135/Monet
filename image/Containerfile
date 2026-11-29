@@ -142,6 +142,10 @@ COPY image/launcher /src/launcher
 COPY LICENSE /src/launcher/LICENSE
 RUN sh /src/launcher/build.sh /out
 
+FROM runtime AS panel-editor
+COPY image/panel-editor /src/panel-editor
+RUN sh /src/panel-editor/build.sh /out
+
 # Task Manager's Graphics column: each program's share of the graphics card.
 FROM runtime AS graphics
 COPY image/graphics /src/graphics
@@ -162,6 +166,11 @@ FROM runtime AS window-identity
 COPY image/window-identity /src/window-identity
 COPY LICENSE /src/window-identity/LICENSE
 RUN sh /src/window-identity/build.sh /out
+
+FROM runtime AS color-preview
+COPY image/color-preview /src/color-preview
+COPY LICENSE /src/color-preview/LICENSE
+RUN sh /src/color-preview/build.sh /out
 
 FROM runtime
 RUN dnf5 -y install python3-pulsectl libcanberra-gtk3 && dnf5 clean all
@@ -196,12 +205,16 @@ RUN --mount=type=bind,from=activity,source=/out,target=/tmp/monet-activity,ro \
     python3 /tmp/monet-activity/bundle.py install /tmp/monet-activity
 RUN --mount=type=bind,from=launcher,source=/out,target=/tmp/monet-launcher,ro \
     python3 /tmp/monet-launcher/bundle.py install /tmp/monet-launcher
+RUN --mount=type=bind,from=panel-editor,source=/out,target=/tmp/monet-panel-editor,ro \
+    python3 /tmp/monet-panel-editor/bundle.py install /tmp/monet-panel-editor
 RUN --mount=type=bind,from=graphics,source=/out,target=/tmp/monet-graphics,ro \
     python3 /tmp/monet-graphics/bundle.py install /tmp/monet-graphics
 RUN --mount=type=bind,from=recording-clicks,source=/out,target=/tmp/monet-recording-clicks,ro \
     python3 /tmp/monet-recording-clicks/bundle.py install /tmp/monet-recording-clicks
 RUN --mount=type=bind,from=window-identity,source=/out,target=/tmp/monet-window-identity,ro \
     python3 /tmp/monet-window-identity/bundle.py install /tmp/monet-window-identity
+RUN --mount=type=bind,from=color-preview,source=/out,target=/tmp/monet-color-preview,ro \
+    python3 /tmp/monet-color-preview/runtime.py install /tmp/monet-color-preview
 RUN --mount=type=bind,from=editor-recovery,source=/out,target=/tmp/monet-editor-recovery,ro \
     python3 /tmp/monet-editor-recovery/bundle.py install /tmp/monet-editor-recovery
 RUN --mount=type=bind,from=notifications,source=/out,target=/tmp/monet-notifications,ro \
@@ -225,6 +238,7 @@ RUN --mount=type=bind,from=build,source=/out,target=/tmp/monet-build-package,ro 
     --mount=type=bind,from=dock,source=/usr/lib64/qt6/libexec/qmlcachegen,target=/tmp/monet-qmlcachegen,ro \
     --mount=type=bind,source=image/command-bar,target=/tmp/monet-command-bar,ro \
     --mount=type=bind,source=image/precompile-qml.py,target=/tmp/monet-precompile-qml.py,ro \
+    --mount=type=bind,source=image/check-editor-package.py,target=/tmp/monet-check-editor-package.py,ro \
     --mount=type=bind,source=image/nvidia-flatpak,target=/tmp/monet-nvidia-flatpak,ro \
     --mount=type=bind,source=image/install-update-trust.py,target=/tmp/monet-install-update-trust.py,ro \
     --mount=type=bind,source=image/monet-update.pub,target=/tmp/monet-update.pub,ro \
@@ -245,4 +259,5 @@ RUN --mount=type=bind,from=build,source=/out,target=/tmp/monet-build-package,ro 
  && python3 /tmp/monet-command-bar/install.py /usr/lib64/qt6/qml/org/kde/milou \
  && python3 /tmp/monet-precompile-qml.py --compiler /tmp/monet-qmlcachegen \
     --extra-source /usr/lib64/qt6/qml/org/kde/milou/MonetResultsView.qml \
+ && python3 /tmp/monet-check-editor-package.py \
  && bootc container lint

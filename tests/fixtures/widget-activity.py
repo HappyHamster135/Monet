@@ -41,6 +41,8 @@ with tempfile.TemporaryDirectory(prefix='monet-activity-widget-') as temporary:
     package = data / 'plasma/plasmoids' / ('org.monet.' + name)
     shutil.copytree(ROOT / 'linux/share/plasma/plasmoids' / ('org.monet.' + name), package)
     ui = package / 'contents/ui'
+    if name in ('quick', 'sound'):
+        shutil.copy2(ROOT / 'linux/share/monet/panel/PanelCustomizeAction.qml', ui / 'PanelCustomizeAction.qml')
     for part in (ROOT / 'linux/share/monet/widgets').iterdir():
         if part.is_file(): shutil.copy2(part, ui / part.name)
     helper = folder / 'helper'

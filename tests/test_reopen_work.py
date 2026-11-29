@@ -497,6 +497,10 @@ class KWinScripts(unittest.TestCase):
         for private in ("caption", "title", "resourceClass"):
             self.assertNotIn(private, json.dumps(captured))
 
+    def test_spotify_preview_is_captured_under_the_normal_launcher_identity(self):
+        for identity in ('org.monet.SpotifyPreview', 'org.monet.SpotifyPreview.desktop', 'com.spotify.Client'):
+            self.assertEqual(self.value('appId({desktopFileName:' + json.dumps(identity) + '})'), 'com.spotify.Client.desktop')
+
     def test_the_captured_window_goes_back_to_its_monitor_on_a_new_port(self):
         self.evaluate("reply(windows().map(capture));")
         old = self.value("result")[0]
@@ -531,6 +535,7 @@ QtObject {
     signal windowRemoved(var window)
     signal windowActivated(var window)
     signal screensChanged()
+    signal virtualScreenGeometryChanged()
 }
 """,
     "DBusCall.qml": """import QtQml
@@ -638,6 +643,32 @@ class FrontInKWin(unittest.TestCase):
         self.assertEqual(self.js('scene.work.children[0].key({normalWindow: true, managed: true,'
                                  ' desktopFileName: "", resourceClass: "Chatgpt"})'),
                          "classes/chatgpt")
+
+    def test_spotify_preview_and_normal_launch_share_window_preferences(self):
+        for identity in ('org.monet.SpotifyPreview', 'org.monet.SpotifyPreview.desktop', 'com.spotify.Client'):
+            self.assertEqual(self.js('scene.work.children[0].key({normalWindow:true,managed:true,'
+                                    'desktopFileName:' + json.dumps(identity) + '})'), 'apps/com.spotify.Client')
+
+    def test_spotify_reuses_preview_geometry_until_a_normal_preference_is_saved(self):
+        from PySide6.QtCore import QSettings, QStandardPaths
+        path = Path(QStandardPaths.writableLocation(QStandardPaths.ConfigLocation)) / 'monet/window-placements.conf'
+        history = QSettings(str(path), QSettings.IniFormat)
+        keys = ('apps/org.monet.SpotifyPreview', 'apps/com.spotify.Client')
+        original = {key: history.value(key) for key in keys}
+        def restore_history():
+            for key, value in original.items():
+                history.remove(key) if value is None else history.setValue(key, value)
+            history.sync()
+        self.addCleanup(restore_history)
+        record = {'screen': {'name': 'eDP-1'}, 'x': 40, 'y': 60, 'width': 900, 'height': 700}
+        history.remove(keys[1])
+        history.setValue(keys[0], json.dumps(record))
+        history.sync()
+        self.assertEqual(self.js('scene.work.children[0].saved("apps/com.spotify.Client")'), record)
+        record['width'] = 950
+        history.setValue(keys[1], json.dumps(record))
+        history.sync()
+        self.assertEqual(self.js('scene.work.children[0].saved("apps/com.spotify.Client")'), record)
 
     def test_whats_in_front_as_it_changes(self):
         self.assertEqual(self.said(), [{"active": 0, "full": []}])  # As it starts.
@@ -877,7 +908,7 @@ class Packaging(unittest.TestCase):
         self.assertEqual((meta["KPlugin"]["Id"], meta["X-Plasma-API"], meta["X-Plasma-MainScript"], meta["KPlugin"]["EnabledByDefault"]),
                          ("monet-work", "declarativescript", "ui/main.qml", True))
         script = (ROOT / "linux/share/kwin/scripts/monet-work/contents/ui/main.qml").read_text()
-        for word in ('service: "org.monet.Work"', 'method: "Changed"', 'method: "Closed"', "windowRemoved"):
+        for word in ('service: "org.monet.Work"', 'method: "Changed"', 'method: "Closed"', "onWindowRemoved"):
             self.assertIn(word, script)
         for private in ("caption", ".title"):
             self.assertNotIn(private, script)

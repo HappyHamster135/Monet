@@ -22,6 +22,33 @@ def load(name, filename):
 
 
 class NativePreview(unittest.TestCase):
+    def test_window_placement_preview_uses_local_reader_and_keeps_installed_session_work(self):
+        p = load('native_preview_placement', 'install-desktop-preview.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p.DATA, p.CONFIG, p.HELPERS = root/'data', root/'config', root/'helpers'
+            system, config = root/'system', root/'system-config'
+            system.mkdir(); (config/'autostart').mkdir(parents=True)
+            (system/'monet-quick').write_text('from pathlib import Path\ndef reader(): return Path(__file__).with_name("monet-resume")\n')
+            (system/'monet-work').write_text('# installed work helper\n')
+            (system/'monet-resume').write_text('# installed reader\n')
+            (system/'monet-files-session').write_text('# installed files adapter\n')
+            session = '#!/bin/sh\n"$LIBEXECDIR/monet-quick" trip-apps-again\n"$LIBEXECDIR/monet-quick" other-work\n'
+            (system/'monet-session').write_text(session)
+            (config/'autostart/monet-session.desktop').write_text(f'[Desktop Entry]\nExec={system}/monet-session\nOnlyShowIn=KDE;\n')
+            files = p.window_placement_plan(system, config)
+            helpers = p.HELPERS/'window-placement'
+            self.assertIsInstance(files[helpers/'monet-quick'][0], bytes)
+            self.assertEqual(files[helpers/'monet-files-session'][0], system/'monet-files-session')
+            self.assertEqual(files[helpers/'monet-resume'][0], (ROOT/'linux/libexec/monet-resume').read_bytes())
+            installed_session = files[helpers/'monet-session'][0].decode()
+            self.assertIn(f'"{helpers}/monet-quick" trip-apps-again', installed_session)
+            self.assertIn('"$LIBEXECDIR/monet-quick" other-work', installed_session)
+            self.assertEqual((system/'monet-session').read_text(), session)
+            (p.CONFIG/'autostart').mkdir(parents=True)
+            (p.CONFIG/'autostart/monet-session.desktop').write_text('[Desktop Entry]\nExec=/custom/session\n')
+            with self.assertRaises(ValueError): p.window_placement_plan(system, config)
+
     def test_window_shadow_preview_does_not_change_window_preferences(self):
         p = load('native_preview_window_frames', 'install-desktop-preview.py')
         with tempfile.TemporaryDirectory() as tmp:
@@ -86,6 +113,16 @@ class NativePreview(unittest.TestCase):
                 self.assertEqual(files[p.PRIVATE/'editor/monet/settings-app'/name][0],
                                  (ROOT/'linux/share/monet/settings-app'/name).read_bytes())
             self.assertNotIn('package = notch_package()',helper)
+            self.assertIn(str(p.PRIVATE/'editor/monet/panel/panel_items.py'),helper)
+            self.assertIn(p.PRIVATE/'editor/monet/panel-items.js',files)
+            for name in ('quick','sound','battery','wifi','bluetooth','brightness','nightlight','quiet'):
+                applet=p.DATA/('plasma/plasmoids/org.monet.'+name)
+                self.assertIn(applet/'contents/config/main.xml',files)
+                self.assertIn(applet/'contents/ui/PanelCustomizeAction.qml',files)
+                main=files[applet/'contents/ui/main.qml'][0]
+                self.assertIn(b'PlasmoidItem {',main)
+                self.assertNotIn(b'@LIBEXECDIR@',main)
+            self.assertEqual(files[p.PRIVATE/'editor/monet/monet_runtime'][0],system/'monet/monet_runtime')
             self.assertFalse(any(f.is_relative_to(system) for f in files))
             self.assertFalse(any(f.suffix in {'.qmlc','.jsc'} for f in files))
 

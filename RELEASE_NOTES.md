@@ -2,6 +2,32 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 
 **Start here: [Install Monet](https://github.com/HappyHamster135/Monet/blob/HEAD/docs/INSTALL.md)**
 
+### New in 0.9.9: Your taskbar, your controls
+
+- **Lyrics and what’s next in the notch.** Spotify now shares its timed lyrics and actual upcoming queue with the notch. Other music players can use lyric lookup when track details are available, alongside their own shared lyrics and song/video queues.
+
+- **See a color before picking it.** The screen color picker shows a magnified pixel grid, live swatch and HEX value beside your pointer. The outlined center pixel shows exactly what you are picking. Move over a color to preview it, then click to copy.
+- **Spotify fits Monet.** The glass appearance, album and artist views, lyrics popup, Genius explanations and saved panel layout now travel with Monet updates. Existing Spotify installations refresh their appearance when Monet's styling changes.
+
+- **Try a layout, then undo it.** The desktop editor now has Undo, Redo and Restore start. Bring back removed controls with their preferences, or return to the layout you had when editing began.
+- **Keep layouts for different tasks.** Save your taskbars, notch and Quick Settings together. Preview a saved layout or the Minimal, Laptop and Full controls presets before applying. Existing app pins and custom widgets remain in the starting presets.
+
+- **Find every shortcut in one place.** Notch & Tools → Shortcuts brings keyboard, mouse-button and wheel bindings together. Search by action, app or keys, edit alternate keyboard bindings, reset defaults, and see which action already owns a conflicting shortcut.
+- **Open the radial menu your way.** Add a side mouse button or a modified wheel gesture alongside your keyboard shortcut. Compact keycaps replace the old recorder; modifier-only bindings are rejected, and a single scroll gesture opens the wheel once.
+- **Quieter window controls.** The dropdown title bar has smaller controls and a soft rounded surface that follows an app’s declared color scheme. Its first-click and drag behavior stays consistent as windows overlap.
+
+- **Edit the item you click.** Open the desktop editor and click Sound, Quick Settings or another item on the taskbar to see its options. The Items page also lets you choose, move, remove and add controls. Right-click a Monet control and choose **Customize this item…** to go straight there.
+- **Keep controls reachable as space changes.** Status labels shorten or hide before their icons run out of room. The selected taskbar item has a close-fitting outline, and choosing an everyday control already on this bar opens its options instead of adding another copy.
+- **Reach apps on a crowded bar.** Very narrow task areas show an Apps button with a searchable list of pinned apps and individual windows. Wider bars keep their scrolling arrows. Search, arrow keys, Enter and Escape work in the compact list.
+- **Less background drawing.** System widget dials settle quickly between readings and stay still when their displayed percentage has not changed. Sensor readings keep their normal update rate.
+- **Clearer keyboard and screen-reader controls.** Editor tabs expose their selected state. Shortcut recorders open with Space, cancel with Escape and announce the saved binding and recording instructions.
+- **More readable notch settings.** Primary buttons, selected choices, secondary labels and shortcut prompts keep clearer text in both light and dark appearances.
+- **Remember the editor's display.** Closing an editor after unplugging its monitor preserves its original position for reconnecting. Saved layouts track display connector names as monitors are attached during editing.
+- **Choose what Quick Settings contains.** Show, hide and reorder its tiles, including an optional Power mode tile. Choose which brightness, keyboard-light and volume sliders appear, and whether to show the appearance chooser and battery summary.
+- **Give everyday controls their own icons.** Add Monet Battery, Network, Bluetooth, Brightness, Night Light and Do Not Disturb. They open the same compact Monet controls directly. Show an optional status label beside each icon.
+- **Make Sound yours.** Choose a volume percentage, scroll-to-adjust and middle-click-to-mute behavior, and whether the popup shows microphone controls and individual app volumes.
+- **Replace native controls without rebuilding the bar.** **Use Monet controls** replaces the matching native controls while retaining pinned apps and background-app icons.
+
 ### New in 0.9.8-9: Notch, editors and everyday tools
 
 - **A notch that appears when you need it.** Turn on **Hidden until hover** to hide the closed notch. Moving the pointer into its normal position reveals it immediately. Hover previews, music controls and returning from tools stay stable.
@@ -133,18 +159,18 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 - **Preserved preferences.** Existing app, bar and Task Manager customization is
   retained. This update does not repeat 0.9.8-8's Task Manager reset.
 
-This work is on the development branch; 0.9.8-9 has not been released. Physical
-power-on-to-login timings still need validation with the new installed image.
+See [the 0.9.9 qualification record](docs/RELEASE-0.9.9.md) for validation
+results and the remaining hardware-specific limitations.
 
-### Current stable downloads (0.9.8-8)
+### Current release downloads (0.9.9)
 
 | File                               | What                                                                                                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Monet-0.9.8-8-Make-USB-Stick.exe** | Start here on Windows to make a Monet USB stick. |
-| Monet-0.9.8-8-Setup.iso              | Monet Setup for writing the USB stick yourself. |
-| Monet-0.9.8-8-Installer.iso          | The Fedora-based fallback installer. |
-| Monet-0.9.8-8-Windows.zip            | Monet Bridge for an existing Windows installation. |
-| Monet-0.9.8-8-Linux.tar.gz           | Monet for an existing Bazzite installation. |
+| **Monet-0.9.9-Make-USB-Stick.exe** | Start here on Windows to make a Monet USB stick. |
+| Monet-0.9.9-Setup.iso              | Monet Setup for writing the USB stick yourself. |
+| Monet-0.9.9-Installer.iso          | The Fedora-based fallback installer. |
+| Monet-0.9.9-Windows.zip            | Monet Bridge for an existing Windows installation. |
+| Monet-0.9.9-Linux.tar.gz           | Monet for an existing Bazzite installation. |
 
 ### New in 0.9.8-8: A steadier, faster desktop
 

@@ -175,7 +175,7 @@ int main(int argc, char **argv)
         require(qAbs(source->mapToItem(source->parentItem(), QPointF()).x() - source->x()) < 0.5,
                 "Reorder retained an obsolete translation");
 
-        dock->setWidth(64); QTest::qWait(350);
+        dock->setWidth(128); QTest::qWait(350);
         auto viewport = dock->findChild<QQuickItem *>(QStringLiteral("monetTaskViewport"));
         require(viewport && viewport->clip(), "Crowded task icons can paint over the neighbouring tray");
         require(viewport->property("contentWidth").toDouble() > viewport->width(), "Crowded taskbar has no accessible overflow");
@@ -184,7 +184,13 @@ int main(int argc, char **argv)
         QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, nextTasks->mapToScene(QPointF(nextTasks->width()/2, nextTasks->height()/2)).toPoint());
         QTest::qWait(100);
         require(viewport->property("contentX").toDouble() > 0, "More apps button did not scroll the taskbar");
+        dock->setWidth(64); QTest::qWait(350);
+        auto compactApps = dock->findChild<QQuickItem *>(QStringLiteral("monetCompactApps"));
+        require(compactApps && compactApps->isVisible() && compactApps->width() >= 24,
+                "Very narrow taskbar must retain an accessible Apps button");
+        require(!viewport->isVisible() && !nextTasks->isVisible(), "Narrow taskbar retained unusable icons or arrows");
         dock->setWidth(520); QTest::qWait(350);
+        require(!compactApps->isVisible(), "Widening the bar retained compact Apps");
         require(!viewport->clip() && viewport->property("contentX").toDouble() == 0, "Widening the taskbar retained stale overflow geometry");
 
         // Exercise the real press/hold/move/release path. Calling monetReorder

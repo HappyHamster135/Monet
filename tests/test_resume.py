@@ -95,6 +95,43 @@ URL=file:///home/j/already-closed.txt
             r.place_windows([old], current, {"already-open"})
             script.assert_not_called()
 
+    def test_checkpoint_retains_preferred_bounds_only_for_the_exact_fitted_window(self):
+        from PySide6.QtCore import QSettings
+        frame = {"app": "example.desktop", "id": "window-id", "screen": "display",
+                 "rect": {"x": 0, "y": 0, "width": 853, "height": 533}}
+        preference = {"x": 120, "y": 80, "width": 900, "height": 610,
+                      "screen": {"name": "display", "maker": "", "model": "", "serial": ""},
+                      "fitted": {"id": frame["id"], "screen": frame["screen"], "rect": frame["rect"]}}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, XDG_CONFIG_HOME=tmp):
+            history = QSettings(str(Path(tmp)/"monet/window-placements.conf"), QSettings.IniFormat)
+            history.setValue("apps/example", json.dumps(preference))
+            history.sync()
+            result = r.with_preferred_placements([dict(frame)])[0]
+            self.assertEqual(result["rect"], frame["rect"])
+            self.assertEqual(result["preferredPlacement"]["rect"],
+                             {"x": 120, "y": 80, "width": 900, "height": 610})
+            for changes in ({"id": "another-window"}, {"screen": "another-display"},
+                            {"rect": dict(frame["rect"], width=800)}, {"fullscreen": True}, {"maximizeMode": 3}):
+                with self.subTest(changes=changes):
+                    result = r.with_preferred_placements([{**frame, **changes}])[0]
+                    self.assertNotIn("preferredPlacement", result)
+            self.assertTrue(all("preferredPlacement" not in f for f in
+                                r.with_preferred_placements([dict(frame), dict(frame, id="sibling")])))
+            for broken in ("{", "null", json.dumps({**preference, "width": float("nan")})):
+                history.setValue("apps/example", broken)
+                history.sync()
+                self.assertNotIn("preferredPlacement", r.with_preferred_placements([dict(frame)])[0])
+
+    def test_invalid_preferred_checkpoint_falls_back_to_observed_geometry(self):
+        area = {"x": 0, "y": 0, "width": 1280, "height": 800}
+        frame = {"app": "example.desktop", "id": "old", "area": area,
+                 "rect": {"x": 10, "y": 20, "width": 400, "height": 300},
+                 "preferredPlacement": {"rect": {"width": "invalid"}}}
+        with patch.object(r, "kwin_script", return_value=["new"]) as script:
+            self.assertTrue(r.place_windows([frame], [dict(frame, id="new")], set()))
+            places = json.loads(script.call_args.args[0].split("const places = ", 1)[1].split(";", 1)[0])
+            self.assertEqual(places[0]["rect"], frame["rect"])
+
     def test_checkpoint_follows_the_new_work_area_on_each_maximized_axis(self):
         old = {"x": 1920, "y": 30, "width": 1000, "height": 700}
         area = {"x": 0, "y": 16, "width": 1400, "height": 900}

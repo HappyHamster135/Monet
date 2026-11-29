@@ -1,7 +1,8 @@
 [%General]
 author=Monet
 comment=Monet's glass for Qt apps: see-through windows with the painting behind them.
-x11drag=menubar_and_primary_toolbar
+x11drag=all
+drag_from_buttons=false
 alt_mnemonic=true
 left_tabs=false
 attach_active_tab=false

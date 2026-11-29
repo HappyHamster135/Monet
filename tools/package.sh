@@ -32,6 +32,7 @@ cp "$ROOT/LICENSE" "$OUT/LICENSE.txt"
 case "$KIND" in
     linux)
         cp -r "$ROOT/linux/." "$OUT/"
+        python3 "$ROOT/tools/prepare-spotify-theme.py" --bundle-source "$OUT/share/monet/spotify/source"
         install -m 755 "$(dirname "$BIN")/monet-measure" "$OUT/libexec/monet-measure"
         # The same offline calendar reader ships in both the image and the portable package.
         python3 -m pip download --disable-pip-version-check --no-deps --only-binary=:all: \

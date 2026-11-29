@@ -22,6 +22,12 @@ class NotchPlayback(unittest.TestCase):
                                    env=env, cwd=ROOT, capture_output=True, text=True, timeout=20)
         self.assertEqual(probe.returncode, 0, probe.stdout + probe.stderr)
 
+    def test_detail_tabs_reuse_models_and_slow_lyrics_do_not_block_the_queue(self):
+        self.run_fixture("--details")
+
+    def test_spotify_queue_notification_refreshes_an_open_detail_view(self):
+        self.run_fixture("--bridge")
+
     def test_scrub_belongs_to_the_track_that_was_pressed(self):
         self.run_fixture("--fixture")
 
@@ -29,7 +35,7 @@ class NotchPlayback(unittest.TestCase):
         self.run_fixture("--queue")
 
 
-def fixture(queue):
+def fixture(queue, bridge=False, details=False):
     import dbus
     from PySide6.QtCore import QPointF, Qt, QUrl
     from PySide6.QtQuick import QQuickItem, QQuickView
@@ -84,10 +90,95 @@ Item {
     def at(fraction):
         return slider.mapToScene(QPointF(slider.width() * fraction, slider.height() / 2)).toPoint()
 
-    proc = subprocess.Popen([sys.executable, str(ROOT / "tests/fixtures/media-keys-wayland.py"), "--player", "Music"],
+    proc = subprocess.Popen([sys.executable, str(ROOT / "tests/fixtures/media-keys-wayland.py"), "--player", "spotify" if bridge else "Music"],
                             start_new_session=True)
     try:
         wait(lambda: music.property("trackId") == "/sample" and slider.isEnabled(), "first track")
+        if details:
+            import json
+            from shiboken6 import isValid
+            log = Path.home() / 'detail-calls.jsonl'
+            delay = Path.home() / 'slow-lyrics'
+            helper = Path.home() / 'detail-reader.py'
+            helper.write_text("""import json,sys,time
+from pathlib import Path
+selection=json.loads(bytes.fromhex(sys.argv[1]))
+with (Path.home()/'detail-calls.jsonl').open('a') as stream:stream.write(json.dumps(selection)+'\\n')
+if selection['detail']=='lyrics' and (Path.home()/'slow-lyrics').exists():time.sleep(.6)
+result={key:selection[key] for key in ('service','trackId')};result['owner']=':1.999'
+if selection['detail']=='lyrics':
+ result['lyrics']={'timed':[{'at':i*1000,'text':'Synthetic line '+str(i)} for i in range(40)],'text':''}
+else:
+ result['queue']=[{'id':'/queue/'+str(i),'title':'Next '+str(i),'artist':'Test','art':''} for i in range(20)]
+print(json.dumps(result))
+""")
+            music.setProperty('readerCommand', '/usr/bin/python3 ' + repr(str(helper)) + ' ')
+            def calls():
+                return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+            def snapshot(request):
+                return request.property('snapshot').toVariant()
+            lyrics = music.findChild(QQuickItem, 'notchLyricsRequest')
+            upcoming = music.findChild(QQuickItem, 'notchQueueRequest')
+            music.setProperty('view', 1)
+            wait(lambda: lyrics.property('fresh'), 'first lyrics loaded')
+            music.setProperty('follow', False)
+            lyric_list = music.findChild(QQuickItem, 'notchTimedLyrics')
+            lyric_list.setProperty('contentY', 120)
+            music.setProperty('view', 2)
+            wait(lambda: upcoming.property('fresh') and music.findChild(QQuickItem, 'notchQueue'), 'first queue loaded')
+            queue_list = music.findChild(QQuickItem, 'notchQueue')
+            queue_list.setProperty('contentY', 160)
+            for destination in [0, 1, 2, 1, 0, 2]:
+                music.setProperty('view', destination)
+                if destination: assert music.property('fresh'), 'a visited tab must be ready immediately'
+                QTest.qWait(10)
+                assert isValid(queue_list) and music.findChild(QQuickItem, 'notchQueue') == queue_list
+            assert len(calls()) == 2, calls()
+            assert abs(queue_list.property('contentY') - 160) < 1
+            assert abs(lyric_list.property('contentY') - 120) < 1
+
+            # Changes to an inactive queue invalidate it without fetching it yet.
+            music.setProperty('view', 1)
+            upcoming.invalidate(False)
+            assert not upcoming.property('fresh') and len(snapshot(upcoming)['queue']) == 20
+            QTest.qWait(60); assert len(calls()) == 2
+            delay.touch()
+            lyrics.invalidate(False)
+            wait(lambda: lyrics.property('inFlight'), 'slow lyric request started')
+            music.setProperty('view', 2)
+            wait(lambda: upcoming.property('fresh'), 'queue loads independently')
+            assert lyrics.property('inFlight'), 'queue must finish before slow lyrics'
+            assert abs(queue_list.property('contentY') - 160) < 1, 'identical refresh must preserve model and scroll'
+            wait(lambda: lyrics.property('fresh'), 'lyrics cached after leaving the tab')
+            assert len(calls()) == 4, calls()
+
+            # A response arriving after a track change cannot refill the old cache.
+            music.setProperty('view', 1)
+            lyrics.invalidate(False)
+            wait(lambda: lyrics.property('inFlight'), 'old song in flight')
+            player = dbus.SessionBus().get_object('org.mpris.MediaPlayer2.Music', '/org/mpris/MediaPlayer2')
+            player.Next(dbus_interface='org.mpris.MediaPlayer2.Player')
+            wait(lambda: music.property('trackId') == '/other', 'new song selected')
+            assert not snapshot(lyrics) and not snapshot(upcoming), 'old song snapshots must clear'
+            wait(lambda: lyrics.property('fresh'), 'new song lyrics')
+            assert snapshot(lyrics)['trackId'] == '/other'
+            music.setProperty('view', 0)
+            before = len(calls()); upcoming.invalidate(False); QTest.qWait(80)
+            assert len(calls()) == before, 'small player must not fetch detail data'
+            return
+        if bridge:
+            import dbus.lowlevel
+            bus = dbus.SessionBus(private=True)
+            bus.request_name('org.monet.SpotifyMedia', dbus.bus.NAME_FLAG_DO_NOT_QUEUE)
+            music.setProperty('view', 2)
+            QTest.qWait(150)
+            epoch = music.property('epoch')
+            event = dbus.lowlevel.SignalMessage('/org/monet/SpotifyMedia', 'org.monet.SpotifyMedia', 'Changed')
+            event.append('queue', 'spotify:track:example', signature='ss')
+            bus.send_message(event); bus.flush()
+            wait(lambda: music.property('epoch') > epoch, 'queue signal refreshes the open tab')
+            bus.close()
+            return
         if queue:
             root = view.rootObject()
             controller = root.findChild(QQuickItem, "queuePlayback")
@@ -143,5 +234,5 @@ Item {
         app.processEvents()
 
 
-if __name__ == "__main__" and sys.argv[1:] in (["--fixture"], ["--queue"]):
-    fixture(sys.argv[1] == "--queue")
+if __name__ == "__main__" and sys.argv[1:] in (["--fixture"], ["--queue"], ["--bridge"], ["--details"]):
+    fixture(sys.argv[1] == "--queue", sys.argv[1] == "--bridge", sys.argv[1] == "--details")

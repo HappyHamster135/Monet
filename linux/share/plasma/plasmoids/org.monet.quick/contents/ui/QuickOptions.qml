@@ -29,7 +29,7 @@ Item {
     readonly property bool enabledRadio: page === "wifi" ? bridge.info.wifi === true
         : page === "bluetooth" ? bridge.info.bluetooth === true : night.enabled === true
     readonly property string heading: page === "wifi" ? i18n("Wi-Fi") : page === "bluetooth" ? i18n("Bluetooth")
-        : page === "night" ? i18n("Night Light") : page === "power" ? i18n("Power & Battery") : i18n("Do Not Disturb")
+        : page === "awake" ? i18n("Keep awake") : page === "night" ? i18n("Night Light") : page === "power" ? i18n("Power & Battery") : i18n("Do Not Disturb")
     readonly property string batteryZone: bridge.info.plugged === true ? "ac"
         : typeof bridge.info.battery !== "number" ? "unknown" : bridge.info.battery <= (power.batterySaverThreshold || 20) ? "low" : "battery"
     onBatteryZoneChanged: if (initialized && page === "power") changedExternally()
@@ -88,6 +88,7 @@ Item {
         else if (page === "bluetooth") request("quick-options bluetooth-list")
         else if (page === "night") request("quick-options night")
         else if (page === "power") request("power")
+        else if (page === "awake") bridge.quickTools.refresh()
         else bridge.refresh()
     }
     function toggleRadio() {
@@ -250,6 +251,23 @@ Item {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; visible: pane.page === "power"
+                    Rectangle {
+                        visible: typeof pane.bridge.info.battery === "number"
+                        Layout.fillWidth: true
+                        implicitHeight: batterySummary.implicitHeight + 28
+                        radius: 16
+                        color: Qt.rgba(Kirigami.Theme.highlightColor.r,Kirigami.Theme.highlightColor.g,Kirigami.Theme.highlightColor.b,0.12)
+                        ColumnLayout {
+                            id: batterySummary
+                            anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            anchors.margins: 14; spacing: 6
+                            PC.Label { text: i18n("Battery %1%",pane.bridge.info.battery ?? 0); font.pixelSize: 24; font.family: "Fraunces 72pt SuperSoft"; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            PC.Label { text: pane.bridge.info.charging ? i18n("Charging") : pane.bridge.info.plugged ? i18n("Plugged in")
+                                : pane.bridge.info.minutes ? i18n("%1 remaining",pane.bridge.span(pane.bridge.info.minutes)) : i18n("On battery")
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.7 }
+                            PC.ProgressBar { Layout.fillWidth: true; from: 0; to: 100; value: pane.bridge.info.battery ?? 0 }
+                        }
+                    }
                     PC.Label { Layout.fillWidth: true; text: i18n("Power mode"); font.weight: Font.DemiBold }
                     QQC2.ButtonGroup { id: powerButtons }
                     Repeater {
@@ -291,6 +309,24 @@ Item {
                         text: i18n("Automatic battery saving ends when you plug in. A manually selected Power saver stays on."); wrapMode: Text.WordWrap; opacity: .7 }
                 }
                 ColumnLayout {
+                    Layout.fillWidth: true; visible: pane.page === "awake"
+                    PC.Label { Layout.fillWidth: true; text: pane.page === "awake" ? pane.bridge.quickTools.awakeCaption : ""; wrapMode: Text.Wrap; font.bold: true }
+                    PC.Label { Layout.fillWidth: true; text: i18n("Keep the screen on and pause idle sleep for a while."); wrapMode: Text.Wrap }
+                    Repeater {
+                        model: [{mode:"off", seconds:0, label:i18n("Off")}, {mode:"30", seconds:1800, label:i18n("30 minutes")},
+                            {mode:"60", seconds:3600, label:i18n("1 hour")}, {mode:"on", seconds:-1, label:i18n("Until I turn it off")}]
+                        ActionButton {
+                            required property var modelData
+                            objectName: "quickAwake-" + modelData.mode
+                            Layout.fillWidth: true
+                            text: modelData.label
+                            enabled: pane.page === "awake" && !pane.bridge.quickTools.awakeBusy
+                            onClicked: pane.bridge.quickTools.setAwake(modelData.mode)
+                        }
+                    }
+                    PC.Label { Layout.fillWidth: true; text: pane.page === "awake" ? pane.bridge.quickTools.error : ""; wrapMode: Text.Wrap; visible: text !== "" }
+                }
+                ColumnLayout {
                     Layout.fillWidth: true; visible: pane.page === "quiet"
                     PC.Label { Layout.fillWidth: true; text: pane.bridge.quietCaption(); wrapMode: Text.WordWrap; font.weight: Font.DemiBold }
                     QQC2.ButtonGroup { id: quietButtons }
@@ -316,7 +352,7 @@ Item {
         ActionButton {
             objectName: "quickOptionsAdvanced"; Layout.fillWidth: true
             text: i18n("More settings…")
-            onClicked: pane.bridge.openSettings(pane.page === "night" ? "display" : pane.page === "quiet" ? "notifications"
+            onClicked: pane.bridge.openSettings(pane.page === "awake" ? "power#keep-awake" : pane.page === "night" ? "display" : pane.page === "quiet" ? "notifications"
                 : pane.page === "wifi" && pane.bridge.info.lanConnected ? "wifi#lan" : pane.page)
         }
     }

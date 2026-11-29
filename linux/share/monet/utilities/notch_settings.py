@@ -5,13 +5,14 @@ import sys
 
 from PySide6.QtCore import QEvent,QObject,Property,QProcess,QSize,Qt,QTimer,QUrl,Signal,Slot
 from PySide6.QtDBus import QDBus,QDBusConnection,QDBusMessage
-from PySide6.QtGui import QIcon,QKeySequence,QShortcut
+from PySide6.QtGui import QFont,QIcon,QKeySequence,QRegion,QShortcut
 from PySide6.QtWidgets import (QAbstractItemView,QApplication,QBoxLayout,QCheckBox,QComboBox,QFormLayout,QFrame,QHBoxLayout,
     QHeaderView,QLabel,QLayout,QLineEdit,QListWidget,QListWidgetItem,QMainWindow,QPushButton,QScrollArea,QSizePolicy,
-    QSplitter,QStackedWidget,QTreeWidget,QTreeWidgetItem,QVBoxLayout,QWidget)
+    QSplitter,QStackedWidget,QToolButton,QTreeWidget,QTreeWidgetItem,QVBoxLayout,QWidget)
 from actions import ACTIONS,FULL_APPLICATIONS,preferences,tr
 from tool_pages import SETTINGS_GROUPS, create_tool_page, activate_tool_page
-from notch_settings_style import apply_style, heading_font, badge, symbol
+from notch_settings_style import apply_style, heading_font, badge, symbol, route_category
+from notch_settings_chrome import SettingsSurface, FrameButton
 from notch_preferences import RADIAL_PRESETS,save_radial,announce
 
 BACKEND = None
@@ -224,12 +225,37 @@ class RadialPreferences(QWidget):
     def preset(self,keys):
         save_radial(self.owner.settings,list(keys));announce();self.refresh();self.message.setText(tr('Starter layout applied.'))
 
+class WindowEdge(QWidget):
+    """Compositor-owned resizing for the settings window's permanent frame."""
+    def __init__(self, window, edges, cursor):
+        super().__init__(window)
+        self.edges = edges
+        self.setCursor(cursor)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton and self.window().windowHandle():
+            self.window().windowHandle().startSystemResize(self.edges)
+            event.accept()
+
+
+class SettingsTitleBar(QFrame):
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.window().toggle_maximized()
+            event.accept()
+        else:
+            super().mouseDoubleClickEvent(event)
+
+
 class NotchSettingsWindow(QMainWindow):
+    RESIZE_EDGE = 12
+    RESIZE_CORNER = 28
     SEARCH_TERMS = {
         'layout':'size width height corner resize shape compact spacious',
         'content':'buttons sections order left right shortcuts',
         'activity':'companion alerts music timer notifications idle',
         'behavior':'opening hover click gestures reopen navigation',
+        'shortcuts':'keyboard mouse wheel bindings hotkeys ctrl shift super conflicts games',
         'tools':'show hide visible favorites', 'radial':'wheel quick actions presets keyboard',
         'awake':'sleep power automatic rules applications display', 'cleaning':'keyboard input screen pause',
         'clipboard':'privacy expiry clear lock sleep', 'text-tools':'uppercase lowercase trim lines words',
@@ -242,6 +268,7 @@ class NotchSettingsWindow(QMainWindow):
                    activity='Choose what appears while your notch is resting.',
                    behavior='Choose how the notch opens and behaves.',
                    tools='Keep useful compact tools close at hand. Full apps stay in desktop Utilities.',
+                   shortcuts='Keyboard, mouse buttons and wheel gestures, together.',
                    radial='A floating menu at your pointer. Open it with your own shortcut, anywhere on the desktop.')
     TITLES={'clipboard-expiry':'Clipboard privacy','record':'Screen recording','screenshot':'Screenshot',
             'ocr':'Screen text & QR codes','color':'Color picker','sound':'Sound','output-order':'Output order',
@@ -252,7 +279,8 @@ class NotchSettingsWindow(QMainWindow):
             'ports':'Listening ports','process-control':'Processes','calendars':'Calendars','emoji':'Emoji','wallpaper':'Wallpapers','watch':'Watch a window'}
     ROUTES=[('overview','Overview','Notch','go-home'),('layout','Layout','Notch','preferences-desktop'),('content','Pages & shortcuts','Notch','view-grid'),
         ('activity','Activity','Notch','view-history'),('behavior','Behavior','Notch','input-mouse'),
-        ('tools','Tools & favorites','Notch','rating'),('radial','Radial menu','Quick access','view-more')]
+        ('tools','Tools & favorites','Notch','rating'),('radial','Radial menu','Quick access','view-more'),
+        ('shortcuts','Shortcuts','Quick access','preferences-desktop-keyboard-shortcuts')]
     for group,entries in SETTINGS_GROUPS:
         for key,detail in entries:
             action = ACTIONS['lock' if key == 'cleaning' else key]
@@ -261,44 +289,119 @@ class NotchSettingsWindow(QMainWindow):
     ALIASES = {'clipboard':'clipboard-expiry','recordings':'record','lock':'cleaning','wheel-settings':'radial'}
     def __init__(self,owner):
         super().__init__();self.owner=owner;self.pages={};self.containers={};self.bridge=LayoutBridge(owner)
+        # Preferences always have reachable controls, independent of the optional
+        # hover titlebar service used by third-party applications.
+        self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setObjectName('notchSettingsWindow')
+        body_font=QFont(QApplication.font());body_font.setPixelSize(max(16,round(body_font.pointSizeF()*4/3)));self.setFont(body_font)
         from window_interaction import install_interaction
         install_interaction(self)
         owner.compact_pages=self.pages
         self.setAttribute(Qt.WA_QuitOnClose,False);self.setWindowTitle(tr("Notch & Tools — Monet"));self.setWindowIcon(QIcon.fromTheme('configure'))
-        self.resize(980,760);self.setMinimumSize(640,460)
-        central=QWidget();self.setCentralWidget(central);layout=QHBoxLayout(central);layout.setContentsMargins(10,10,10,10);layout.setSpacing(10)
-        side=QWidget();side.setObjectName('settingsSidebar');side.setFixedWidth(218);side_box=QVBoxLayout(side);side_box.setContentsMargins(8,14,8,0)
-        brand=QLabel(tr('MONET'));brand.setProperty('muted',True);brand.setObjectName('settingsBrand');side_box.addWidget(brand)
-        sidebar_title=QLabel(tr('Notch & Tools'));sidebar_title.setFont(heading_font(20));side_box.addWidget(sidebar_title)
-        side_box.addSpacing(12)
+        self.resize(1000,780);self.setMinimumSize(640,460)
+        self.surface=SettingsSurface(self);self.setCentralWidget(self.surface)
+        outer=QVBoxLayout(self.surface);outer.setContentsMargins(self.RESIZE_EDGE,0,self.RESIZE_EDGE,self.RESIZE_EDGE);outer.setSpacing(0)
+        self.titlebar=SettingsTitleBar();self.titlebar.setObjectName('settingsTitleBar')
+        self.titlebar.setFixedHeight(40)
+        header=QHBoxLayout(self.titlebar);header.setContentsMargins(0,0,0,0);header.setSpacing(2)
+        header.addSpacing(124)
+        caption=QLabel(tr('Notch & Tools'));caption.setFont(heading_font(15));caption.setAlignment(Qt.AlignCenter);header.addWidget(caption,1)
+        for key,text,glyph,action in (
+                ('minimize','Minimize','−',self.showMinimized),
+                ('maximize','Maximize','□',self.toggle_maximized),
+                ('close','Close','×',self.close)):
+            button=FrameButton(key);button.setObjectName('settings-'+key);button.setText(glyph)
+            button.setAccessibleName(tr(text));button.setToolTip(tr(text))
+            button.clicked.connect(action);header.addWidget(button)
+            if key=='maximize':self.maximize_button=button
+        outer.addWidget(self.titlebar)
+        layout=QHBoxLayout();layout.setContentsMargins(0,0,0,0);layout.setSpacing(0);outer.addLayout(layout,1)
+        side=QWidget();self.sidebar=side;side.setObjectName('settingsSidebar');side.setFixedWidth(242);side_box=QVBoxLayout(side);side_box.setContentsMargins(0,14,12,0);side_box.setSpacing(4)
+        sidebar_title=QLabel(tr('Notch & Tools'));self.sidebar_title=sidebar_title;sidebar_title.setFont(heading_font(30));sidebar_title.setContentsMargins(10,0,0,0);side_box.addWidget(sidebar_title)
+        side_box.addSpacing(14)
         self.search=QLineEdit();self.search.setObjectName("settingsSearch");self.search.setPlaceholderText(tr("Search settings…"));self.search.setClearButtonEnabled(True);side_box.addWidget(self.search)
+        self.search_action=self.search.addAction(symbol('system-search'),QLineEdit.LeadingPosition)
+        side_box.addSpacing(10)
         self.no_matches=help_label(tr('No matching settings.'));self.no_matches.setVisible(False);side_box.addWidget(self.no_matches)
-        self.navigation=QListWidget();self.navigation.setObjectName("settingsNavigation");self.navigation.setFrameShape(QFrame.NoFrame);self.navigation.setSpacing(3);side_box.addWidget(self.navigation,1)
-        nav_font=self.navigation.font();nav_font.setPixelSize(14);self.navigation.setFont(nav_font)
-        self.navigation.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff);self.navigation.setIconSize(QSize(18,18))
+        self.navigation=QListWidget();self.navigation.setObjectName("settingsNavigation");self.navigation.setFrameShape(QFrame.NoFrame);self.navigation.setSpacing(2);side_box.addWidget(self.navigation,1)
+        nav_font=self.navigation.font();nav_font.setPixelSize(max(16,round(QApplication.font().pointSizeF()*4/3)));self.navigation.setFont(nav_font)
+        self.navigation.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff);self.navigation.setIconSize(QSize(26,26))
         last=''
         for key,title,group,icon in self.ROUTES:
             if group!=last:
-                header=QListWidgetItem(tr(group));header.setFlags(Qt.NoItemFlags);font=header.font();font.setBold(True);header.setFont(font)
+                header=QListWidgetItem(tr(group));header.setFlags(Qt.NoItemFlags);font=QFont(nav_font);font.setPixelSize(13);font.setWeight(QFont.DemiBold);header.setFont(font)
                 header.setSizeHint(QSize(0,32));self.navigation.addItem(header);last=group
             short_titles={'content':'Pages','tools':'Tools & favorites','clipboard-expiry':'Clipboard','link-settings':'Copied links'}
-            item=QListWidgetItem(symbol(icon),tr(short_titles.get(key,title)));item.setData(Qt.UserRole,key)
+            item=QListWidgetItem(QIcon(badge(icon,route_category(group),26)),tr(short_titles.get(key,title)));item.setData(Qt.UserRole,key)
+            item.setToolTip(tr(short_titles.get(key,title)))
             item.setSizeHint(QSize(0,max(40,self.fontMetrics().height()+20)));self.navigation.addItem(item)
-        layout.addWidget(side);body=QFrame();body.setObjectName('settingsPaper');right=QVBoxLayout(body);right.setContentsMargins(22,22,22,18);right.setSpacing(16)
-        title_row=QHBoxLayout();title_row.setSpacing(14);self.badge=QLabel();self.badge.setFixedSize(40,40);title_row.addWidget(self.badge,0,Qt.AlignTop)
-        titles=QVBoxLayout();titles.setSpacing(5);self.heading=help_label('');self.heading.setFont(heading_font(26));titles.addWidget(self.heading)
+        layout.addWidget(side);body=QFrame();body.setObjectName('settingsPaper');right=QVBoxLayout(body);right.setContentsMargins(30,28,30,24);right.setSpacing(22)
+        title_row=QHBoxLayout();title_row.setSpacing(16);self.badge=QLabel();self.badge.setFixedSize(46,46);title_row.addWidget(self.badge,0,Qt.AlignTop)
+        titles=QVBoxLayout();titles.setSpacing(4);self.heading=help_label('');self.heading.setFont(heading_font(30));titles.addWidget(self.heading)
         self.description=help_label('');self.description.setProperty('muted',True);titles.addWidget(self.description);title_row.addLayout(titles,1);right.addLayout(title_row)
         self.stack=QStackedWidget();right.addWidget(self.stack,1);layout.addWidget(body,1)
+        # Adding the first Quick widget to an already visible raster window
+        # recreates its native surface for GPU composition. Reserve it before
+        # first show so switching tabs never remaps the settings window. The
+        # editor's QML and panel discovery still load only when requested.
+        from PySide6.QtQuickWidgets import QQuickWidget
+        self.layout_view=QQuickWidget(self.stack)
+        self.layout_view.setResizeMode(QQuickWidget.SizeRootObjectToView)
+        self.layout_view.rootContext().setContextProperty('settingsBridge',self.bridge)
+        self.stack.addWidget(self.layout_view)
         self.navigation.currentItemChanged.connect(self.selected);self.search.textChanged.connect(self.filter)
         self.bridge.pageRequested.connect(lambda index:self.select_route(['layout','content','activity','behavior'][index]))
         QShortcut(QKeySequence('Ctrl+F'),self,activated=self.search.setFocus)
-        owner.status.messageChanged.connect(self.statusBar().showMessage)
+        QShortcut(QKeySequence('Ctrl+W'),self,activated=self.close)
+        self.feedback=help_label('');self.feedback.setProperty('muted',True);self.feedback.hide();right.addWidget(self.feedback)
+        owner.status.messageChanged.connect(lambda text:(self.feedback.setText(text),self.feedback.setVisible(bool(text))))
+        self.search.setFocus(Qt.OtherFocusReason)
+        self.resize_edges=[WindowEdge(self,edges,cursor) for edges,cursor in (
+            (Qt.LeftEdge,Qt.SizeHorCursor),(Qt.RightEdge,Qt.SizeHorCursor),
+            (Qt.TopEdge,Qt.SizeVerCursor),(Qt.BottomEdge,Qt.SizeVerCursor),
+            (Qt.TopEdge|Qt.LeftEdge,Qt.SizeFDiagCursor),(Qt.TopEdge|Qt.RightEdge,Qt.SizeBDiagCursor),
+            (Qt.BottomEdge|Qt.LeftEdge,Qt.SizeBDiagCursor),(Qt.BottomEdge|Qt.RightEdge,Qt.SizeFDiagCursor))]
         apply_style(self)
+    def toggle_maximized(self):
+        self.showNormal() if self.isMaximized() else self.showMaximized()
+
+    def place_resize_edges(self):
+        w,h=self.width(),self.height();grip=self.RESIZE_EDGE;corner=self.RESIZE_CORNER
+        bounds=((0,corner,grip,h-2*corner),(w-grip,corner,grip,h-2*corner),
+                (corner,0,w-2*corner,grip),(corner,h-grip,w-2*corner,grip),
+                (0,0,corner,corner),(w-corner,0,corner,corner),
+                (0,h-corner,corner,corner),(w-corner,h-corner,corner,corner))
+        for edge,rect in zip(getattr(self,'resize_edges',[]),bounds):
+            edge.setGeometry(*rect)
+            # Keep the whole painted window-button target clickable, even
+            # where the more forgiving top/corner grips overlap its bounds.
+            region=QRegion(edge.rect())
+            for button in self.titlebar.findChildren(FrameButton):
+                position=button.mapTo(self,button.rect().topLeft())-edge.pos()
+                region=region.subtracted(QRegion(button.rect().translated(position)))
+            edge.setMask(region)
+            edge.setVisible(not self.isMaximized() and not self.isFullScreen());edge.raise_()
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event);self.place_resize_edges()
+        # Layouts finish moving the header buttons after the resize event.
+        if hasattr(self,'resize_edges'):QTimer.singleShot(0,self.place_resize_edges)
+        if hasattr(self,'surface'):self.surface.update_outline()
+        if hasattr(self,'sidebar'):
+            self.sidebar.setFixedWidth(242 if self.width()>=860 else 208)
+            self.sidebar_title.setFont(heading_font(30 if self.width()>=860 else 25))
+
     def changeEvent(self,event):
         super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and hasattr(self,'maximize_button'):
+            text=tr('Restore') if self.isMaximized() else tr('Maximize')
+            self.maximize_button.setAccessibleName(text);self.maximize_button.setToolTip(text)
+            self.maximize_button.setText('❐' if self.isMaximized() else '□')
+            self.place_resize_edges()
+            self.surface.update_outline()
         if event.type() == QEvent.ApplicationPaletteChange:
             apply_style(self)
-            if 'layout' in self.pages:self.pages['layout'].setClearColor(self.palette().window().color())
 
     def filter(self):
         words=self.search.text().strip().casefold().split();first=None;header=None
@@ -333,20 +436,21 @@ class NotchSettingsWindow(QMainWindow):
         if not key:return
         self.heading.setText(item.text());self.description.setText(tr(self.DETAILS.get(key,'')))
         route=next(r for r in self.ROUTES if r[0]==key)
-        category={'Notch':'display','Writing':'input','Capture':'display','Sound':'sound','Display & power':'power','Mouse & windows':'input','System & files':'apps'}.get(route[2],'display')
+        category=route_category(route[2])
         self.badge.setPixmap(badge(route[3],category))
         layout_pages=['layout','content','activity','behavior'];storage='layout' if key in layout_pages else key
         if storage not in self.pages:
             if storage=='layout':
-                from PySide6.QtQuickWidgets import QQuickWidget
-                page=QQuickWidget();page.setResizeMode(QQuickWidget.SizeRootObjectToView);page.setClearColor(self.palette().window().color())
-                page.rootContext().setContextProperty('settingsBridge',self.bridge)
+                page=self.layout_view
                 page.setSource(QUrl.fromLocalFile(str(Path(__file__).with_name('NotchSettingsLayout.qml'))))
             elif key=='overview':
                 from notch_overview import Overview
                 page=Overview(self.owner,self.bridge,self.select_route)
             elif key=='tools':page=ToolsPreferences(self.owner)
             elif key=='radial':page=RadialPreferences(self.owner)
+            elif key=='shortcuts':
+                from shortcuts_page import ShortcutsPage
+                page=ShortcutsPage(self.owner)
             else:
                 page=create_tool_page(key,self.owner,self.hide)
                 from settings_sections import decorate
@@ -376,6 +480,11 @@ def main(argv):
     sys.path.append(modules)
     from window import Window
     app = QApplication([])
+    # These editors create their controls before they enter the window. Give
+    # them Settings' body size at construction, including bold label variants.
+    body_font=QFont(app.font())
+    body_font.setPixelSize(max(16,round(body_font.pointSizeF()*4/3)))
+    app.setFont(body_font)
     app.setApplicationName('Monet Notch & Tools')
     app.setDesktopFileName('monet-notch-settings')
     app.setQuitOnLastWindowClosed(False)

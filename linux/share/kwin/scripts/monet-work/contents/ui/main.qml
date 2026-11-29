@@ -15,6 +15,7 @@ import org.kde.kwin
 Item {
     id: root
     WindowPlacement { id: placement }
+    property var watches: Object.create(null)
 
     // The windows Monet reopens: an app's own, in the taskbar, with a menu entry.
     function tracked(w) {
@@ -25,10 +26,9 @@ Item {
         if (!settle.running) settle.start()
     }
     function watch(w) {
-        if (!tracked(w) || w.deleted) return
-        for (const signal of [w.frameGeometryChanged, w.desktopsChanged, w.minimizedChanged, w.maximizedChanged,
-                              w.fullScreenChanged, w.outputChanged, w.keepAboveChanged, w.keepBelowChanged])
-            signal.connect(root.changed)
+        if (!w || !w.normalWindow || w.deleted) return
+        const id = String(w.internalId)
+        if (!watches[id]) watches[id] = windowWatcher.createObject(root, {window: w})
     }
     function added(w) {
         placement.add(w, true)
@@ -43,6 +43,9 @@ Item {
             closed.call()
         }
         placement.remove(w)
+        const id = String(w.internalId)
+        if (watches[id]) watches[id].destroy()
+        delete watches[id]
     }
 
     // What's in front, a moment after it changes, and only when it has: {active, full}, process ids.
@@ -68,27 +71,37 @@ Item {
         frontCall.arguments = [said]
         frontCall.call()
     }
-    function watchFront(w) {
-        if (!w || !w.normalWindow || w.deleted) return
-        for (const signal of [w.fullScreenChanged, w.minimizedChanged, w.outputChanged, w.desktopsChanged])
-            signal.connect(root.inFront)
-    }
-
     Component.onCompleted: {
         Workspace.stackingOrder.forEach(w => placement.add(w, false))
         Workspace.stackingOrder.forEach(root.watch)
-        Workspace.windowAdded.connect(root.added)
-        Workspace.windowRemoved.connect(root.removed)
-        Workspace.windowActivated.connect(root.changed)
-        Workspace.currentDesktopChanged.connect(root.changed)
-        Workspace.screensChanged.connect(root.changed)
         root.changed()
-        Workspace.stackingOrder.forEach(root.watchFront)
-        for (const signal of [Workspace.windowAdded, Workspace.windowRemoved, Workspace.windowActivated,
-                              Workspace.currentDesktopChanged, Workspace.screensChanged])
-            signal.connect(root.inFront)
-        Workspace.windowAdded.connect(root.watchFront)
         root.inFront()
+    }
+    // Connections belong to this script's lifetime. Bare signal.connect calls
+    // keep callbacks alive after a local update unloads the old script.
+    Connections {
+        target: Workspace
+        function onWindowAdded(window) { root.added(window); root.inFront() }
+        function onWindowRemoved(window) { root.removed(window); root.inFront() }
+        function onWindowActivated() { root.changed(); root.inFront() }
+        function onCurrentDesktopChanged() { root.changed(); root.inFront() }
+        function onScreensChanged() { root.changed(); root.inFront() }
+    }
+    Component {
+        id: windowWatcher
+        Connections {
+            required property var window
+            target: window
+            function changed() { if (root.tracked(window)) root.changed() }
+            function onFrameGeometryChanged() { changed() }
+            function onMaximizedChanged() { changed() }
+            function onKeepAboveChanged() { changed() }
+            function onKeepBelowChanged() { changed() }
+            function onDesktopsChanged() { changed(); root.inFront() }
+            function onMinimizedChanged() { changed(); root.inFront() }
+            function onFullScreenChanged() { changed(); root.inFront() }
+            function onOutputChanged() { changed(); root.inFront() }
+        }
     }
 
     Timer {

@@ -8,8 +8,10 @@
  */
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import QtQuick.Shapes
 import QtQuick.Window
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.extras as PlasmaExtras
@@ -18,6 +20,26 @@ import org.kde.kirigami as Kirigami
 
 PlasmoidItem {
     id: root
+    readonly property string controlKind: String(Plasmoid.pluginName || "org.monet.quick").replace("org.monet.", "")
+    readonly property bool singleControl: controlKind !== "quick"
+    readonly property string controlPage: ({battery:"power",wifi:"wifi",bluetooth:"bluetooth",nightlight:"night",quiet:"quiet"})[controlKind] || ""
+    readonly property string controlTitle: ({battery:i18n("Battery"),wifi:i18n("Network"),bluetooth:i18n("Bluetooth"),brightness:i18n("Brightness"),nightlight:i18n("Night Light"),quiet:i18n("Do Not Disturb")})[controlKind] || i18n("Quick Settings")
+    readonly property string controlIcon: ({battery:info.charging ? "battery-charging" : "battery",wifi:info.lanConnected ? "network-wired" : "network-wireless",bluetooth:"network-bluetooth",brightness:"brightness-high",nightlight:"weather-clear-night",quiet:info.quiet ? "notifications-disabled" : "notifications"})[controlKind] || "monet-quick-symbolic"
+    readonly property string controlLabel: controlKind === "battery" ? (typeof info.battery === "number" ? info.battery+"%" : "—")
+        : controlKind === "wifi" ? info.lanConnected ? i18n("LAN") : info.network || (info.wifi === undefined ? "—" : info.wifi ? i18n("On") : i18n("Off"))
+        : controlKind === "brightness" ? (typeof info.brightness === "number" ? info.brightness+"%" : "—")
+        : ({bluetooth:info.bluetooth, nightlight:info.night, quiet:info.quiet})[controlKind] === undefined ? "—"
+        : ({bluetooth:info.bluetooth, nightlight:info.night, quiet:info.quiet})[controlKind] ? i18n("On") : i18n("Off")
+    readonly property var tileOrder: String(Plasmoid.configuration.tiles ?? "network,bluetooth,night,quiet").split(",").filter(key => ["network","bluetooth","night","quiet","power","awake","microphone"].includes(key) && (key !== "network" || info.wifi !== null || info.lanConnected) && (key !== "bluetooth" || info.bluetooth !== null))
+    function shown(key) { return singleControl ? controlKind === "brightness" && ["showBrightness","showKeyboard"].includes(key) : Plasmoid.configuration[key] !== false }
+    readonly property alias quickTools: tools
+    QuickTools {
+        id: tools
+        helper: root.helper
+        active: root.expanded && activity.active && !root.singleControl
+        wantAwake: root.tileOrder.includes("awake")
+        wantMicrophone: root.tileOrder.includes("microphone")
+    }
     ClockFormat { id: clockFormat }
     Loader {
         id: brightnessBackend
@@ -25,11 +47,11 @@ PlasmoidItem {
         source: "DisplayBrightness.qml"
         visible: false
     }
-    PanelFit { helper: root.helper }
+    Loader { active: !root.singleControl; sourceComponent: PanelFit { helper: root.helper } }
     SessionActivity {
         id: activity
         viewVisible: root.visible
-        observePower: root.expanded
+        observePower: root.expanded || root.controlKind === "battery"
         onActiveChanged: {
             if (active) {
                 Qt.callLater(root.refresh)
@@ -72,7 +94,7 @@ PlasmoidItem {
     property var optionRequests: ({})
     property int optionsRevision: 0
     property int statusOptionsRevision: 0
-    onExpandedChanged: if (!root.expanded) root.closeOptions()
+    onExpandedChanged: { if (!expanded) closeOptions(); else if (singleControl && controlPage) openOptions(controlPage, null) }
 
     function askOptions(command, callback) {
         const source = requestSource(command)
@@ -92,10 +114,12 @@ PlasmoidItem {
         if (expanded && anchor) Qt.callLater(() => anchor.forceActiveFocus())
     }
 
-    Plasmoid.icon: "monet-quick-symbolic"
+    Plasmoid.icon: root.controlIcon
     TaskManagerAction { id: taskManager; menuApplet: Plasmoid }
-    Plasmoid.contextualActions: taskManager.showInAppletMenu ? [taskManager] : []
-    toolTipMainText: i18n("Quick Settings")
+    PanelCustomizeAction { id: customize; applet: Plasmoid; helper: root.helper }
+    Plasmoid.contextualActions: taskManager.showInAppletMenu ? [customize, taskManager] : [customize]
+    toolTipMainText: root.controlTitle
+    toolTipSubText: singleControl ? controlLabel : ""
 
     P5Support.DataSource {
         id: runner
@@ -192,10 +216,28 @@ PlasmoidItem {
             statusRequest = requestSource(activity.nativeReady ? "status quick" : "status")
             runner.connectSource(statusRequest)
         }
-        if (!outputsBusy && !outputRequest) {
+        if (shown("showVolume") && !outputsBusy && !outputRequest) {
             outputsBusy = true
             runner.connectSource(helper + " outputs")
         }
+    }
+
+    Loader {
+        id: compactBluetoothEvents
+        active: root.controlKind === "bluetooth" && activity.active
+        source: "BluetoothEvents.qml"
+    }
+    Connections {
+        target: compactBluetoothEvents.item
+        function onChanged() { compactStatusRefresh.restart() }
+    }
+    Timer { id: compactStatusRefresh; interval: 150; onTriggered: root.refresh() }
+    // Night Light and DND can change in other apps. Refresh only these tiny
+    // status labels, at a relaxed rate while the display is awake.
+    Timer {
+        interval: 30000; repeat: true
+        running: root.singleControl && ["nightlight","quiet","brightness"].includes(root.controlKind) && activity.active && !root.expanded
+        onTriggered: root.refresh()
     }
 
     // Each request its own source, so a new one is never mistaken for an older one still running.
@@ -206,13 +248,13 @@ PlasmoidItem {
     // Plugged in, unplugged, joined or left: just the network again, soon, while the popup is open.
     function networkChanged() {
         if (optionsItem && optionsPage === "wifi") optionsItem.changedExternally()
-        if (!activity.active || !expanded) return
+        if (!activity.active || (!expanded && controlKind !== "wifi")) return
         ++networkRevision
         networkRefresh.start()
     }
     Loader {
         id: networkEvents
-        active: root.expanded && activity.active
+        active: (root.expanded || root.controlKind === "wifi") && activity.active
         source: "NetworkEvents.qml"
         onLoaded: root.networkChanged()
     }
@@ -224,7 +266,7 @@ PlasmoidItem {
         id: networkRefresh
         interval: 100
         onTriggered: {
-            if (!activity.active || !root.expanded || root.networkRequest) return
+            if (!activity.active || (!root.expanded && root.controlKind !== "wifi") || root.networkRequest) return
             root.requestedNetworkRevision = root.networkRevision
             root.networkRequest = root.requestSource("status wifi")
             runner.connectSource(root.networkRequest)
@@ -360,7 +402,7 @@ PlasmoidItem {
     }
     // Known before the first opening, so tiles for what the PC hasn't got never show and go.
     Component.onCompleted: {
-        rearm.start()
+        if (!singleControl) rearm.start()
         refresh()
     }
 
@@ -398,7 +440,7 @@ PlasmoidItem {
         signal toggled()
         signal opened()
 
-        implicitHeight: Kirigami.Units.gridUnit * 3.4
+        implicitHeight: Math.max(Kirigami.Units.gridUnit * 3.4, tileLabels.implicitHeight + 24)
         radius: 18
         // A pebble of clear glass on the glass, as in Apple's Control Center: lighter, not grey.
         readonly property bool smoke: Kirigami.Theme.backgroundColor.hslLightness < 0.5
@@ -441,6 +483,7 @@ PlasmoidItem {
             }
 
             ColumnLayout {
+                id: tileLabels
                 Layout.fillWidth: true
                 spacing: 0
                 PlasmaComponents.Label {
@@ -516,35 +559,170 @@ PlasmoidItem {
         Accessible.onPressAction: if (!tile.checkable && tile.available) tile.toggled()
     }
 
+    compactRepresentation: MouseArea {
+        id: compact
+        PanelInk { id: panelInk; target: compact }
+        readonly property bool battery: root.controlKind === "battery"
+        readonly property bool labelled: root.singleControl && !battery && Plasmoid.configuration.showLabel === true && Plasmoid.formFactor !== PlasmaCore.Types.Vertical
+        readonly property real preferredContentWidth: battery ? batteryBadge.implicitWidth : 22 + (labelled ? 5 + Math.min(labelSize.width, 96) : 0)
+        Layout.minimumWidth: battery && Plasmoid.formFactor !== PlasmaCore.Types.Vertical ? preferredContentWidth + 12 : 32
+        Layout.preferredWidth: Math.max(height, preferredContentWidth + 12)
+        Layout.maximumWidth: Layout.preferredWidth
+        Layout.minimumHeight: 24
+        hoverEnabled: true
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: root.controlTitle + (root.singleControl ? ": " + root.controlLabel : "")
+        Accessible.onPressAction: root.expanded = !root.expanded
+        Keys.onSpacePressed: root.expanded = !root.expanded
+        Keys.onReturnPressed: root.expanded = !root.expanded
+        onClicked: root.expanded = !root.expanded
+        TextMetrics { id: labelSize; text: root.controlLabel; font: compactLabel.font }
+        RowLayout {
+            id: compactRow
+            visible: !compact.battery
+            anchors.centerIn: parent
+            width: Math.max(22, Math.min(compact.width - 12, compact.preferredContentWidth))
+            spacing: 5
+            Kirigami.Icon { source: root.controlIcon; color: panelInk.text; Layout.preferredWidth: 22; Layout.preferredHeight: 22; active: compact.containsMouse }
+            PlasmaComponents.Label { id: compactLabel; color: panelInk.text; objectName: "compactStatusLabel"; visible: compact.labelled && compact.width >= 64; text: root.controlLabel; Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.maximumWidth: 96; elide: Text.ElideRight; font.features: ({"tnum":1}) }
+        }
+        Item {
+            id: batteryBadge
+            objectName: "compactBattery"
+            visible: compact.battery
+            anchors.centerIn: parent
+            readonly property bool known: typeof root.info.battery === "number" && isFinite(root.info.battery)
+            readonly property int level: known ? Math.max(0,Math.min(100,Math.round(root.info.battery))) : 0
+            readonly property color ink: known && level <= 15 && !root.info.plugged ? (panelInk.adaptive && panelInk.backend.light ? "#FFB4A5" : Kirigami.Theme.negativeTextColor) : panelInk.text
+            readonly property color fill: root.info.plugged ? Kirigami.Theme.positiveTextColor : ink
+            implicitWidth: Math.max(46, Math.ceil(batteryMeasure.width) + 17)
+            implicitHeight: 25
+            width: Math.min(implicitWidth, Math.max(24,compact.width-4))
+            height: Math.min(implicitHeight,compact.height-4)
+            TextMetrics { id: batteryMeasure; text: "100%"; font: batteryPercent.font }
+            Rectangle {
+                id: batteryBody
+                width: parent.width-4; height: parent.height
+                radius: 5; color: "transparent"
+                border.width: 1.5; border.color: batteryBadge.ink
+                Rectangle {
+                    x: 3; y: 3; height: parent.height-6
+                    width: (parent.width-6)*batteryBadge.level/100
+                    radius: 2
+                    color: Qt.rgba(batteryBadge.fill.r,batteryBadge.fill.g,batteryBadge.fill.b,0.22)
+                }
+                Text {
+                    id: batteryPercent
+                    objectName: "compactBatteryPercent"
+                    anchors.fill: parent; anchors.margins: batteryBadge.width < 32 ? 2 : 3
+                    visible: Plasmoid.configuration.showLabel !== false
+                    text: batteryBadge.known ? batteryBadge.level+"%" : "—"
+                    color: batteryBadge.ink
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                    font.family: Kirigami.Theme.defaultFont.family
+                    font.pixelSize: 12; font.weight: Font.DemiBold; font.features: ({"tnum":1})
+                    fontSizeMode: Text.Fit; minimumPixelSize: 6
+                }
+            }
+            Rectangle {
+                anchors.left: batteryBody.right; anchors.leftMargin: 1
+                anchors.verticalCenter: parent.verticalCenter
+                width: 3; height: 9; radius: 1.5; color: batteryBadge.ink
+            }
+        }
+        Rectangle { anchors.fill: parent; anchors.margins: 3; radius: 10; color: "transparent"; border.width: compact.activeFocus ? 2 : 0; border.color: Kirigami.Theme.highlightColor }
+    }
+
     fullRepresentation: PlasmaExtras.Representation {
+        id: popup
+        objectName: "quickRepresentation"
+        readonly property real heightLimit: Math.max(160, Math.min(Screen.height, Screen.desktopAvailableHeight || Screen.height) - 96)
+        readonly property real fittedHeight: Math.ceil(Math.min(heightLimit,
+            (root.optionsPage !== "" ? 460 : column.implicitHeight) + Kirigami.Units.largeSpacing * 2))
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 23
-        Layout.preferredHeight: (root.optionsPage !== "" ? Math.min(460, Math.max(220, root.Screen.height - 120))
-            : column.implicitHeight) + Kirigami.Units.largeSpacing * 2
+        Layout.minimumWidth: Math.min(320, Math.max(180, Screen.width - 40))
+        Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 23, Screen.width - 40)
+        // Plasma otherwise restores an old popup height, clipping newly enabled
+        // tiles. Fit the contents and only scroll when the screen is too small.
+        Layout.minimumHeight: fittedHeight
+        Layout.preferredHeight: fittedHeight
+        // Keep the native popup's frame outside the content constraints. Equal
+        // min/max hints can leave a stale Wayland size while tiles are loading.
+        function fitWindow() {
+            const window = popup.Window.window
+            if (window instanceof PlasmaCore.AppletPopup && window.visible)
+                window.height = window.minimumHeight
+        }
+        Connections {
+            target: popup.Window.window
+            function onMinimumHeightChanged() { Qt.callLater(popup.fitWindow) }
+            function onVisibleChanged() { Qt.callLater(popup.fitWindow) }
+        }
         collapseMarginsHint: true
 
-        ColumnLayout {
-            id: column
+        QQC2.ScrollView {
+            id: controlsScroll
+            objectName: "quickControlsScroll"
+            readonly property bool overflowing: contentHeight > availableHeight + 1
+            QQC2.ScrollBar.vertical.policy: overflowing ? QQC2.ScrollBar.AsNeeded : QQC2.ScrollBar.AlwaysOff
             visible: root.optionsPage === ""
             anchors.fill: parent
             anchors.margins: Kirigami.Units.largeSpacing
+            contentWidth: availableWidth
+            contentHeight: column.implicitHeight
+            clip: true
+            QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+        ColumnLayout {
+            id: column
+            objectName: "quickControlsColumn"
+            width: controlsScroll.availableWidth
             spacing: Kirigami.Units.largeSpacing
 
+            RowLayout {
+                visible: !root.singleControl
+                Layout.fillWidth: true
+                PlasmaComponents.Label {
+                    Layout.fillWidth: true
+                    text: i18n("Quick Settings")
+                    font.family: "Fraunces 72pt SuperSoft"
+                    font.pixelSize: 22
+                }
+                ActionButton {
+                    objectName: "quickCustomize"
+                    text: i18n("Edit")
+                    Accessible.name: i18n("Choose Quick Settings tiles and sliders")
+                    onClicked: { root.expanded = false; customize.trigger() }
+                }
+            }
+            PlasmaComponents.Label {
+                visible: root.controlKind === "brightness"
+                Layout.fillWidth: true
+                text: root.controlTitle
+                font.family: "Fraunces 72pt SuperSoft"
+                font.pixelSize: 22
+                wrapMode: Text.Wrap
+            }
             GridLayout {
                 Layout.fillWidth: true
-                columns: 2
+                id: tileGrid
+                visible: !root.singleControl && root.tileOrder.length > 0
+                columns: width < 300 ? 1 : 2
                 columnSpacing: 8
                 rowSpacing: 8
 
                 Tile {
                     id: networkTile
+                    objectName: "quickTile-network"
+                    Layout.row: Math.max(0, root.tileOrder.indexOf("network")) / tileGrid.columns | 0
+                    Layout.column: Math.max(0, root.tileOrder.indexOf("network")) % tileGrid.columns
                     // On a cable it says LAN, and opens its part of Settings; Wi-Fi stays there.
                     readonly property bool wired: root.info.lanConnected === true
                     Layout.fillWidth: true
                     speed: root.speed
                     // Not there at all on a PC without Wi-Fi (the helper says null) and no cable, as in Windows.
-                    visible: root.info.wifi !== null || wired
+                    visible: root.tileOrder.includes("network") && (root.info.wifi !== null || wired)
                     title: wired ? i18n("LAN") : i18n("Wi-Fi")
                     icon: wired ? "network-wired" : "network-wireless"
                     active: wired || root.info.wifi === true
@@ -567,8 +745,11 @@ PlasmoidItem {
                 Tile {
                     Layout.fillWidth: true
                     speed: root.speed
-                    visible: root.info.bluetooth !== null
+                    visible: root.tileOrder.includes("bluetooth") && root.info.bluetooth !== null
                     id: bluetoothTile
+                    objectName: "quickTile-bluetooth"
+                    Layout.row: Math.max(0, root.tileOrder.indexOf("bluetooth")) / tileGrid.columns | 0
+                    Layout.column: Math.max(0, root.tileOrder.indexOf("bluetooth")) % tileGrid.columns
                     title: i18n("Bluetooth")
                     icon: "network-bluetooth"
                     active: root.info.bluetooth === true
@@ -581,7 +762,11 @@ PlasmoidItem {
                 Tile {
                     Layout.fillWidth: true
                     speed: root.speed
+                    visible: root.tileOrder.includes("night")
                     id: nightTile
+                    objectName: "quickTile-night"
+                    Layout.row: Math.max(0, root.tileOrder.indexOf("night")) / tileGrid.columns | 0
+                    Layout.column: Math.max(0, root.tileOrder.indexOf("night")) % tileGrid.columns
                     title: i18n("Night Light")
                     icon: "weather-clear-night"
                     active: root.info.night === true
@@ -593,7 +778,11 @@ PlasmoidItem {
                 Tile {
                     Layout.fillWidth: true
                     speed: root.speed
+                    visible: root.tileOrder.includes("quiet")
                     id: quietTile
+                    objectName: "quickTile-quiet"
+                    Layout.row: Math.max(0, root.tileOrder.indexOf("quiet")) / tileGrid.columns | 0
+                    Layout.column: Math.max(0, root.tileOrder.indexOf("quiet")) % tileGrid.columns
                     title: i18n("Do Not Disturb")
                     icon: "notifications-disabled"
                     active: root.info.quiet === true
@@ -605,8 +794,62 @@ PlasmoidItem {
                     onToggled: root.changeQuiet(root.info.quiet ? "off" : "on")
                     onOpened: root.openOptions("quiet", quietTile)
                 }
+            Tile {
+                id: powerTile
+                    objectName: "quickTile-power"
+                Layout.row: Math.max(0, root.tileOrder.indexOf("power")) / tileGrid.columns | 0
+                Layout.column: Math.max(0, root.tileOrder.indexOf("power")) % tileGrid.columns
+                visible: !root.singleControl && root.tileOrder.includes("power")
+                Layout.fillWidth: true
+                title: i18n("Power mode")
+                icon: "battery"
+                detail: typeof root.info.battery === "number" ? root.info.battery+"%" : i18n("Power settings")
+                speed: root.speed
+                checkable: false
+                onOpened: root.openOptions("power", powerTile)
+                onToggled: root.openOptions("power", powerTile)
+            }
+                Tile {
+                    id: awakeTile
+                    objectName: "quickTile-awake"
+                    Layout.fillWidth: true
+                    Layout.row: Math.max(0, root.tileOrder.indexOf("awake")) / tileGrid.columns | 0
+                    Layout.column: Math.max(0, root.tileOrder.indexOf("awake")) % tileGrid.columns
+                    visible: !root.singleControl && root.tileOrder.includes("awake")
+                    title: i18n("Keep awake")
+                    icon: "video-display"
+                    speed: root.speed
+                    active: tools.awake.active === true
+                    available: tools.awakeReady && !tools.awakeBusy
+                    detail: tools.awakeCaption
+                    page: "awake"
+                    onToggled: tools.setAwake(active ? "off" : "30")
+                    onOpened: root.openOptions("awake", awakeTile)
+                }
+                Tile {
+                    objectName: "quickTile-microphone"
+                    Layout.fillWidth: true
+                    Layout.row: Math.max(0, root.tileOrder.indexOf("microphone")) / tileGrid.columns | 0
+                    Layout.column: Math.max(0, root.tileOrder.indexOf("microphone")) % tileGrid.columns
+                    visible: !root.singleControl && root.tileOrder.includes("microphone")
+                    title: i18n("Microphone")
+                    icon: tools.microphone?.muted ? "microphone-sensitivity-muted" : "audio-input-microphone"
+                    speed: root.speed
+                    active: tools.microphone?.muted === true
+                    available: !!tools.microphone && !tools.microphoneBusy
+                    detail: tools.microphoneBusy ? i18n("Updating…") : !tools.microphone ? i18n("No microphone")
+                        : tools.microphone.muted ? i18n("Muted") : i18n("On")
+                    description: tools.microphone ? tools.microphone.name + ". " + (active ? i18n("Unmute microphone") : i18n("Mute microphone")) : detail
+                    onToggled: tools.toggleMicrophone()
+                }
             }
 
+            PlasmaComponents.Label {
+                Layout.fillWidth: true
+                visible: tools.error !== ""
+                text: tools.error
+                wrapMode: Text.Wrap
+            }
             RowLayout {
                 visible: root.quietError !== ""
                 Layout.fillWidth: true
@@ -628,7 +871,7 @@ PlasmoidItem {
                 Layout.preferredHeight: sliders.implicitHeight + 28
                 radius: 18
                 color: root.smoke ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.34)
-                visible: brightnessRows.count > 0 || typeof root.info.volume === "number" || typeof root.info.brightness === "number"
+                visible: (root.shown("showBrightness") && (brightnessRows.count > 0 || typeof root.info.brightness === "number")) || (root.shown("showVolume") && typeof root.info.volume === "number") || (root.shown("showKeyboard") && !!root.info.keyboard)
 
                 GlassRim {
                     smoke: root.smoke
@@ -648,7 +891,7 @@ PlasmoidItem {
                         implicitWidth: Kirigami.Units.gridUnit * 12
                         implicitHeight: Kirigami.Units.gridUnit * 2
                         Layout.fillWidth: true
-                        visible: count > 1
+                        visible: root.shown("showBrightness") && count > 1
                         Accessible.name: i18n("Display brightness")
                         model: brightnessBackend.item?.displays ?? null
                         textRole: "label"
@@ -669,7 +912,7 @@ PlasmoidItem {
                             objectName: "brightness-" + model.displayName
                             required property var model
                             spacing: 10
-                            visible: brightnessRows.count === 1 || brightnessPicker.currentValue === model.displayName
+                            visible: root.shown("showBrightness") && (brightnessRows.count === 1 || brightnessPicker.currentValue === model.displayName)
                             Kirigami.Icon { source: "brightness-high"; isMask: true; color: Kirigami.Theme.textColor; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
                             PlasmaComponents.Slider {
                                 Layout.fillWidth: true
@@ -685,7 +928,7 @@ PlasmoidItem {
                         }
                     }
                     RowLayout {
-                        visible: !brightnessRows.count && (brightnessBackend.status === Loader.Error || root.info.legacyBrightness === true) && typeof root.info.brightness === "number"
+                        visible: root.shown("showBrightness") && !brightnessRows.count && (brightnessBackend.status === Loader.Error || root.info.legacyBrightness === true) && typeof root.info.brightness === "number"
                         spacing: 10
                         Kirigami.Icon { source: "brightness-high"; isMask: true; color: Kirigami.Theme.textColor; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
                         PlasmaComponents.Slider {
@@ -702,7 +945,7 @@ PlasmoidItem {
                     }
                     // The keyboard's light, on laptops that have one: a few steps, off at the left.
                     RowLayout {
-                        visible: root.info.keyboard ? true : false
+                        visible: root.shown("showKeyboard") && !!root.info.keyboard
                         spacing: 10
                         Kirigami.Icon { source: "input-keyboard-brightness"; isMask: true; color: Kirigami.Theme.textColor; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
                         PlasmaComponents.Slider {
@@ -717,7 +960,7 @@ PlasmoidItem {
                         }
                     }
                     RowLayout {
-                        visible: typeof root.info.volume === "number"
+                        visible: root.shown("showVolume") && typeof root.info.volume === "number"
                         spacing: 10
                         Kirigami.Icon { source: "audio-volume-high"; isMask: true; color: Kirigami.Theme.textColor; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
                         PlasmaComponents.Slider {
@@ -735,7 +978,7 @@ PlasmoidItem {
                     Flow {
                         Layout.fillWidth: true
                         Layout.leftMargin: 28
-                        visible: root.outputs.length > 1 && typeof root.info.volume === "number"
+                        visible: root.shown("showVolume") && root.outputs.length > 1 && typeof root.info.volume === "number"
                         spacing: 6
                         Repeater {
                             model: root.outputs
@@ -808,6 +1051,7 @@ PlasmoidItem {
             }
 
             ColumnLayout {
+                visible: root.shown("showLight")
                 Layout.fillWidth: true
                 spacing: 8
 
@@ -911,19 +1155,19 @@ PlasmoidItem {
                     id: batteryOptions
                     objectName: "quickBatteryOptions"
                     Layout.fillWidth: true
-                    visible: typeof root.info.battery === "number"
+                    visible: root.shown("showBattery") && typeof root.info.battery === "number"
                     onClicked: root.openOptions("power", batteryOptions)
                     text: root.info.charging ? i18n("Battery %1%, charging", root.info.battery)
                         : root.info.plugged ? i18n("Battery %1%, plugged in", root.info.battery)
                         : root.info.minutes ? i18nc("%2 is how long it lasts, like 2:15", "Battery %1%, %2 left", root.info.battery, root.span(root.info.minutes))
                         : i18n("Battery %1%", root.info.battery)
                 }
-                Item { Layout.fillWidth: typeof root.info.battery !== "number" }
+                Item { Layout.fillWidth: !root.shown("showBattery") || typeof root.info.battery !== "number" }
                 // All of Settings: a pebble of glass like the tiles, with Settings' own sign.
                 Rectangle {
                     id: allSettings
                     implicitWidth: allRow.implicitWidth + 28
-                    implicitHeight: 36
+                    implicitHeight: Math.max(36, allRow.implicitHeight + 16)
                     radius: 18
                     color: root.smoke ? Qt.rgba(1, 1, 1, allHover.hovered ? 0.14 : 0.08)
                         : Qt.rgba(1, 1, 1, allHover.hovered ? 0.48 : 0.34)
@@ -974,6 +1218,7 @@ PlasmoidItem {
                 }
             }
         }
+        }
         Loader {
             id: optionsView
             anchors.fill: parent
@@ -983,7 +1228,7 @@ PlasmoidItem {
                 QuickOptions {
                     bridge: root
                     page: root.optionsPage
-                    onDismissed: root.closeOptions()
+                    onDismissed: { if (root.singleControl) root.expanded = false; else root.closeOptions() }
                 }
             }
             onLoaded: { root.optionsItem = item; item.focusFirst() }

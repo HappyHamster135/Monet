@@ -788,6 +788,10 @@ def make_shortcut_dialog(path, name=None, parent=None, *, appimage_only=False):
         dialog.saved_name = title.text().strip()
         dialog.accept()
     buttons.accepted.connect(save)
+    # Accept from either text field even after a canceled dialog is reopened.
+    # QDialog's implicit default button can be lost on that hide/show cycle.
+    title.returnPressed.connect(save)
+    arguments.returnPressed.connect(save)
     title.selectAll(); title.setFocus()
     return dialog
 

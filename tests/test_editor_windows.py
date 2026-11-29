@@ -1,7 +1,11 @@
 """Real Qt windows survive their Plasma request and keep their own geometry."""
 from pathlib import Path
+import os
 import tempfile
 import unittest
+import shutil
+import subprocess
+import sys
 from tests import test_settings_navigation as settings
 from tests.test_look import ROOT
 
@@ -51,6 +55,7 @@ Window {
     function openNotch() {
         const host = EditorWindows.forParent(otherPanelParent)
         host.openPanel(panel, notch, Qt.resolvedUrl("page.qml"))
+        host.finishPanelRequest(host.panelRequestSerial)
         return host.panelWindow === appWindow
     }
     function endEditing() { plasmoid.corona.editMode = false }
@@ -58,11 +63,17 @@ Window {
     Loader {
         id: request
         sourceComponent: Item {
+            property var editorHost
+            property int editorRequest
+            Component.onDestruction: editorHost.finishPanelRequest(editorRequest)
             Component.onCompleted: {
                 const host = EditorWindows.forParent(stableParent)
                 host.openPanel(root.panel, root.plasmoid, Qt.resolvedUrl("page.qml"))
+                editorHost = host; editorRequest = host.panelRequestSerial
                 root.appWindow = host.panelWindow
                 root.appWindow.nativeGeometry = false
+                // Plasma drops focus while dismissing its temporary popup.
+                root.plasmoid.corona.editMode = false
                 Qt.callLater(() => request.active = false)
             }
         }
@@ -70,6 +81,12 @@ Window {
     property bool requestAlive: request.active
 }'''.replace('@PANEL@',(ROOT/'linux/share/monet/panel').as_uri()))
             engine = QQmlApplicationEngine(); errors = []
+            bundle = Path(os.environ.get('MONET_PANEL_EDITOR_BUNDLE', '/nonexistent'))
+            if (bundle/'libmonetpanelplugin.so').is_file():
+                module = folder/'qml/org/monet/panel'
+                module.mkdir(parents=True)
+                for name in ('qmldir','libmonetpanelplugin.so'): (module/name).symlink_to(bundle/name)
+                engine.addImportPath(str(folder/'qml'))
             class Words(QObject):
                 @Slot(str, str, result=str)
                 def i18nd(self, domain, text): return text
@@ -128,6 +145,24 @@ class EditorGeometry(unittest.TestCase):
         small = dict(name='retina',x=0,y=0,width=640,height=480)
         self.assertEqual(self.module.placement(saved,[small],small),dict(x=0,y=0,width=640,height=480))
 
+    def test_unplug_does_not_forget_the_intended_editor_monitor(self):
+        import json
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as folder:
+            self.module.STATE=Path(folder)
+            external=dict(name='DP-1',x=1920,y=0,width=2560,height=1440)
+            laptop=dict(name='eDP-1',x=0,y=0,width=1280,height=800)
+            saved=dict(screen='DP-1',area=external,rect=dict(x=2040,y=100,width=900,height=800))
+            path=Path(folder)/'Panel-8.json';path.write_text(json.dumps(saved))
+            fallback=dict(id='a'*32,screen='eDP-1',area=laptop,rect=dict(x=120,y=0,width=900,height=800),mode=0,outputs=[laptop])
+            self.module.run('capture','Panel-8','Desktop',runner=Mock(return_value=fallback))
+            self.assertEqual(json.loads(path.read_text()),saved)
+            self.assertEqual(self.module.placement(saved,[laptop,external],laptop),saved['rect'])
+            # Moving to another still-connected display is an intentional choice.
+            fallback['outputs']=[laptop,external]
+            self.module.run('capture','Panel-8','Desktop',runner=Mock(return_value=fallback))
+            self.assertEqual(json.loads(path.read_text())['screen'],'eDP-1')
+
     def test_capture_and_restore_only_the_exact_editor_window(self):
         from urllib.parse import quote
         from unittest.mock import Mock
@@ -155,3 +190,14 @@ class EditorGeometry(unittest.TestCase):
             for key in ('../other','Panel-abc','Panel-8;true'):
                 self.assertFalse(self.module.run('restore',key,'Widgets',runner=runner)['ok'])
             runner.assert_not_called()
+
+
+@unittest.skipUnless(shutil.which('kwin_wayland') and shutil.which('kscreen-doctor'), 'native KWin display runtime')
+class NativeEditorDisplays(unittest.TestCase):
+    def test_placement_survives_mixed_scale_and_repeated_output_disconnect(self):
+        subprocess.run([sys.executable, str(ROOT/'tests/fixtures/editor-displays-wayland.py')], check=True, timeout=75)
+
+    def test_panels_keep_assignments_and_dimensions_after_reconnect(self):
+        with tempfile.TemporaryDirectory(prefix='monet-panel-displays-') as output:
+            subprocess.run([sys.executable, str(ROOT/'tests/fixtures/panel-displays-wayland.py'), output],
+                           check=True, timeout=75)

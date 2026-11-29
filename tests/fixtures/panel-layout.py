@@ -19,7 +19,7 @@ with private_session() as env:
     aliases = {name: 'org.monet.fixture.'+name.rsplit('.',1)[1] for name in ('org.kde.plasma.icontasks', 'org.kde.plasma.systemtray', 'org.kde.plasma.marginsseparator', 'org.kde.plasma.trash')}
     def inert(script):
         for original, substitute in aliases.items(): script=script.replace(original,substitute)
-        return script.replace('catch (error) {', 'catch (error) { console.error("Panel migration failed:", String(error));')
+        return script
     env.update(KWIN_COMPOSE="O2", LIBGL_ALWAYS_SOFTWARE="1", QT_FORCE_STDERR_LOGGING="1")
     processes = []
     logpath = Path(env['HOME']) / 'panel-fixture.log'
@@ -49,7 +49,7 @@ with private_session() as env:
         # Keep widget faces inert so no session services are started. KDE plugin
         # aliases avoid loading compiled applets. Real Plasma containments and
         # applet objects still exercise ownership, ordering and KConfig persistence.
-        for name in ('menu','games','weather','quick','sound','clock','custom', 'org.kde.plasma.icontasks', 'org.kde.plasma.systemtray', 'org.kde.plasma.marginsseparator', 'org.kde.plasma.trash'):
+        for name in ('menu','games','weather','quick','sound','wifi','battery','clock','transfers','custom', 'org.kde.plasma.icontasks', 'org.kde.plasma.systemtray', 'org.kde.plasma.marginsseparator', 'org.kde.plasma.trash'):
             plugin=inert(name) if name.startswith('org.') else 'org.monet.'+name
             package=Path(env['XDG_DATA_HOME'])/'plasma/plasmoids'/plugin
             (package/'contents/ui').mkdir(parents=True)
@@ -86,7 +86,7 @@ with private_session() as env:
         for align, body in [
             ('left', "p.addWidget('org.monet.menu'); p.addWidget('org.monet.games');"),
             ('center', "var t=p.addWidget('org.kde.plasma.icontasks'); t.currentConfigGroup=['General']; t.writeConfig('launchers',['applications:org.kde.konsole.desktop']);"),
-            ('right', "p.addWidget('org.monet.quick'); p.addWidget('org.monet.sound'); p.addWidget('org.kde.plasma.systemtray'); var extra=p.addWidget('org.monet.custom'); extra.currentConfigGroup=['General']; extra.writeConfig('preserved','yes');")]:
+            ('right', "p.addWidget('org.monet.quick'); p.addWidget('org.monet.sound'); p.addWidget('org.monet.transfers'); p.addWidget('org.kde.plasma.systemtray'); var extra=p.addWidget('org.monet.custom'); extra.currentConfigGroup=['General']; extra.writeConfig('preserved','yes');")]:
             ident=json.loads(evaluate("var p=new Panel; p.location='bottom'; p.screen=0; p.alignment="+json.dumps(align)+"; p.height=60; p.lengthMode='fit'; print(JSON.stringify(p.id));")[0])
             time.sleep(.5)
             evaluate('var p=panelById('+str(ident)+'); '+body)
@@ -131,6 +131,48 @@ with private_session() as env:
             data=snapshot(); assert len(data)==1, data
             assert all(any(w['id']==ident for w in data[0]['widgets']) for ident in original), data
             assert q.panel_layout(str(selected),'three')['ok']
+            # Use real Plasma configuration and widget objects for edit history.
+            sys.path.insert(0,str(ROOT/'linux/share/monet/monet_runtime'))
+            from desktop_layouts import Layouts
+            layouts=Layouts(lambda *args:evaluate(args[-1]) if '/PlasmaShell' in args else None,ROOT/'linux/share',
+                state=Path(env['XDG_STATE_HOME'])/'layouts',data=Path(env['XDG_DATA_HOME'])/'layouts')
+            result=layouts.command('native','begin');assert result['ok'],result
+            original_layout=layouts.snapshot()
+            evaluate('panels().forEach(p=>p.widgets("org.monet.transfers").forEach(w=>{w.currentConfigGroup=["General"];w.writeConfig("openRequest","completed-job");w.writeConfig("hiddenTransfers",["finished-job"]);}));')
+            assert layouts.snapshot()==original_layout, 'Transfer activity entered the layout history'
+            original_ids=state('[].concat.apply([],panels().map(p=>p.widgets().map(w=>w.id)))')
+            bar=state('panels().find(p=>p.widgets("org.monet.quick").length).id')
+            evaluate('var p=panelById('+str(bar)+');p.height=88;var w=p.widgets("org.monet.quick")[0];w.currentConfigGroup=["General"];w.writeConfig("showVolume",false);w.reloadConfig();')
+            changed=layouts.snapshot();assert changed!=original_layout
+            assert layouts.command('native','undo')['canRedo']
+            assert layouts.snapshot()==original_layout, (layouts.snapshot(),original_layout)
+            assert state('[].concat.apply([],panels().map(p=>p.widgets().map(w=>w.id)))')==original_ids
+            layouts.command('native','redo');assert layouts.snapshot()==changed
+            # Removing a widget and undoing must recover its preferences/order.
+            removed=state('panelById('+str(bar)+').widgets("org.monet.sound")[0].id')
+            evaluate('var w=panelById('+str(bar)+').widgetById('+str(removed)+');w.currentConfigGroup=["General"];w.writeConfig("showPercent",true);w.reloadConfig();')
+            layouts.command('native','capture')
+            before_remove=layouts.snapshot()
+            evaluate('panelById('+str(bar)+').widgetById('+str(removed)+').remove();')
+            time.sleep(.3)
+            layouts.command('native','undo');assert layouts.snapshot()==before_remove
+            layouts.command('native','restore');assert layouts.snapshot()==original_layout
+            layouts.command('native','save','Laptop å'.encode().hex())
+            saved=next(row for row in layouts.catalog() if not row['preset'])
+            assert layouts.command('native','preview',saved['id'])['preview']
+            # A missing plugin is rejected before the current desktop is touched.
+            import copy
+            invalid=copy.deepcopy(original_layout);invalid['panels'][0]['widgets'][0]['plugin']='org.monet.missing.fixture'
+            try:layouts.apply(invalid)
+            except ValueError:pass
+            else:raise AssertionError('Missing plugin was accepted')
+            assert layouts.snapshot()==original_layout
+            layouts.command('native','apply','preset-minimal')
+            assert layouts.command('native','undo')['ok']
+            assert layouts.snapshot()==original_layout
+            layouts.command('native','apply',saved['id']);assert layouts.snapshot()==original_layout
+            print('Native layout undo/redo, removal, restore, saved preview/apply and failed-plugin recovery: passed',flush=True)
+
         print('Native panel round trip, pins, widget identity and restart: passed')
     except Exception:
         log.flush(); print(logpath.read_text()[-8000:],file=sys.stderr); raise

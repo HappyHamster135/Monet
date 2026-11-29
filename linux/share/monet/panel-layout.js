@@ -5,14 +5,14 @@ function monetTray(tray) {
     function list(key) { return String(tray.readConfig(key, "")).split(",").filter(Boolean); }
     function union(a, b) { return a.concat(b.filter(function (id) { return a.indexOf(id) < 0; })); }
     // Sound, Bluetooth and brightness are Monet's own, in Quick Settings and beside it.
-    var removed = ["org.kde.plasma.brightness", "org.kde.plasma.volume", "org.kde.plasma.bluetooth",
+    var removed = ["org.kde.plasma.battery", "org.kde.plasma.networkmanagement", "org.kde.plasma.brightness", "org.kde.plasma.volume", "org.kde.plasma.bluetooth",
         "org.kde.plasma.weather", "org.kde.kscreen", "org.kde.plasma.manage-inputmethod",
         "org.kde.plasma.keyboardindicator", "org.kde.plasma.vault"];
     // Keyboard layout switching stays available for multilingual users. Camera/privacy
     // indicators, print jobs and other apps retain their normal active/passive behavior.
     var visible = [];
-    var overflow = ["org.kde.plasma.networkmanagement", "org.kde.plasma.clipboard"];
-    var enabled = overflow.concat(["org.kde.plasma.notifications", "org.kde.plasma.battery",
+    var overflow = ["org.kde.plasma.clipboard"];
+    var enabled = overflow.concat(["org.kde.plasma.notifications",
         "org.kde.plasma.devicenotifier"]);
     tray.writeConfig("knownItems", union(list("knownItems"), removed.concat(enabled)));
     tray.writeConfig("extraItems", union(list("extraItems").filter(function (id) { return removed.indexOf(id) < 0; }), enabled));
@@ -155,7 +155,7 @@ function monetTray(tray) {
     var required = {
         left:["org.monet.menu", "org.monet.games"],
         middle:["org.kde.plasma.icontasks", "org.kde.plasma.marginsseparator", "org.kde.plasma.trash"],
-        right:["org.monet.weather", "org.monet.quick", "org.monet.sound", "org.kde.plasma.systemtray", "org.monet.clock"]
+        right:["org.monet.weather", "org.monet.quick", "org.monet.sound", "org.monet.wifi", "org.monet.battery", "org.kde.plasma.systemtray", "org.monet.clock"]
     };
     var rows = [], buckets = {left:[], middle:[], right:[]}, added = [], created = [];
     members.forEach(function (p) {

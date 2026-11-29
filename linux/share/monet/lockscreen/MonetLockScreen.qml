@@ -156,7 +156,10 @@ Item {
 
     RejectPasswordAnimation {
         id: rejectPasswordAnimation
-        target: sheet
+        // Animate the item that owns the retry-delay binding. If the target is
+        // a child of that disabled item, the animation remembers its inherited
+        // disabled state and restores it permanently after a failed password.
+        target: block
     }
 
     Timer {
@@ -258,6 +261,7 @@ Item {
             onTriggered: {
                 root.clearPassword();
                 authenticator.startAuthenticating();
+                Qt.callLater(monetLock.focusPassword);
             }
         }
 

@@ -218,7 +218,7 @@ jobs:
           gh release create "v$VERSION" dist/* \
             --title "Monet $VERSION" \
             --notes-file this-release.md \
-            --prerelease \
+            --prerelease=false --latest \
             --target "$GITHUB_SHA"
 
   # A beta: the version in VERSION, pushed to the beta branch, once its general and desktop

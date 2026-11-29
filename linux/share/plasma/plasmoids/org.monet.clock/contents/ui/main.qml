@@ -65,6 +65,7 @@ PlasmoidItem {
         Layout.minimumWidth: Math.max(time.implicitWidth, date.implicitWidth) + Kirigami.Units.largeSpacing * 3
         Layout.preferredWidth: Layout.minimumWidth
         id: clockButton
+        PanelInk { id: panelInk; target: clockButton }
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: i18n("Calendar") + ", " + root.toolTipMainText
@@ -86,7 +87,9 @@ PlasmoidItem {
                 id: time
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: clockFormat.time(root.now)
-                color: root.ink
+                color: panelInk.text
+                style: panelInk.adaptive ? Text.Raised : Text.Normal
+                styleColor: panelInk.shadow
                 font.family: "Inter"
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
@@ -97,7 +100,9 @@ PlasmoidItem {
                 id: date
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatDate(root.now, "ddd d MMM")
-                color: root.dim
+                color: panelInk.secondary
+                style: panelInk.adaptive ? Text.Raised : Text.Normal
+                styleColor: panelInk.shadow
                 font.family: "Inter"
                 font.pixelSize: 11
             }

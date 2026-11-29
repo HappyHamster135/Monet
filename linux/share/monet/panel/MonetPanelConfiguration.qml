@@ -16,6 +16,31 @@ Item {
     objectName: "monetPanelEditor"
     required property QtObject panelConfiguration
     property Item panelRuler: null
+    readonly property var history: configDialog.layoutHistory || null
+    property var currentItemEditor: null
+    PointHandler {
+        parent: editor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onActiveChanged: if (!active) editor.history?.checkpoint()
+    }
+    onHistoryBusyChanged: if (!historyBusy) history?.checkpoint()
+    readonly property bool historyBusy: resizingBar || notchBusy || layoutBusy || busy || itemsModel.changing
+    Connections {
+        target: editor.history
+        function onAboutToRequest(action) { editor.currentItemEditor?.flush() }
+        function onRestored() {
+            editor.lengthEdited = false
+            editor.draftSize = panel.thickness
+            itemsModel.refresh()
+            editor.requestNotch(""); editor.requestLayout("")
+        }
+    }
+    Shortcut { sequences: [StandardKey.Undo]; context: Qt.WindowShortcut
+        enabled: !!editor.history?.canUndo && !editor.history.busy && !(configDialog.activeFocusItem instanceof TextInput) && !(configDialog.activeFocusItem instanceof TextEdit)
+        onActivated: editor.history.request("undo") }
+    Shortcut { sequences: [StandardKey.Redo]; context: Qt.WindowShortcut
+        enabled: !!editor.history?.canRedo && !editor.history.busy && !(configDialog.activeFocusItem instanceof TextInput) && !(configDialog.activeFocusItem instanceof TextEdit)
+        onActivated: editor.history.request("redo") }
     signal closeContextMenu
 
     readonly property bool vertical: panel.location === PlasmaCore.Types.LeftEdge || panel.location === PlasmaCore.Types.RightEdge
@@ -32,7 +57,7 @@ Item {
     LayoutMirroring.childrenInherit: true
 
     readonly property bool notchPanel: Array.from(plasmoid.applets || []).some(applet => applet.pluginName === "org.monet.notch")
-    property int page: notchPanel ? 3 : 0
+    property int page: notchPanel ? 3 : 5
     property bool showAdvanced: false
     property bool addingPanel: false
     property string addStatus: ""
@@ -139,6 +164,7 @@ Item {
         ignoreUnknownSignals: true // geometryChanged is a PanelView signal.
         function onGeometryChanged() { settlePlacement.restart() }
         function onThicknessChanged() {
+            editor.history?.checkpoint()
             editor.draftSize = panel.thickness
             editor.schedulePlacement(true)
         }
@@ -153,8 +179,8 @@ Item {
         }
         function onFloatingChanged() { editor.schedulePlacement(true) }
         function onLengthModeChanged() { editor.lengthEdited = false; editor.schedulePlacement(true) }
-        function onAlignmentChanged() { editor.schedulePlacement() }
-        function onVisibilityModeChanged() { editor.schedulePlacement() }
+        function onAlignmentChanged() { editor.schedulePlacement(); editor.history?.checkpoint() }
+        function onVisibilityModeChanged() { editor.schedulePlacement(); editor.history?.checkpoint() }
     }
 
     function selectPage(index) {
@@ -221,8 +247,40 @@ Item {
         notchBusy = true
         notchRunner.connectSource("@LIBEXECDIR@/monet-quick panel-notch " + plasmoid.id + (mode ? " " + mode : ""))
     }
+    EditorUI.PanelItemsModel {
+        id: itemsModel
+        panelId: plasmoid.id
+        applets: plasmoid.applets || []
+        helper: "@LIBEXECDIR@/monet-quick"
+        watching: configDialog.visible && !editor.notchPanel
+        onFocusRequested: editor.selectPage(5)
+    }
+    function refreshRequestedItem() { itemsModel.refresh() }
+    function selectWidget(id) {
+        itemsModel.select(id)
+        configDialog.raise?.()
+        configDialog.requestActivate?.()
+    }
+    function previewWidget(id) {
+        const containment = panel.contentItem?.children.find(child => child.containment)?.containment
+        const applet = Array.from(plasmoid.applets || []).find(a => a.id === id)
+        const item = applet && containment?.itemFor(applet)
+        if (item) item.expanded = true
+    }
+    Loader {
+        active: !editor.notchPanel && panel.contentItem instanceof Item
+        sourceComponent: EditorUI.PanelItemPicker {
+            surface: panel.contentItem
+            applets: plasmoid.applets
+            editing: configDialog.visible
+            commitPending: itemsModel.changing
+            selectedId: editor.page === 5 ? itemsModel.selectedId : 0
+            onSelected: id => editor.selectWidget(id)
+            onReordered: (id, target, after) => itemsModel.request(["place", id, target, after ? "after" : "before"])
+        }
+    }
     function selectTaskbar() {
-        if (!notchPanel) { selectPage(0); return }
+        if (!notchPanel) { selectPage(5); return }
         taskbarRunner.connectSource("@LIBEXECDIR@/monet-quick panel-taskbar-configure " + plasmoid.id)
     }
     P5Support.DataSource {
@@ -424,6 +482,12 @@ Item {
         }
     }
 
+    component SectionTab: Choice {
+        Accessible.role: Accessible.PageTab
+        Accessible.name: text
+        Accessible.selected: checked
+    }
+
     component EditorPage: Loader {
         required property int number
         property bool visited: false
@@ -509,8 +573,8 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true; spacing: 6
-            Choice { objectName: "panelTaskbarPage"; text: i18nd("monet","Taskbar"); checked: !editor.showAdvanced && editor.page < 3; onClicked: editor.selectTaskbar() }
-            Choice { objectName: "panelNotchPage"; text: i18nd("monet","Notch"); checked: !editor.showAdvanced && editor.page === 3; onClicked: editor.selectPage(3) }
+            SectionTab { objectName: "panelTaskbarPage"; text: i18nd("monet","Taskbar"); checked: !editor.showAdvanced && (editor.page < 3 || editor.page === 5); onClicked: editor.selectTaskbar() }
+            SectionTab { objectName: "panelNotchPage"; text: i18nd("monet","Notch"); checked: !editor.showAdvanced && editor.page === 3; onClicked: editor.selectPage(3) }
             Choice {
                 objectName: "panelDone"
                 Layout.fillWidth: false
@@ -519,13 +583,14 @@ Item {
             }
         }
         RowLayout {
-            visible: !editor.showAdvanced && editor.page < 3
+            visible: !editor.showAdvanced && (editor.page < 3 || editor.page === 5)
             Layout.fillWidth: true; spacing: 4
             Repeater {
-                model: [{page:0,id:"panelLayoutPage",name:i18nd("monet","Layout")},
+                model: [{page:5,id:"panelItemsPage",name:i18nd("monet","Items")},
+                        {page:0,id:"panelLayoutPage",name:i18nd("monet","Layout")},
                         {page:1,id:"panelAppearancePage",name:i18nd("monet","Size & style")},
                         {page:2,id:"panelBehaviorPage",name:i18nd("monet","Behavior")}]
-                Choice {
+                SectionTab {
                     required property var modelData
                     objectName: modelData.id; text: modelData.name
                     Layout.preferredWidth: 1; padding: 5
@@ -535,12 +600,30 @@ Item {
             }
         }
 
+        Flow {
+            Layout.fillWidth: true
+            visible: !!editor.history; spacing: 6
+            C.Button { text: i18nd("monet","Undo"); icon.name: "edit-undo"; objectName: "layoutUndo"
+                enabled: !!editor.history?.canUndo && !editor.history.busy && !editor.historyBusy
+                onClicked: editor.history.request("undo") }
+            C.Button { text: i18nd("monet","Redo"); icon.name: "edit-redo"; objectName: "layoutRedo"
+                enabled: !!editor.history?.canRedo && !editor.history.busy && !editor.historyBusy
+                onClicked: editor.history.request("redo") }
+            C.Button { text: i18nd("monet","Restore start"); objectName: "layoutRestore"
+                enabled: !!editor.history?.canRestore && !editor.history.busy && !editor.historyBusy
+                onClicked: editor.history.request("restore") }
+            C.Button { text: i18nd("monet","Saved layouts"); icon.name: "document-save"; objectName: "savedLayoutsPage"
+                enabled: !!editor.history?.ready && !editor.history.busy
+                onClicked: { editor.selectPage(6); editor.history.request("catalog") } }
+        }
+        Hint { visible: !!editor.history?.problem; text: editor.history?.problem || ""; color: Kirigami.Theme.negativeTextColor }
         C.ScrollView {
             id: scroll
             objectName: "panelEditorScroll"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            enabled: !editor.history || editor.history.ready
             // Keep previews and controls still when a page starts scrolling.
             rightPadding: 12
             contentWidth: availableWidth
@@ -552,6 +635,23 @@ Item {
                 width: scroll.contentWidth
                 spacing: 12
 
+                EditorPage {
+                    number: 6
+                    sourceComponent: EditorUI.SavedLayouts { history: editor.history }
+                }
+                EditorPage {
+                    number: 5
+                    sourceComponent: EditorUI.PanelItemsEditor {
+                        id: itemEditor
+                        controller: itemsModel
+                        applet: Array.from(plasmoid.applets || []).find(a => a.id === itemsModel.selectedId) || null
+                        Component.onCompleted: editor.currentItemEditor = itemEditor
+                        Component.onDestruction: if (editor.currentItemEditor === itemEditor) editor.currentItemEditor = null
+                        onOptionsSaved: editor.history?.checkpoint()
+                        onAppBehaviorRequested: editor.selectPage(2)
+                        onPreviewRequested: id => editor.previewWidget(id)
+                    }
+                }
                 C.Pane {
                     visible: !editor.showAdvanced && editor.page < 3
                     Layout.fillWidth: true; padding: 16
@@ -930,6 +1030,18 @@ Item {
                                 onClicked: panel.floating = true
                             }
                         }
+                        EditorUI.PanelInk { id: contrastPreference; target: null }
+                        C.Switch {
+                            id: adaptiveContrastSwitch
+                            objectName: "panelAdaptiveContrast"
+                            Layout.fillWidth: true
+                            visible: contrastPreference.available
+                            text: i18nd("monet", "Adaptive contrast on glass")
+                            checked: contrastPreference.preferenceEnabled
+                            enabled: contrastPreference.available
+                            onToggled: contrastPreference.setEnabled(checked)
+                        }
+                        Hint { visible: adaptiveContrastSwitch.visible; text: i18nd("monet", "Adjust text and status icons on all glass taskbars to the background. Clear and frosted glass only. Turn off to restore the theme colors.") }
                         Heading { visible: opacityChoices.visible; text: i18nd("monet", "Background opacity") }
                         RowLayout {
                             id: opacityChoices

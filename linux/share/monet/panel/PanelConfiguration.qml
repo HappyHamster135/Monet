@@ -7,6 +7,12 @@ Item {
     id: root
     required property QtObject panelConfiguration
     property Item panelRuler: null
+    property var editorHost: null
+    property int editorRequest: 0
+    Component.onDestruction: {
+        const host = editorHost, request = editorRequest
+        if (host && request) Qt.callLater(function() { host.finishPanelRequest(request) })
+    }
     function configUrl(name) {
         const nested = Qt.resolvedUrl(".").toString().endsWith("/monet-editor-entry/")
         return Qt.resolvedUrl((nested ? "../" : "") + name)
@@ -36,6 +42,8 @@ Item {
                 if (!parentItem) throw new Error("panel content unavailable")
                 const host = EditorWindows.forParent(parentItem)
                 if (!host.openPanel(panel, plasmoid, root.configUrl(path))) throw new Error("editor")
+                root.editorHost = host
+                root.editorRequest = host.panelRequestSerial
                 configDialog.contentItem.opacity = 0
                 dismissRequest.restart()
             } catch (error) {

@@ -38,14 +38,15 @@ class Overview(QWidget):
                            ('Pages & buttons','Choose pages and arrange shortcuts.','content'),
                            ('Activity','Choose the closed notch’s indicators.','activity'),
                            ('Behavior','Set opening, gestures and navigation.','behavior')]),
-                ('Quick access', [('Radial menu','Choose slots, categories and actions.','radial'),
+                ('Quick access', [('Shortcuts','Keyboard, mouse and wheel bindings in one place.','shortcuts'),
+                                  ('Radial menu','Choose slots, categories and actions.','radial'),
                                   ('Tools & favorites','Choose the tools you want to keep.','tools')])]
         for title,routes in groups:
             heading=label(title);heading.setProperty('sectionTitle',True);box.addWidget(heading)
             grid=QGridLayout();grid.setSpacing(10);box.addLayout(grid)
             cards=[RouteCard(title,detail,lambda key=key:navigate(key)) for title,detail,key in routes]
             self.cards.extend(cards);self.grids.append((grid,cards))
-        title=label('Keyboard shortcuts');title.setProperty('sectionTitle',True);box.addWidget(title)
+        title=label('Your shortcuts');title.setProperty('sectionTitle',True);box.addWidget(title)
         self.shortcuts=[ShortcutCard(owner,key) for key in ('radial','toggle')]
         for shortcut in self.shortcuts:box.addWidget(shortcut)
         self.columns=0;self.reflow();box.addStretch()

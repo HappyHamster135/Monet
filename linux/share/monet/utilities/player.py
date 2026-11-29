@@ -1,4 +1,4 @@
-"""Read the selected MPRIS player's queue and local lyrics on demand."""
+"""Read the selected MPRIS player's queue and lyrics on demand."""
 import os
 import re
 import stat
@@ -136,6 +136,8 @@ def snapshots(selection=None):
             if selection and not selected_service and (identity != selection["identity"] or track_title(meta) != selection["title"]
                               or track_artist(meta) != selection["artist"]):
                 continue
+            if selection and selection.get('trackId') and str(meta.get('mpris:trackid', '')) != selection['trackId']:
+                continue
             playing = props.Get(PLAYER, "PlaybackStatus", timeout=1) == "Playing"
             owners.add(owner)
             matches.append((name, owner, obj, props, meta, identity, playing))
@@ -152,6 +154,14 @@ def snapshots(selection=None):
             item["lyrics"] = track_lyrics(meta)
         if detail != "lyrics":
             item["queue"] = upcoming(obj, props, meta)
+        if selection:
+            from player_details import online_lyrics, spotify_details
+            if detail in ('lyrics', 'queue') and name.lower().startswith(MPRIS.lower() + '.spotify'):
+                extra = spotify_details(meta, detail)
+                if extra.get('lyrics', {}).get('timed') or extra.get('lyrics', {}).get('text') or detail == 'queue':
+                    item.update(extra)
+            if detail == 'lyrics' and not (item['lyrics']['timed'] or item['lyrics']['text']):
+                item['lyrics'] = online_lyrics(meta, parse_lyrics)
         results.append(item)
     return results
 

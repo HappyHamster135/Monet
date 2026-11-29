@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Monet"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Display and keyboard lighting",
+        "Icon": "brightness-high",
+        "Id": "org.monet.brightness",
+        "License": "GPL-3.0-or-later",
+        "Name": "Brightness",
+        "Version": "0.9.9"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

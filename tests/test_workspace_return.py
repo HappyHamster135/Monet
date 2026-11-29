@@ -47,6 +47,28 @@ class WindowIdentity(unittest.TestCase):
 
 @unittest.skipIf(os.name == "nt", "Linux restore lock")
 class ConcurrentReturn(unittest.TestCase):
+    def test_old_spotify_preview_checkpoint_recognizes_the_open_normal_app(self):
+        preview, spotify = "org.monet.SpotifyPreview.desktop", "com.spotify.Client.desktop"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "trip.json"
+            saved = {"version": 2, "boot": "old", "time": 100, "apps": [preview, spotify],
+                     "done": [], "windows": [{"app": preview, "id": "old"}]}
+            request = r.trip_id(saved)
+            saved["return"] = r.initial_return(saved)
+            r.atomic_write(path, saved)
+            with patch.object(r, "boot_id", return_value="new"), patch.object(r.time, "time", return_value=110), \
+                    patch.object(r, "window_snapshot", return_value=[{"app": spotify, "id": "new"}]), \
+                    patch.object(r, "place_windows", side_effect=AssertionError("Leave existing windows alone")):
+                launch = Mock(side_effect=AssertionError("Do not launch a duplicate"))
+                entry = Mock(return_value=True)
+                self.assertEqual(r.restore(path, path.with_name("off"), lambda: [], entry, launch,
+                                           selected=preview, request=request), [])
+            entry.assert_called_once_with(spotify)
+            report = r.read_state(r.return_path(path))
+            self.assertEqual(report["id"], request)
+            self.assertEqual(report["items"], {spotify: {"status": "already-running"}})
+            self.assertFalse(path.exists())
+
     def test_more_than_twelve_apps_survive_the_checkpoint_and_return_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "trip.json"

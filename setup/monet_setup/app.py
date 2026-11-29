@@ -588,10 +588,10 @@ class Setup(QObject):
         mode = receipt.get('mode') if self._mode == 'resume' else self._mode
         sizes = receipt.get('sizes') if self._mode == 'resume' else chosen.get(self._mode)
         if mode == 'erase' and (sizes or {}).get('windows', 0) > 0:
-            return _('Take out the USB stick and restart. After you sign in, Monet gets Windows ready for your games by itself.')
+            return _('Choose Restart. Keep the USB stick connected until Monet’s sign-in screen appears. After you sign in, Monet gets Windows ready for your games by itself.')
         if mode == 'keep' and chosen.get('hasWindows'):
-            return _('Take out the USB stick and restart. Your PC starts in Monet, and Windows is one click away.')
-        return _('Take out the USB stick and restart. Your PC starts in Monet.')
+            return _('Choose Restart. Keep the USB stick connected until Monet’s sign-in screen appears. Windows is one click away.')
+        return _('Choose Restart. Keep the USB stick connected until Monet’s sign-in screen appears. You can then remove it.')
 
     @Property(str, notify=changed)
     def roomNote(self):
@@ -890,7 +890,7 @@ class Setup(QObject):
         def reboot():
             try:
                 return subprocess.run(['systemctl', 'reboot'], capture_output=True, timeout=15).returncode == 0
-            except (OSError, subprocess.TimeoutExpired): return False
+            except (OSError, subprocess.SubprocessError): return False
         def done(ok):
             if not ok:
                 self._restarting = False
