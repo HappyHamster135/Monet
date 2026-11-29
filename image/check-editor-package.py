@@ -12,7 +12,8 @@ import tempfile
 
 def main():
     with tempfile.TemporaryDirectory(prefix="monet-editor-package-") as directory:
-        os.environ.update(QT_QPA_PLATFORM="offscreen", XDG_RUNTIME_DIR=directory)
+        os.environ.update(QT_QPA_PLATFORM="offscreen", XDG_RUNTIME_DIR=directory,
+                          XDG_CACHE_HOME=str(Path(directory) / "cache"))
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QGuiApplication
         from PySide6.QtQml import QQmlComponent, QQmlEngine
