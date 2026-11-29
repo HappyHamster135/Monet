@@ -1,6 +1,33 @@
-# Monet 0.9.9 beta qualification
+# Monet 0.9.9 release qualification
 
-Status: development and local desktop preview. This is not a release approval.
+The release source includes the accumulated panel/editor, Spotify, color-picker
+and notch-media updates. Publication is gated by the general and native desktop
+suites, OS builds and installer checks in GitHub Actions. The sections below are
+a chronological development record: earlier preview failures and unfinished
+qualification notes describe those earlier candidates, not the final CI result.
+
+## Final-source checks — 29 November 2026
+
+- Rust: 141 tests and Clippy with warnings denied pass.
+- Complete native desktop run: 3,079 checks and 19 expected platform/VM skips.
+  Its sole failing module was a Task Manager fixture that accidentally
+  double-clicked a sort heading. Independent sort clicks now avoid the native
+  Configure Columns action; the corrected module passes.
+- A packaged upgrade exposed lost pins when restoring the compiled KDE task
+  manager's configuration. Launcher lists now remain typed even when the schema
+  is embedded in a resource. The native regression loads the actual KDE applet,
+  verifies Undo/Redo and saved-layout restoration, and checks pins after a
+  Plasma restart. Removing the fix makes the regression fail. All 18 focused
+  layout and native-polish checks pass with no skips.
+- The first candidate was cancelled before publication after this bug was found.
+  Its disposable VM successfully rolled back to 0.9.8-9 beta 2 with four panels,
+  eleven widget identities, notch preferences, a shortcut and a document intact.
+  Secure Boot and enforcing SELinux remain enabled. The corrected image is
+  checked separately before completing the release.
+
+Local evidence: `target/release099/` and `target/qualification099/package/`.
+Physical suspend/resume, docking and controlled battery-drain measurements remain
+hardware qualification work; virtual-display and VM checks do not replace them.
 
 The panel work targets 0.9.9, following 0.9.8-9 beta 2. It includes the taskbar
 item editor, independent Monet controls, editable Quick Settings, keyboard and

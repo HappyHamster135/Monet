@@ -47,8 +47,8 @@ with private_session() as env:
     try:
         print('Native panels: starting private display', flush=True)
         # Keep widget faces inert so no session services are started. KDE plugin
-        # aliases avoid loading compiled applets. Real Plasma containments and
-        # applet objects still exercise ownership, ordering and KConfig persistence.
+        # aliases keep tray/session services out during migration. The history
+        # checks below additionally load the real compiled task manager.
         for name in ('menu','games','weather','quick','sound','wifi','battery','clock','transfers','custom', 'org.kde.plasma.icontasks', 'org.kde.plasma.systemtray', 'org.kde.plasma.marginsseparator', 'org.kde.plasma.trash'):
             plugin=inert(name) if name.startswith('org.') else 'org.monet.'+name
             package=Path(env['XDG_DATA_HOME'])/'plasma/plasmoids'/plugin
@@ -136,8 +136,21 @@ with private_session() as env:
             from desktop_layouts import Layouts
             layouts=Layouts(lambda *args:evaluate(args[-1]) if '/PlasmaShell' in args else None,ROOT/'linux/share',
                 state=Path(env['XDG_STATE_HOME'])/'layouts',data=Path(env['XDG_DATA_HOME'])/'layouts')
+            # Keep migration fixtures inert, but catch compiled-schema type loss
+            # with a real task manager for every layout-history operation.
+            aliases.pop('org.kde.plasma.icontasks')
+            evaluate('panels().find(p=>p.widgets("org.monet.quick").length).addWidget("org.kde.plasma.icontasks");')
+            time.sleep(.5)
+            expected_pins=['applications:org.kde.konsole.desktop','preferred://filemanager']
+            evaluate('panels().forEach(p=>p.widgets("org.kde.plasma.icontasks").forEach(w=>{w.currentConfigGroup=["General"];w.writeConfig("launchers",'+json.dumps(expected_pins)+');w.reloadConfig();}));')
+            def check_pins():
+                pins=state('[].concat.apply([],panels().map(p=>p.widgets("org.kde.plasma.icontasks").map(w=>{w.currentConfigGroup=["General"];return w.readConfig("launchers",[]);})))')
+                assert pins==[expected_pins], pins
+            check_pins()
             result=layouts.command('native','begin');assert result['ok'],result
             original_layout=layouts.snapshot()
+            task_snapshot=next(w for p in original_layout['panels'] for w in p['widgets'] if w['plugin']=='org.kde.plasma.icontasks')
+            assert next(g['values']['launchers'] for g in task_snapshot['config'] if g['path']==['General'])==expected_pins
             evaluate('panels().forEach(p=>p.widgets("org.monet.transfers").forEach(w=>{w.currentConfigGroup=["General"];w.writeConfig("openRequest","completed-job");w.writeConfig("hiddenTransfers",["finished-job"]);}));')
             assert layouts.snapshot()==original_layout, 'Transfer activity entered the layout history'
             original_ids=state('[].concat.apply([],panels().map(p=>p.widgets().map(w=>w.id)))')
@@ -146,8 +159,10 @@ with private_session() as env:
             changed=layouts.snapshot();assert changed!=original_layout
             assert layouts.command('native','undo')['canRedo']
             assert layouts.snapshot()==original_layout, (layouts.snapshot(),original_layout)
+            check_pins()
             assert state('[].concat.apply([],panels().map(p=>p.widgets().map(w=>w.id)))')==original_ids
             layouts.command('native','redo');assert layouts.snapshot()==changed
+            check_pins()
             # Removing a widget and undoing must recover its preferences/order.
             removed=state('panelById('+str(bar)+').widgets("org.monet.sound")[0].id')
             evaluate('var w=panelById('+str(bar)+').widgetById('+str(removed)+');w.currentConfigGroup=["General"];w.writeConfig("showPercent",true);w.reloadConfig();')
@@ -171,6 +186,13 @@ with private_session() as env:
             assert layouts.command('native','undo')['ok']
             assert layouts.snapshot()==original_layout
             layouts.command('native','apply',saved['id']);assert layouts.snapshot()==original_layout
+            check_pins()
+            # Re-read persisted pins through a fresh compiled applet as well.
+            # The live task model may delay consuming configuration changes.
+            time.sleep(2)
+            stop(shell)
+            shell=launch(['plasmashell','--no-respawn']);ready();time.sleep(.5)
+            check_pins()
             print('Native layout undo/redo, removal, restore, saved preview/apply and failed-plugin recovery: passed',flush=True)
 
         print('Native panel round trip, pins, widget identity and restart: passed')

@@ -124,6 +124,13 @@ class Layouts(unittest.TestCase):
         self.assertTrue(defaults['org.monet.quick']['General']['showVolume'])
         self.assertFalse(defaults['org.monet.sound']['General']['showPercent'])
 
+    def test_compiled_kde_task_managers_keep_launcher_lists_typed(self):
+        from unittest.mock import patch
+        with patch.object(Path, 'glob', return_value=iter(())):
+            defaults=m.defaults(self.tmp.name)
+        for plugin in ('org.kde.plasma.icontasks', 'org.kde.plasma.taskmanager'):
+            self.assertEqual(defaults[plugin]['General']['launchers'], [])
+
     def test_nested_preferences_survive_named_layout_and_reject_corruption(self):
         child = {'key':'t18', 'plugin':'org.kde.plasma.volume',
                  'settings':base64.b64encode(b'[General]\nshowPercent=true\n').decode()}

@@ -159,6 +159,12 @@ def defaults(share):
     # delayed first-login initialization as the same default, not an edit.
     result.setdefault('org.kde.plasma.systemtray', {}).setdefault('General', {}).setdefault(
         'disabledStatusNotifiers', ['Xwayland Video Bridge'])
+    # These KDE applets can embed their schema in a compiled resource. With
+    # no XML on disk, Plasma's readConfig(key, '') coerces launcher lists to
+    # text; writing that text back clears the live task manager's pins.
+    # A typed fallback lets KConfig decode its escaped list correctly.
+    for plugin in ('org.kde.plasma.icontasks', 'org.kde.plasma.taskmanager'):
+        result.setdefault(plugin, {}).setdefault('General', {}).setdefault('launchers', [])
     return result
 
 
