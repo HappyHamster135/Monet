@@ -42,6 +42,7 @@ ColumnLayout {
             : sheet.info.wifi === true && sheet.info.network ? i18n("Connected to %1", sheet.info.network)
             : sheet.wiredNetwork && sheet.wiredNetwork.available ? i18n("Not connected") : ""
     }
+    VpnControls { tone: look }
     // On a cable: each adapter, and its addresses while it's connected (monet-quick lan).
     SettingsControls.Caption { objectName: "search-lan"; tone: look; text: i18n("LAN (Ethernet)") }
     SettingsControls.Card {

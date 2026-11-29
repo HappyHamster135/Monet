@@ -33,6 +33,8 @@ ColumnLayout {
             : i18n("Monet keeps your files as they were, every hour.")
     }
 
+    GuidedRestore { tone: look }
+
     // From Files' menu: this file's earlier versions.
     SettingsControls.Caption {
         tone: look

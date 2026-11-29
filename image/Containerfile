@@ -44,6 +44,7 @@ RUN dnf -y install filelight flatpak-libs && dnf clean all
 RUN dnf5 -y install wimlib-utils ntfsprogs ntfs-3g dosfstools exfatprogs e2fsprogs udisks2 efibootmgr python3 python3-numpy python3-pillow python3-zxing-cpp rsync \
     python3-pyside6 python3-pynacl python3-dbus python3-evdev python3-pyudev python3-gobject libgudev ibus ibus-panel ibus-setup at-spi2-core lz4-libs binutils \
     cryptsetup tpm2-tss rclone procps-ng kvantum \
+    NetworkManager-openvpn cups cups-client cups-ipptool sane-backends sane-backends-drivers-scanners sane-airscan \
  && dnf5 -y install --skip-unavailable rsms-inter-fonts plymouth-plugin-script umu-launcher \
     google-carlito-fonts google-crosextra-caladea-fonts \
  && dnf5 clean all

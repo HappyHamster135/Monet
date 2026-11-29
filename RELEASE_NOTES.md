@@ -2,12 +2,15 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 
 **Start here: [Install Monet](https://github.com/HappyHamster135/Monet/blob/HEAD/docs/INSTALL.md)**
 
-### New in 0.9.9-1: App access controls
+### New in 0.9.9-1: Recovery and everyday controls
 
 - **Review an app’s access.** Open Settings → Privacy → App access to see the network, file, audio and device access granted to installed Flatpak apps. Ordinary desktop apps are clearly identified as outside these sandbox controls.
 - **Choose which apps can use the network.** Allow or turn off network access for an individual Flatpak app in your account. Quit and reopen the app for the change to take effect.
 - **Keep your other permissions.** Changing network access preserves existing folder grants and other overrides, including after an app update. The page checks the saved result before reporting success.
 - **Find the app you need.** Search installed apps or move through the list with the keyboard. Separate installations are identified, and the page explains when an account-level change affects multiple copies of the same app.
+- **Restore with a preview.** Settings → Backups can review a saved account, restore selected personal files, desktop preferences, saved layouts and an app inventory, and keep conflicting current files. Restore can be cancelled and retried without creating duplicate copies. Credentials and installed applications stay separate.
+- **Connect your VPN.** Settings → Internet lists saved VPNs, confirms connection changes and imports OpenVPN or WireGuard profiles. Imports stay disconnected until you choose Connect; the desktop handles credentials.
+- **Print and scan from Settings.** Discover and set up driverless IPP printers, send a test page, select a default and cancel your waiting jobs. Find SANE-compatible scanners and save a single page as PNG at 150 or 300 dpi, with cancellation and protection for existing files.
 
 ### New in 0.9.9: Your taskbar, your controls
 

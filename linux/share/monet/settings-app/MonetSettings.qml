@@ -245,7 +245,8 @@ Shared.MonetWindow {
               + " " + i18nc("Settings search words, space-separated", "title bar titlebar borderless window frame buttons") },
         { id: "wifi", name: i18n("Internet"), glyph: "M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20M2 12h20M12 2c-5 5-5 15 0 20M12 2c5 5 5 15 0 20",
           words: i18nc("Settings search words, space-separated",
-                      "wifi wi-fi wireless network internet password") },
+                      "wifi wi-fi wireless network internet password")
+              + " " + i18nc("Settings search words, space-separated", "vpn wireguard openvpn tunnel") },
         { id: "bluetooth", name: i18n("Bluetooth"), glyph: "M7 7l10 10-5 5V2l5 5L7 17",
           words: i18nc("Settings search words, space-separated",
                       "bluetooth headphones controller gamepad mouse keyboard pair") },

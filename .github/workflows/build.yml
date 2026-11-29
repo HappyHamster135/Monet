@@ -77,11 +77,22 @@ jobs:
             -e MONET_TEST_BROWSER_UPSTREAM=/results/upstream.xpi \
             localhost/monet-desktop-tests:44 \
             python3 tools/test.py --require-desktop --summary /results/summary.json
+      - name: Restore, VPN, printing and scanning with isolated services
+        run: |
+          # NET_ADMIN applies only inside this rootless container's private
+          # network namespace. No host bus, network, devices or home are exposed.
+          podman run --rm --init --network=none --cap-add=NET_ADMIN \
+            -e MONET_DEVICE_FIXTURE=1 -v "$PWD:/src:ro" \
+            localhost/monet-desktop-tests:44 \
+            python3 tests/fixtures/settings-device-services.py \
+            > target/desktop-tests/device-services.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: desktop-test-results
-          path: target/desktop-tests/summary.json
+          path: |
+            target/desktop-tests/summary.json
+            target/desktop-tests/device-services.json
           if-no-files-found: warn
 
   linux:

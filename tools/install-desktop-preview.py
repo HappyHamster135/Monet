@@ -321,6 +321,37 @@ def editor_plan(system_share=Path('/usr/share')):
     return files
 
 
+def settings_plan(system_share=Path('/usr/share')):
+    """Refresh only Settings and its user-scoped backend, with rollback receipts."""
+    files = {}
+    private = PRIVATE / 'settings-preview'
+    def put(path, data, mode=0o644):
+        files[path] = (data, mode)
+    for folder in ('widgets', 'games', 'window-buttons', 'settings', 'textures'):
+        put(private / 'monet' / folder, system_share / 'monet' / folder)
+    for folder in ('settings-app', 'monet_runtime'):
+        for source in (ROOT / 'linux/share/monet' / folder).rglob('*'):
+            if source.is_file() and source.suffix not in ('.pyc', '.qmlc', '.jsc'):
+                put(private / 'monet' / folder / source.relative_to(ROOT / 'linux/share/monet' / folder), source.read_bytes())
+    # Other quick-helper resources continue to resolve to the installed OS.
+    for source in (system_share / 'monet').iterdir():
+        target = private / 'monet' / source.name
+        if source.suffix not in ('.qmlc', '.jsc', '.pyc') and source.name not in ('settings-app', 'monet_runtime', 'widgets', 'games', 'window-buttons', 'settings', 'textures'):
+            put(target, source)
+    helpers = private / 'libexec'
+    quick = render(ROOT / 'linux/libexec/monet-quick', private_data=True).replace(str(PRIVATE).encode(), str(private).encode())
+    quick = quick.replace(str(HELPERS / 'monet-quick').encode(), str(helpers / 'monet-quick').encode())
+    put(helpers / 'monet-quick', quick, 0o755)
+    launcher = (ROOT / 'linux/libexec/monet-settings').read_text().replace('@DATADIR@', str(private)).replace('@LIBEXECDIR@', '/usr/libexec')
+    launcher = launcher.replace('_loader.exec_module(games)', '_loader.exec_module(games)\ngames.PROGRAMS["helper"] = ' + repr(str(helpers / 'monet-quick')))
+    put(helpers / 'monet-settings', launcher.encode(), 0o755)
+    desktop = (ROOT / 'linux/share/applications/monet-settings.desktop').read_text().replace('@LIBEXECDIR@/monet-settings', str(helpers / 'monet-settings'))
+    put(DATA / 'applications/monet-settings.desktop', desktop.encode())
+    # Existing launch paths (notch, keyboard shortcut, CLI) enter the same host.
+    put(HELPERS / 'monet-settings', helpers / 'monet-settings')
+    return files
+
+
 def window_frames_plan():
     """Override the active Monet shadow theme without changing window preferences."""
     folder = Path('aurorae/themes/MonetBare')
@@ -801,6 +832,7 @@ if __name__ == '__main__':
     parser.add_argument('--dock-bundle', type=Path)
     parser.add_argument('--native-bundles', type=Path, help='Matching activity, launcher, dock, Files and Archives bundles')
     parser.add_argument('--notch', action='store_true', help='Update only the notch and its pad service, preserving desktop preferences')
+    parser.add_argument('--settings', action='store_true', help='Update only Settings and its user-scoped backend')
     parser.add_argument('--editor', action='store_true', help='Update the taskbar and notch editor and its Settings entry point')
     parser.add_argument('--window-frames', action='store_true', help='Update Monet window shadows without changing the selected theme; may be combined with --notch')
     parser.add_argument('--window-placement', action='store_true', help='Update window geometry and restart checkpoints; KWin loads the script at the next sign-in')
@@ -809,6 +841,8 @@ if __name__ == '__main__':
     parser.add_argument('--panel-editor-bundle', type=Path, help='Runtime-checked inline widget settings module; requires --editor')
     parser.add_argument('--monet-prefix', type=Path, help='Root-owned tested CLI preview; remembered for future previews')
     args = parser.parse_args()
+    if args.settings and (args.restore or args.retire or args.notch or args.editor or args.titles or args.window_frames or args.window_placement or args.native_bundles or args.monet_prefix or args.panel_editor_bundle or args.pointer_shortcuts_bundle or args.task_manager_bundle or args.dock_bundle):
+        parser.error('--settings cannot be combined with another preview target')
     if args.panel_editor_bundle and not args.editor: parser.error('--panel-editor-bundle requires --editor')
     if args.retire and args.restore: parser.error('--retire cannot be combined with --restore')
     if args.launchers_only and not args.retire: parser.error('--launchers-only requires --retire')
@@ -835,5 +869,9 @@ if __name__ == '__main__':
         if args.pointer_shortcuts_bundle: files.update(pointer_preview_plan(args.pointer_shortcuts_bundle))
         if args.apply: apply(files)
         else: print(json.dumps({'files': len(files), 'data': str(DATA), 'targets': [name for name, active in [('notch', args.notch), ('editor', args.editor), ('window-frames', args.window_frames), ('window-placement', args.window_placement), ('titles',args.titles), ('mouse-shortcuts',bool(args.pointer_shortcuts_bundle))] if active]}, indent=2))
+    elif args.settings:
+        files = settings_plan()
+        if args.apply: apply(files)
+        else: print(json.dumps({'files': len(files), 'target': 'settings'}, indent=2))
     elif args.apply: apply(plan(args.task_manager_bundle, args.monet_prefix, args.dock_bundle, args.native_bundles))
     else: print(json.dumps({'files': len(plan(args.task_manager_bundle, args.monet_prefix, args.dock_bundle, args.native_bundles)), 'data': str(DATA), 'helpers': str(HELPERS)}, indent=2))

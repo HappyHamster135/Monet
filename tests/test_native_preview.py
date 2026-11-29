@@ -22,6 +22,25 @@ def load(name, filename):
 
 
 class NativePreview(unittest.TestCase):
+    def test_settings_preview_is_scoped_and_keeps_system_paths(self):
+        p = load('settings_preview', 'install-desktop-preview.py')
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            p.PRIVATE = base / 'private'; p.DATA = base / 'data'; p.HELPERS = base / 'helpers'
+            system = base / 'system'; (system / 'monet').mkdir(parents=True)
+            (system / 'monet/existing-resource').write_text('keep')
+            files = p.settings_plan(system)
+            private = p.PRIVATE / 'settings-preview'
+            for name in ('GuidedRestore.qml', 'VpnControls.qml', 'PrinterControls.qml'):
+                self.assertEqual(files[private / 'monet/settings-app' / name][0],
+                                 (ROOT / 'linux/share/monet/settings-app' / name).read_bytes())
+            helper = files[private / 'libexec/monet-quick'][0].decode()
+            self.assertIn('DATADIR = "' + str(private) + '"', helper)
+            self.assertIn('LIBEXECDIR = "/usr/libexec"', helper)
+            self.assertEqual(files[private / 'monet/existing-resource'][0], system / 'monet/existing-resource')
+            self.assertEqual(files[p.HELPERS / 'monet-settings'][0], private / 'libexec/monet-settings')
+            self.assertFalse(any('plasmoids' in str(path) or 'spotify' in str(path) for path in files))
+
     def test_window_placement_preview_uses_local_reader_and_keeps_installed_session_work(self):
         p = load('native_preview_placement', 'install-desktop-preview.py')
         with tempfile.TemporaryDirectory() as tmp:
