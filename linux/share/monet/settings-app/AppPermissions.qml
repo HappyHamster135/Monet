@@ -33,7 +33,7 @@ ColumnLayout {
         current = {}
         const request = ++revision
         sheet.ask("app-permissions", out => {
-            if (request !== access.revision) return
+            if (!access || request !== access.revision) return
             const result = sheet.json(out, {})
             access.apps = result.ok ? result.apps : []
             access.message = result.ok ? (access.apps.length ? "" : i18n("No Flatpak apps are installed."))
@@ -48,7 +48,7 @@ ColumnLayout {
         message = ""
         const request = ++revision
         sheet.ask("app-permissions review " + app.id + " " + app.installation, out => {
-            if (request !== access.revision) return
+            if (!access || request !== access.revision) return
             const result = sheet.json(out, {})
             access.current = result.ok ? result : {}
             access.message = result.ok ? "" : i18n("This app's access could not be read. Try Refresh.")
@@ -61,7 +61,7 @@ ColumnLayout {
         const request = ++revision
         sheet.ask("app-permissions network " + current.id + " " + current.installation + " "
                   + current.token + " " + (current.network ? "off" : "on"), out => {
-            if (request !== access.revision) return
+            if (!access || request !== access.revision) return
             const result = sheet.json(out, {})
             if (result.ok) access.current = result
             access.message = result.ok

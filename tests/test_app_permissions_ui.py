@@ -57,3 +57,16 @@ class AppAccess(unittest.TestCase):
             self.assertGreater(row.width(), 100)
             self.assertLessEqual(row.width(), self.window.width())
         self.assertFalse(warnings, warnings)
+
+    def test_leaving_the_page_ignores_a_late_permissions_reply(self):
+        warnings = []
+        self.engine.warnings.connect(lambda errors: warnings.extend(str(e) for e in errors))
+        self.helper.held_commands.add("app-permissions")
+        select_settings_page(self.window, "privacy")
+        self.wait_for(lambda: self.helper.pending_commands)
+        ticket = self.helper.pending_commands.pop()
+        select_settings_page(self.window, "sound")
+        self.helper.done.emit(ticket, '{"ok":true,"apps":[]}', 0, "")
+        QTest.qWait(50)
+        self.assertEqual(self.window.property("page"), "sound")
+        self.assertFalse(warnings, warnings)
