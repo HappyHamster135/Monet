@@ -556,9 +556,9 @@ msgid ""
 msgstr ""
 
 #: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:98 linux/share/monet/settings-app/AppPermissions.qml:99 linux/share/monet/settings-app/MonetSettings.qml:2810
-#: linux/share/monet/settings-app/OutputOrder.qml:162 linux/share/monet/settings-app/PrinterControls.qml:101 linux/share/monet/settings-app/SettingsPasswords.qml:141
+#: linux/share/monet/settings-app/OutputOrder.qml:162 linux/share/monet/settings-app/PrinterControls.qml:154 linux/share/monet/settings-app/SettingsPasswords.qml:141
 #: linux/share/monet/settings-app/SettingsRecovery.qml:92 linux/share/monet/settings-app/SettingsStorage.qml:83 linux/share/monet/settings-app/SettingsUpdates.qml:223
-#: linux/share/monet/settings-app/StorageDetails.qml:40 linux/share/monet/settings-app/VpnControls.qml:70 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AgentDetail.qml:75
+#: linux/share/monet/settings-app/StorageDetails.qml:40 linux/share/monet/settings-app/VpnControls.qml:99 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AgentDetail.qml:75
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/FileShelf.qml:144 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:53 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/Music.qml:297
 #: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:162 linux/share/plasma/plasmoids/org.monet.storage/contents/ui/main.qml:79 linux/share/plasma/plasmoids/org.monet.weather/contents/ui/WeatherDetails.qml:296
 #: linux/libexec/monet-files-tools:834 linux/share/monet/utilities/fan_page.py:75 linux/share/monet/utilities/agent_page.py:56
@@ -2583,7 +2583,7 @@ msgstr ""
 msgid "Add widgets…"
 msgstr "Dodaj widżety…"
 
-#: linux/share/monet/panel/MonetPanelConfiguration.qml:1280 linux/share/monet/settings-app/PrinterControls.qml:102 linux/share/monet/settings-app/VpnControls.qml:71
+#: linux/share/monet/panel/MonetPanelConfiguration.qml:1280 linux/share/monet/settings-app/PrinterControls.qml:155 linux/share/monet/settings-app/VpnControls.qml:100
 msgid "Advanced…"
 msgstr "Zaawansowane…"
 
@@ -3013,69 +3013,81 @@ msgstr "Szczegóły w światłach"
 msgid "Neutral grays"
 msgstr "Neutralne szarości"
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:27
+#: linux/share/monet/settings-app/GuidedRestore.qml:33
 msgid "The operation could not be completed. Try again."
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:40
+#: linux/share/monet/settings-app/GuidedRestore.qml:54
+msgid "Restore status is unavailable. Try Refresh status."
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:66
 msgid "Choose the saved account folder inside Monet Backup"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:43
+#: linux/share/monet/settings-app/GuidedRestore.qml:69
 msgid "Guided restore"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:46
+#: linux/share/monet/settings-app/GuidedRestore.qml:72
 msgid ""
 "Choose your saved account folder on a mounted backup drive, or inside an earlier version. Unlock encrypted drives in Files first."
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:49
+#: linux/share/monet/settings-app/GuidedRestore.qml:77
 msgid "Choose backup…"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:60
+#: linux/share/monet/settings-app/GuidedRestore.qml:81
+msgid "Refresh status"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:87
+msgid "Checking restore status…"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:97
 msgid "Saved account"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:70
+#: linux/share/monet/settings-app/GuidedRestore.qml:107
 msgid "Personal files"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:70
+#: linux/share/monet/settings-app/GuidedRestore.qml:107
 msgid "Desktop preferences"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:71
+#: linux/share/monet/settings-app/GuidedRestore.qml:108
 msgid "Saved desktop layouts"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:71
+#: linux/share/monet/settings-app/GuidedRestore.qml:108
 msgid "App list"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:78
+#: linux/share/monet/settings-app/GuidedRestore.qml:115
 msgid "%1 files · %2 · %3 existing paths"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:90
+#: linux/share/monet/settings-app/GuidedRestore.qml:127
 msgid ""
 "Current files are kept. Different copies are restored beside them; identical files are skipped. Passwords, accounts, startup programs and installed apps are not restored. Saved layouts can be applied from Desktop layouts. Restored preferences take effect only where no current file exists, after signing in again."
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:94
+#: linux/share/monet/settings-app/GuidedRestore.qml:131
 msgid "Restore selected files"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:103
+#: linux/share/monet/settings-app/GuidedRestore.qml:140
 msgid "Checking backup…"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:104
+#: linux/share/monet/settings-app/GuidedRestore.qml:141
 msgid "%1 of %2 files"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:107
+#: linux/share/monet/settings-app/GuidedRestore.qml:144
 msgid "Cancel restore"
 msgstr ""
 
@@ -4235,7 +4247,7 @@ msgstr ""
 msgid "%1. %2"
 msgstr ""
 
-#: linux/share/monet/settings-app/OutputOrder.qml:122 linux/share/monet/settings-app/VpnControls.qml:52
+#: linux/share/monet/settings-app/OutputOrder.qml:122 linux/share/monet/settings-app/VpnControls.qml:81
 msgid "Disconnected"
 msgstr ""
 
@@ -4266,101 +4278,117 @@ msgstr ""
 msgid "Connect an audio output, then refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:31
+#: linux/share/monet/settings-app/PrinterControls.qml:46
+msgid "Printer status is unavailable. Try Refresh."
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:62
+msgid "Scan status is unavailable. Try Refresh."
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:77
 msgid "The device service is unavailable. Try Refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:61
+#: linux/share/monet/settings-app/PrinterControls.qml:114
 msgid "Save scanned page"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:63
+#: linux/share/monet/settings-app/PrinterControls.qml:116
 msgid "PNG image (*.png)"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:75
+#: linux/share/monet/settings-app/PrinterControls.qml:128
 msgid "Your default"
 msgstr "Domyślna"
 
-#: linux/share/monet/settings-app/PrinterControls.qml:79
+#: linux/share/monet/settings-app/PrinterControls.qml:132
 msgid "Make default"
 msgstr "Ustaw jako domyślną"
 
-#: linux/share/monet/settings-app/PrinterControls.qml:83
+#: linux/share/monet/settings-app/PrinterControls.qml:136
 msgid "Test page"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:91
+#: linux/share/monet/settings-app/PrinterControls.qml:144
 msgid "No configured printers"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:92
+#: linux/share/monet/settings-app/PrinterControls.qml:145
 msgid "Turn on your printer and connect it to this network, or use USB."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:98
+#: linux/share/monet/settings-app/PrinterControls.qml:151
 msgid "Add printer…"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:106
+#: linux/share/monet/settings-app/PrinterControls.qml:159
 msgid ""
 "Set up an IPP printer without a driver. For USB, older printers or administrator authentication, use Advanced."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:115
+#: linux/share/monet/settings-app/PrinterControls.qml:168
 msgid "Printer name, for example Office"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:116
+#: linux/share/monet/settings-app/PrinterControls.qml:169
 msgid "ipp://printer.local/ipp/print"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:119
+#: linux/share/monet/settings-app/PrinterControls.qml:172
 msgid "Add printer"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:124
+#: linux/share/monet/settings-app/PrinterControls.qml:177
 msgid "Print queue"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:127
+#: linux/share/monet/settings-app/PrinterControls.qml:180
 msgid "No waiting jobs"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:135
+#: linux/share/monet/settings-app/PrinterControls.qml:188
 msgid "Cancel job"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:144
+#: linux/share/monet/settings-app/PrinterControls.qml:197
 msgid "Waiting for the device service…"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:146
+#: linux/share/monet/settings-app/PrinterControls.qml:201
+msgid "Checking printers…"
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:203
 msgid "Scanners"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:149
+#: linux/share/monet/settings-app/PrinterControls.qml:206
 msgid ""
 "Scan one page to a PNG image. Choose a scanner and resolution, then choose where to save. Existing files are never replaced."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:152
+#: linux/share/monet/settings-app/PrinterControls.qml:209
 msgid "Find scanners"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:172
+#: linux/share/monet/settings-app/PrinterControls.qml:229
 msgid "150 dpi"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:173
+#: linux/share/monet/settings-app/PrinterControls.qml:230
 msgid "300 dpi"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:174
+#: linux/share/monet/settings-app/PrinterControls.qml:231
 msgid "Scan and save…"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:178
+#: linux/share/monet/settings-app/PrinterControls.qml:235
+msgid "Checking scan status…"
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:240
 msgid "Cancel scan"
 msgstr ""
 
@@ -4946,7 +4974,7 @@ msgid "Pair headphones, a controller or a mouse to see them here."
 msgstr "Sparuj słuchawki, kontroler lub mysz, aby pojawiły się tutaj."
 
 #: linux/share/monet/settings-app/SettingsBluetooth.qml:77 linux/share/monet/settings-app/SettingsGames.qml:68 linux/share/monet/settings-app/SettingsPhone.qml:68
-#: linux/share/monet/settings-app/SettingsWifi.qml:28 linux/share/monet/settings-app/SettingsWifi.qml:121 linux/share/monet/settings-app/VpnControls.qml:52
+#: linux/share/monet/settings-app/SettingsWifi.qml:28 linux/share/monet/settings-app/SettingsWifi.qml:121 linux/share/monet/settings-app/VpnControls.qml:81
 #: linux/share/plasma/plasmoids/org.monet.battery/contents/ui/main.qml:733 linux/share/plasma/plasmoids/org.monet.bluetooth/contents/ui/main.qml:733 linux/share/plasma/plasmoids/org.monet.brightness/contents/ui/main.qml:733
 #: linux/share/plasma/plasmoids/org.monet.nightlight/contents/ui/main.qml:733 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:201 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:233
 #: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/main.qml:733 linux/share/plasma/plasmoids/org.monet.quiet/contents/ui/main.qml:733 linux/share/plasma/plasmoids/org.monet.wifi/contents/ui/main.qml:733
@@ -4969,12 +4997,12 @@ msgstr "Rozłączanie…"
 msgid "Connecting…"
 msgstr "Łączenie…"
 
-#: linux/share/monet/settings-app/SettingsBluetooth.qml:96 linux/share/monet/settings-app/SettingsStorage.qml:600 linux/share/monet/settings-app/VpnControls.qml:55
+#: linux/share/monet/settings-app/SettingsBluetooth.qml:96 linux/share/monet/settings-app/SettingsStorage.qml:600 linux/share/monet/settings-app/VpnControls.qml:84
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AgentDetail.qml:73 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:203 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:235
 msgid "Disconnect"
 msgstr "Rozłącz"
 
-#: linux/share/monet/settings-app/SettingsBluetooth.qml:96 linux/share/monet/settings-app/SettingsStorage.qml:600 linux/share/monet/settings-app/VpnControls.qml:55
+#: linux/share/monet/settings-app/SettingsBluetooth.qml:96 linux/share/monet/settings-app/SettingsStorage.qml:600 linux/share/monet/settings-app/VpnControls.qml:84
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AgentDetail.qml:73 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:203 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:220
 #: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:235 linux/share/monet/passwords/browser_prompt.py:48
 msgid "Connect"
@@ -8671,41 +8699,49 @@ msgstr ""
 msgid "100% is normal volume. Higher levels boost this app."
 msgstr ""
 
-#: linux/share/monet/settings-app/VpnControls.qml:24
+#: linux/share/monet/settings-app/VpnControls.qml:34
 msgid "VPN status is unavailable. Try Refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/VpnControls.qml:32
+#: linux/share/monet/settings-app/VpnControls.qml:49
+msgid "The VPN change could not be confirmed. Try Refresh."
+msgstr ""
+
+#: linux/share/monet/settings-app/VpnControls.qml:61
 msgid "Import VPN profile"
 msgstr ""
 
-#: linux/share/monet/settings-app/VpnControls.qml:33
+#: linux/share/monet/settings-app/VpnControls.qml:62
 msgid "VPN profiles (*.ovpn *.conf)"
 msgstr ""
 
-#: linux/share/monet/settings-app/VpnControls.qml:39
+#: linux/share/monet/settings-app/VpnControls.qml:68
 msgid "VPN"
 msgstr ""
 
-#: linux/share/monet/settings-app/VpnControls.qml:42
+#: linux/share/monet/settings-app/VpnControls.qml:71
 msgid ""
 "Connect a saved VPN or import an OpenVPN or WireGuard profile. Passwords are requested by the desktop's connection dialog."
 msgstr ""
 
-#: linux/share/monet/settings-app/VpnControls.qml:62
+#: linux/share/monet/settings-app/VpnControls.qml:91
 msgid "No saved VPNs"
 msgstr ""
 
-#: linux/share/monet/settings-app/VpnControls.qml:63
+#: linux/share/monet/settings-app/VpnControls.qml:92
 msgid "Ask your provider for a connection profile."
 msgstr ""
 
-#: linux/share/monet/settings-app/VpnControls.qml:69
+#: linux/share/monet/settings-app/VpnControls.qml:98
 msgid "Import profile…"
 msgstr ""
 
-#: linux/share/monet/settings-app/VpnControls.qml:75
+#: linux/share/monet/settings-app/VpnControls.qml:104
 msgid "Waiting for NetworkManager…"
+msgstr ""
+
+#: linux/share/monet/settings-app/VpnControls.qml:108
+msgid "Checking saved VPNs…"
 msgstr ""
 
 #: linux/share/monet/settings-app/WindowFocus.qml:20 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:49 linux/libexec/monet-quick:9530
