@@ -8,25 +8,54 @@ ColumnLayout {
     property var tone
     property var profiles: []
     property bool busy: false
+    property bool reading: false
+    property bool loaded: false
+    property string statusError: ""
     property string message: ""
     property int revision: 0
     spacing: 12
     Layout.fillWidth: true
+    function acceptStatus(result) {
+        // Keep unchanged delegates (and their keyboard focus) across refreshes.
+        if (JSON.stringify(profiles) !== JSON.stringify(result.profiles)) profiles = result.profiles
+        loaded = true
+        statusError = ""
+    }
+    function refresh() {
+        if (busy || reading || !sheet.pollingActive) return
+        reading = true
+        const ticket = revision
+        sheet.ask("vpn-controls", (out, code) => {
+            if (!vpn) return
+            vpn.reading = false
+            if (ticket !== vpn.revision) return
+            const result = sheet.json(out, {}) || {}
+            if (code === 0 && result.ok === true && Array.isArray(result.profiles)) vpn.acceptStatus(result)
+            else vpn.statusError = (result.ok !== true && result.message) || i18n("VPN status is unavailable. Try Refresh.")
+        })
+    }
     function request(action) {
+        if (!action) { refresh(); return }
         if (busy) return
         busy = true
         const ticket = ++revision
-        sheet.ask("vpn-controls " + action, out => {
+        sheet.ask("vpn-controls " + action, (out, code) => {
             if (!vpn || ticket !== vpn.revision) return
-            const result = sheet.json(out, {ok:false})
+            const result = sheet.json(out, {}) || {}
             vpn.busy = false
-            if (result.ok) vpn.profiles = result.profiles || []
-            vpn.message = result.message || (result.ok ? "" : i18n("VPN status is unavailable. Try Refresh."))
+            const ok = code === 0 && result.ok === true && Array.isArray(result.profiles)
+            if (ok) vpn.acceptStatus(result)
+            vpn.message = ok ? (result.message || "")
+                : ((result.ok !== true && result.message) || i18n("The VPN change could not be confirmed. Try Refresh."))
         })
     }
     Component.onCompleted: request("")
     Component.onDestruction: revision++
-    Timer { interval: 10000; repeat: true; running: sheet.pollingActive && !vpn.busy; onTriggered: vpn.request("") }
+    Timer { interval: 10000; repeat: true; running: sheet.pollingActive && !vpn.busy && !vpn.reading; onTriggered: vpn.refresh() }
+    Connections {
+        target: sheet
+        function onPollingActiveChanged() { if (sheet.pollingActive) vpn.refresh() }
+    }
     FileDialog {
         id: profileFile
         title: i18n("Import VPN profile")
@@ -58,7 +87,7 @@ ColumnLayout {
             }
         }
         SettingsControls.SettingRow {
-            tone: vpn.tone; visible: !vpn.busy && vpn.profiles.length === 0; divider: false
+            tone: vpn.tone; visible: vpn.loaded && vpn.profiles.length === 0; divider: false
             title: i18n("No saved VPNs")
             detail: i18n("Ask your provider for a connection profile.")
         }
@@ -67,11 +96,15 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
         SettingsControls.Pill { tone: vpn.tone; text: i18n("Import profile…"); enabledPill: !vpn.busy; onClicked: profileFile.open() }
-        SettingsControls.Pill { tone: vpn.tone; text: i18n("Refresh"); enabledPill: !vpn.busy; onClicked: vpn.request("") }
+        SettingsControls.Pill { tone: vpn.tone; text: i18n("Refresh"); enabledPill: !vpn.busy && !vpn.reading; onClicked: vpn.refresh() }
         SettingsControls.Pill { tone: vpn.tone; text: i18n("Advanced…"); onClicked: sheet.ask("kde wifi") }
     }
     SettingsControls.MaintenanceText {
         tone: vpn.tone; visible: vpn.busy || vpn.message !== ""
         text: vpn.busy ? i18n("Waiting for NetworkManager…") : vpn.message
+    }
+    SettingsControls.MaintenanceText {
+        tone: vpn.tone; visible: vpn.statusError !== "" || (!vpn.loaded && vpn.reading)
+        text: vpn.statusError || i18n("Checking saved VPNs…")
     }
 }

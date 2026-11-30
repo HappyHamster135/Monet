@@ -143,6 +143,28 @@ for that commit only; these runtime changes need their own final package checks.
 
 ## Release gates
 
+### Live status and recovery
+
+VPN, printer and restore controls separate passive status reads from foreground
+actions. Refreshes retain unchanged VPN/printer rows and their keyboard focus,
+leave action feedback visible, and ignore replies superseded by a later action.
+An older progress response cannot undo a successful cancellation. Failed helper
+processes cannot confirm a change even if their output claims success.
+
+The print queue checks for new jobs even when it was empty. Printer inventory and
+scan status load independently, so slow or unavailable CUPS does not delay scan
+cancellation. Unconfirmed initial inventories do not claim there are no printers
+or jobs. Guided restore offers an explicit status retry after a service error.
+Progress polling pauses while Settings is hidden, minimized or inactive and
+refreshes on return; the background restore and scan workers continue running.
+
+The native QML regressions cover these races, keyboard operation, status failures,
+minimize/resume and late responses after navigation. This pass keeps its source,
+local installation and qualification evidence in `target/live-controls0991/`.
+Earlier qualification receipts continue to describe only their recorded commit.
+
+### Packaged qualification
+
 The development branch runs the complete general and required desktop suites,
 Rust tests and lint, Linux packaging, native Windows checks and Windows packaging.
 The desktop job also runs the real isolated NetworkManager/WireGuard, CUPS/IPP,

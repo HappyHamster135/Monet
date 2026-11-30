@@ -11,6 +11,7 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 - **Restore with a preview.** Settings → Backups can review a saved account, restore selected personal files, desktop preferences, saved layouts and an app inventory, and keep conflicting current files. Restore can be cancelled and retried without creating duplicate copies. Credentials and installed applications stay separate.
 - **Connect your VPN.** Settings → Internet lists saved VPNs, confirms connection changes and imports OpenVPN or WireGuard profiles. Imports stay disconnected until you choose Connect; the desktop handles credentials.
 - **Print and scan from Settings.** Discover and set up driverless IPP printers, send a test page, select a default and cancel your waiting jobs. Find SANE-compatible scanners and save a single page as PNG at 150 or 300 dpi, with cancellation and protection for existing files.
+- **Status that keeps up.** Print queues notice jobs from other apps. VPN and printer refreshes keep unchanged controls focused and leave failure messages visible. Restore and scan progress catch up when you return to Settings, with cancellation available during background checks.
 
 Beta scope: app permissions other than network access are review-only. Scanning is single-page PNG; use Advanced for printer-specific setup. Virtual device tests do not certify physical printer/scanner compatibility, VPN provider login dialogs or hardware sleep/wake. See the [beta qualification notes](docs/RELEASE-0.9.9-1.md) for coverage and restore limits.
 

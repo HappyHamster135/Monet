@@ -10,6 +10,9 @@ ColumnLayout {
     property var job: ({})
     property var selected: ["documents"]
     property bool busy: false
+    property bool reading: false
+    property bool jobLoaded: false
+    property string statusError: ""
     property string message: ""
     property int revision: 0
     readonly property bool running: job.state === "running" || job.state === "starting"
@@ -19,22 +22,45 @@ ColumnLayout {
         if (busy) return
         busy = true
         const ticket = ++revision
-        sheet.ask("guided-restore " + action, out => {
+        sheet.ask("guided-restore " + action, (out, code) => {
             if (!restore || ticket !== restore.revision) return
-            const result = sheet.json(out, {ok:false})
+            const result = sheet.json(out, {}) || {}
             restore.busy = false
-            if (result.ok) { restore.message = ""; callback(result) }
-            else restore.message = result.message || i18n("The operation could not be completed. Try again.")
+            if (code === 0 && result.ok === true) {
+                restore.message = ""
+                if (typeof result.state === "string") { restore.jobLoaded = true; restore.statusError = "" }
+                callback(result)
+            } else restore.message = (result.ok !== true && result.message) || i18n("The operation could not be completed. Try again.")
         })
     }
     function review(path) {
+        if (busy || running || !jobLoaded) return
         preview = {}
         request("preview " + sheet.hex(path), result => { restore.preview = result; restore.selected = ["documents"] })
     }
-    function poll() { request("status", result => restore.job = result) }
+    function poll() {
+        if (busy || reading || !sheet.pollingActive) return
+        reading = true
+        const ticket = revision
+        sheet.ask("guided-restore status", (out, code) => {
+            if (!restore) return
+            restore.reading = false
+            if (ticket !== restore.revision) return
+            const result = sheet.json(out, {}) || {}
+            if (code === 0 && result.ok === true && typeof result.state === "string") {
+                restore.job = result
+                restore.jobLoaded = true
+                restore.statusError = ""
+            } else restore.statusError = (result.ok !== true && result.message) || i18n("Restore status is unavailable. Try Refresh status.")
+        })
+    }
     Component.onCompleted: poll()
     Component.onDestruction: revision++
-    Timer { interval: 1000; repeat: true; running: restore.running && !restore.busy; onTriggered: restore.poll() }
+    Timer { interval: 1000; repeat: true; running: sheet.pollingActive && restore.running && !restore.busy && !restore.reading; onTriggered: restore.poll() }
+    Connections {
+        target: sheet
+        function onPollingActiveChanged() { if (sheet.pollingActive) restore.poll() }
+    }
     FolderDialog {
         id: backupFolder
         title: i18n("Choose the saved account folder inside Monet Backup")
@@ -45,9 +71,20 @@ ColumnLayout {
         tone: restore.tone
         text: i18n("Choose your saved account folder on a mounted backup drive, or inside an earlier version. Unlock encrypted drives in Files first.")
     }
-    SettingsControls.Pill {
-        tone: restore.tone; text: i18n("Choose backup…"); enabledPill: !restore.busy && !restore.running
-        onClicked: backupFolder.open()
+    Flow {
+        Layout.fillWidth: true; spacing: 8
+        SettingsControls.Pill {
+            tone: restore.tone; text: i18n("Choose backup…"); enabledPill: restore.jobLoaded && !restore.busy && !restore.running
+            onClicked: backupFolder.open()
+        }
+        SettingsControls.Pill {
+            tone: restore.tone; text: i18n("Refresh status"); enabledPill: !restore.busy && !restore.reading
+            onClicked: restore.poll()
+        }
+    }
+    SettingsControls.MaintenanceText {
+        tone: restore.tone; visible: restore.statusError !== "" || (!restore.jobLoaded && restore.reading)
+        text: restore.statusError || i18n("Checking restore status…")
     }
     SettingsControls.MaintenanceText { tone: restore.tone; visible: !!restore.preview.token; text: restore.preview.source || "" }
     SettingsControls.Card {
