@@ -3852,7 +3852,7 @@ def notify_state():
 
 
 def notification_coordinates(value):
-    if re.fullmatch(r"[0-9]{1,5},[0-9]{1,5}", value):
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,5},[0-9]{1,5}", value):
         point = tuple(map(int, value.split(",")))
         if all(0 <= n <= 10000 for n in point):
             return point

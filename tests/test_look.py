@@ -148,6 +148,11 @@ class PlasmaPackages(unittest.TestCase):
         for qml in qml_files():
             text = qml.read_text()
             self.assertNotRegex(text, r"property \w+ (state|on)\b", qml.name)
+            if re.search(r"(?m)^QtObject \{", text):
+                # A nonvisual configuration object can mirror keys such as
+                # focus. Only Item subclasses inherit these FINAL properties;
+                # continue checking any nested components in the same file.
+                text = re.sub(rf"(?m)^    (?:readonly |required |default )*property [\w.<>]+ ({final})\b[^\n]*", "", text)
             self.assertNotRegex(text, rf"(?m)^\s*(readonly |required |default )*property [\w.<>]+ ({final})\b", qml.name)
 
 
