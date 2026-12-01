@@ -57,7 +57,7 @@ else:
 print(json.dumps(result))
 ''')
                 package = data/'plasma/plasmoids/org.monet.notch'
-                main = package/'contents/ui/main.qml'
+                main = package/'contents/ui/NotchView.qml'
                 source = main.read_text()
                 # Instrument only the disposable copy; no probes ship to the user's desktop.
                 probe = '''
@@ -66,13 +66,19 @@ print(json.dumps(result))
     property bool resizeDone: false
     property double resizeStart: 0
     property var resizeCaptures: ({})
+    Loader {
+        id: copiedHistoryProbe
+        source: "CopiedCaptures.qml"
+        visible: false; width: 300; height: 80
+    }
     function resizeSample(settled) {
         return {step:resizeStep,route:currentRoute,settled:settled,
             t:Date.now()-resizeStart,nativeHeight:popup.height,nativeY:popup.y,
             height:pages.height,visual:pages.visualHeight,wanted:pages.wantedHeight,
             reveal:pages.revealProgress,content:skin.height,body:body.height,
             outline:pageSurface.height,radius:pageSurface.bottomRadius,
-            lyrics:body.item?.lines?.length||0,queue:body.item?.details?.queue?.length||0}
+            visible:body.item?.visible,power:power.active,bodyView:body.item?.view,bodySource:body.item?.service,bodyParent:body.parent?.height,lyrics:body.item?.lines?.length||0,queue:body.item?.details?.queue?.length||0,
+            sectionKeys:root.sections.map(row=>row.key),shortcutCount:shortcuts.catalog.length,copiedHistoryReady:!!copiedHistoryProbe.item?.history}
     }
     property var resizeSteps: [
         ["music",700], ["lyrics",500], ["queue",500], ["music",500],
@@ -122,7 +128,8 @@ print(json.dumps(result))
                 (look/'contents/layouts/org.kde.plasma.desktop-layout.js').write_text(
                     'var p=new Panel;p.location="top";p.height=25;p.lengthMode="fit";p.alignment="center";p.floating=false;'
                     'var w=p.addWidget("org.monet.notch");w.currentConfigGroup=["General"];'
-                    f'w.writeConfig("expandedWidth",{width});w.reloadConfig();')
+                    f'w.writeConfig("expandedWidth",{width});'
+                    'w.writeConfig("pageOrder","clipboard,music,lyrics,queue,tool-snippets,captures");w.reloadConfig();' )
                 Path(env['XDG_CONFIG_HOME'],'kdeglobals').write_text(
                     '[KDE]\nLookAndFeelPackage=org.monet.fixture.desktop\n'
                     f'AnimationDurationFactor={1 if motion else 0}\n')
@@ -163,6 +170,9 @@ print(json.dumps(result))
                     assert frame['nativeHeight']>=frame['content'], ('Window clips content',frame)
                     assert frame['radius']==22, ('Corners stretch during resize',frame)
                 for frame in settled:
+                    assert frame['sectionKeys'] == ['clipboard','music','lyrics','queue','tool-snippets','captures'], frame
+                    assert frame['shortcutCount'] > 70, ('Missing full shortcut catalog',frame)
+                    assert frame['copiedHistoryReady'], ('Copied images history failed to load',frame)
                     if frame['step'] not in (6,7):
                         assert frame['height']==frame['wanted']==frame['content'], ('Did not settle',frame)
                     if frame['route']=='lyrics':

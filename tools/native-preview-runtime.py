@@ -64,7 +64,7 @@ def prepare(include_dock=False):
         if component.get('qml'): managed_qml.append(component['qml'])
         if component.get('plugins'): managed_plugins.append(component['plugins'])
         if component.get('libraries'): managed_libraries.append(component['libraries'])
-        needed = component.get('qml') or include_dock and name == 'dock' and component.get('plugins')
+        needed = component.get('qml') or include_dock and name in ('dock', 'notifications') and component.get('plugins')
         if needed and valid(component):
             if component.get('qml'):
                 qml.append(component['qml'])
@@ -97,6 +97,13 @@ def launch(name, fallback, arguments):
     os.execv(fallback, [name, *arguments])
 
 
-if __name__ == '__main__':
+def launch_shell():
     prepare(include_dock=True)
+    legacy = read().get('legacy_dock')
+    if isinstance(legacy, str) and Path(legacy).is_file():
+        os.execv(sys.executable, [sys.executable, legacy])
     os.execv('/usr/bin/plasmashell', ['plasmashell', '--no-respawn'])
+
+
+if __name__ == '__main__':
+    launch_shell()

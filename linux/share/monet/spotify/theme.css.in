@@ -390,6 +390,22 @@ html[data-monet-spotify] :is([role='menu'],dialog,[role='dialog'],[role='listbox
     border-radius: 16px !important;
     box-shadow: 0 14px 36px var(--monet-shadow);
 }
+/* Keep the search scroller inside its viewport-sized glass surface. Spotify's
+   recent-search host has its own fixed height and otherwise spills past it. */
+html[data-monet-spotify] #search-dropdown {
+    box-sizing: border-box;
+    max-height: calc(100dvh - 100px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+html[data-monet-spotify] #search-dropdown > [data-overlayscrollbars] {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: inherit;
+}
 /* Native artist-city counts use a fixed gray intended for Spotify's dark UI. */
 html[data-monet-spotify] dialog .encore-text-body-small { color: var(--monet-muted) !important; }
 html[data-monet-spotify] [role='menuitem']:hover { background: var(--monet-wash) !important; }

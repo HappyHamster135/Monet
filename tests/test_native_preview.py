@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -22,6 +23,36 @@ def load(name, filename):
 
 
 class NativePreview(unittest.TestCase):
+    def test_session_install_is_guarded_and_keeps_other_native_components(self):
+        native = load('session_preview', 'desktop-preview-native.py')
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            p = SimpleNamespace(ROOT=ROOT, DATA=base/'data', PRIVATE=base/'private',
+                                HELPERS=base/'helpers', BIN=base/'bin')
+            p.HELPERS.mkdir()
+            (p.HELPERS/'native-preview.json').write_text(json.dumps({'schema':1,'components':{'notifications':{'keep':True}}}))
+            bundle = base/'bundle'; bundle.mkdir()
+            for name in ('runtime.json','source.tar.xz','README.md','greeter','shutdown'):
+                (bundle/name).write_text(name)
+            originals = [base/'greeter', base/'shutdown']
+            for path in originals: path.write_text('original')
+            system = base/'system/dbus-1/services'; system.mkdir(parents=True)
+            for name in ('org.kde.LogoutPrompt','org.kde.Shutdown'):
+                (system/(name+'.service')).write_text('[D-BUS Service]\nName='+name+'\nExec=/original\n')
+            module = SimpleNamespace(GREETER=originals[0], SHUTDOWN=originals[1],
+                verified_binaries=lambda _: dict(zip(originals,[bundle/'greeter',bundle/'shutdown'])))
+            with patch.object(native,'load',return_value=module), patch.object(native.subprocess,'check_output',return_value=''):
+                files=native.session_plan(p,bundle,base/'system')
+            manifest=json.loads(files[p.HELPERS/'native-preview.json'][0])
+            self.assertEqual(manifest['components']['notifications'], {'keep':True})
+            for name in ('logout','shutdown'):
+                component=manifest['components'][name]
+                self.assertTrue(component['runtime']); self.assertTrue(component['files'])
+                self.assertIn(Path(component['executable']),files)
+                self.assertIn('launch(',files[p.BIN/('monet-'+name)][0].decode())
+            with patch.object(native,'load',side_effect=ValueError('runtime changed')), self.assertRaises(ValueError):
+                native.session_plan(p,bundle,base/'system')
+
     def test_settings_preview_is_scoped_and_keeps_system_paths(self):
         p = load('settings_preview', 'install-desktop-preview.py')
         with tempfile.TemporaryDirectory() as folder:
@@ -39,6 +70,7 @@ class NativePreview(unittest.TestCase):
             self.assertIn('LIBEXECDIR = "/usr/libexec"', helper)
             self.assertEqual(files[private / 'monet/existing-resource'][0], system / 'monet/existing-resource')
             self.assertEqual(files[p.HELPERS / 'monet-settings'][0], private / 'libexec/monet-settings')
+            self.assertEqual(files[p.HELPERS / 'layout-editor/monet-settings'][0], private / 'libexec/monet-settings')
             self.assertFalse(any('plasmoids' in str(path) or 'spotify' in str(path) for path in files))
 
     def test_window_placement_preview_uses_local_reader_and_keeps_installed_session_work(self):
@@ -104,6 +136,15 @@ class NativePreview(unittest.TestCase):
             (personal/'metadata.json').write_text('{"personal":true}')
             (personal/'widgets/panel-background.svg').write_text('personal panel')
             files=p.editor_plan(system)
+            # Installing the editor after Settings (or the other way round)
+            # must not point the menu or old launchers at older OS pages.
+            settings=p.settings_plan(system)
+            for combined in ({**settings, **files}, {**files, **settings}):
+                destination=p.PRIVATE/'settings-preview'
+                self.assertEqual(combined[p.HELPERS/'layout-editor/monet-settings'][0], destination/'libexec/monet-settings')
+                self.assertIn(str(destination/'libexec/monet-settings').encode(), combined[p.DATA/'applications/monet-settings.desktop'][0])
+                for name in ('SettingsNotifications.qml', 'NotificationPlacement.qml', 'GuidedRestore.qml', 'PrinterControls.qml'):
+                    self.assertEqual(combined[destination/'monet/settings-app'/name][0], (ROOT/'linux/share/monet/settings-app'/name).read_bytes())
             config=p.DATA/'plasma/shells/org.kde.plasma.desktop/contents/configuration'
             self.assertEqual(files[config/'Unrelated.qml'][0],b'preserved')
             self.assertEqual(files[config/'KdePanelConfiguration.qml'][0],b'native fallback')
@@ -227,15 +268,26 @@ class NativePreview(unittest.TestCase):
             component, _, _ = self.fixture(Path(tmp))
             dock = dict(component, qml='', plugins='/private/dock')
             executable = dict(component, qml='', executable='/private/dolphin')
-            data = {'schema': 1, 'components': {'qml': component, 'dock': dock, 'dolphin': executable}}
+            notifications = dict(component, qml='', plugins='/private/notifications')
+            data = {'schema': 1, 'components': {'qml': component, 'dock': dock, 'notifications': notifications, 'dolphin': executable}}
             with patch.object(self.runtime, 'read', return_value=data), patch.object(self.runtime, 'valid', return_value=True) as verify, \
                     patch.dict(os.environ, {}, clear=True):
                 self.runtime.prepare()
                 self.assertEqual(verify.call_args_list, [unittest.mock.call(component)])
                 self.assertNotIn('QT_PLUGIN_PATH', os.environ)
                 verify.reset_mock(); self.runtime.prepare(include_dock=True)
-                self.assertEqual(verify.call_args_list, [unittest.mock.call(component), unittest.mock.call(dock)])
-                self.assertEqual(os.environ['QT_PLUGIN_PATH'], '/private/dock')
+                self.assertEqual(verify.call_args_list, [unittest.mock.call(component), unittest.mock.call(dock), unittest.mock.call(notifications)])
+                self.assertEqual(os.environ['QT_PLUGIN_PATH'], '/private/dock:/private/notifications')
+
+    def test_shell_keeps_older_guarded_dock_launcher(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            launcher = Path(tmp)/'preview.py'; launcher.write_text('# verified dock launcher')
+            with patch.object(self.runtime, 'prepare') as prepare, \
+                    patch.object(self.runtime, 'read', return_value={'legacy_dock':str(launcher)}), \
+                    patch.object(self.runtime.os, 'execv', side_effect=SystemExit) as execute:
+                with self.assertRaises(SystemExit): self.runtime.launch_shell()
+                prepare.assert_called_once_with(include_dock=True)
+                execute.assert_called_once_with(self.runtime.sys.executable,[self.runtime.sys.executable,str(launcher)])
 
     def test_bundle_validation_does_not_accept_mutated_corresponding_source(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -297,11 +349,18 @@ class NativePreview(unittest.TestCase):
             (installed / 'contents/ui/Scratchpad.qmlc').write_bytes(b'old bytecode')
             (installed / 'contents/ui/VolumeMixer.qml').write_text('shared mixer')
             files = p.notch_plan(root / 'system')
+            for name in ('NotchEditor.qml', 'NotchDesktopEdit.qml', 'NotchPagePreview.qml', 'PanelItemDragArea.qml'):
+                self.assertEqual(files[p.PRIVATE/'notch/panel'/name][0],
+                                 (ROOT/'linux/share/monet/panel'/name).read_bytes())
             self.assertFalse(any(path.suffix in {'.qmlc', '.jsc'} for path in files))
             self.assertEqual(files[p.DATA / package / 'contents/ui/VolumeMixer.qml'][0], b'shared mixer')
             self.assertIn(b'scratchpadTabs', files[p.DATA / package / 'contents/ui/Scratchpad.qml'][0])
             self.assertIn(str(p.PRIVATE / 'notch/utilities/agent_history.py').encode(), files[p.DATA / package / 'contents/ui/AgentHistory.qml'][0])
             self.assertIn(str(p.PRIVATE / 'notch/utilities/actions.py').encode(), files[p.DATA / package / 'contents/ui/ToolDirectory.qml'][0])
+            self.assertIn(p.PRIVATE/'notch/utilities/notch_live_preview.py', files)
+            self.assertIn(p.DATA/package/'contents/ui/NotchLivePreview.qml', files)
+            self.assertIn(p.DATA/package/'contents/ui/ResizeGrip.qml', files)
+            self.assertIn(p.DATA/package/'contents/ui/GraphicsPolicy.qml', files)
             for name in ('actions.py', 'links.py'):
                 target = p.PRIVATE / 'notch/utilities' / name
                 target.parent.mkdir(parents=True, exist_ok=True)

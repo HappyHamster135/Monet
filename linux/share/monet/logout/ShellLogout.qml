@@ -16,7 +16,14 @@ FocusScope {
     property bool applicationReview: false
     property var initialWindows: ({})
     property bool needsInteraction: false
-    readonly property bool monetInteractionRequired: applicationReview || needsInteraction
+    readonly property bool monetInteractionRequired: applicationReview
+    property bool monetForceSupported: false
+    property string powerAction: ""
+    signal forceShutdownRequested()
+    signal cancelShutdownRequested()
+    function forceFailed() { if (page.item?.forceFailed) page.item.forceFailed() }
+    Binding { target: page.item; property: "applicationsBlocking"; value: host.needsInteraction; when: !host.usingFallback && page.status === Loader.Ready }
+    Binding { target: page.item; property: "forceAction"; value: host.monetForceSupported ? host.powerAction : ""; when: !host.usingFallback && page.status === Loader.Ready }
     // The native unfiltered window model includes save dialogs skipped by the
     // Home Bar. Older greeters still load the page and offer Show applications.
     readonly property var windows: typeof monetSessionWindows === "undefined" ? null : monetSessionWindows
@@ -36,9 +43,8 @@ FocusScope {
     function updateInteraction() {
         if (!handoffStarted) return
         const current = windowState()
-        // New windows include native save/inhibitor prompts, including windows
-        // skipped by the Home Bar. Reveal them until they close. Attention on
-        // an existing window also takes priority over the transition screen.
+        // Keep the Monet cover in place. Prompts are revealed only when the
+        // user chooses Show applications; they can also finish shutdown here.
         needsInteraction = Object.keys(current).some(key => !(key in initialWindows) || current[key])
     }
     Timer { id: interactionDelay; interval: 0; onTriggered: host.updateInteraction() }
@@ -83,16 +89,20 @@ FocusScope {
         target: page.item
         ignoreUnknownSignals: true
         function onLogoutRequested() { host.logoutRequested() }
-        function onHaltRequested() { host.haltRequested() }
-        function onHaltUpdateRequested() { host.haltUpdateRequested() }
+        function onHaltRequested() { host.powerAction = "shutdown"; host.haltRequested() }
+        function onHaltUpdateRequested() { host.powerAction = "shutdown"; host.haltUpdateRequested() }
         function onSuspendRequested(spdMethod) { host.suspendRequested(spdMethod) }
-        function onRebootRequested() { host.rebootRequested() }
+        function onRebootRequested() { host.powerAction = "restart"; host.rebootRequested() }
         function onRebootRequested2(opt) { host.rebootRequested2(opt) }
-        function onRebootUpdateRequested() { host.rebootUpdateRequested() }
+        function onRebootUpdateRequested() { host.powerAction = "restart"; host.rebootUpdateRequested() }
         function onCancelRequested() { host.cancelRequested() }
         function onLockScreenRequested() { host.lockScreenRequested() }
         function onCancelSoftwareUpdateRequested() { host.cancelSoftwareUpdateRequested() }
-        function onShowApplicationsRequested() { host.applicationReview = true }
+        function onShowApplicationsRequested() {
+            if (host.monetForceSupported && host.powerAction) host.cancelShutdownRequested()
+            else host.applicationReview = true
+        }
+        function onForceShutdownRequested() { host.forceShutdownRequested() }
     }
     Shortcut {
         sequence: "Escape"

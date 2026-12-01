@@ -1899,8 +1899,14 @@ Shared.MonetWindow {
             if (valid) sheet.notifyInfo = result.state
             sheet.notifyBusy = ""
             sheet.notifyFailed = code !== 0 || result.ok !== true || !valid
-            sheet.notifyMessage = sheet.notifyFailed
-                ? i18n("That change could not be saved. Try again.") : i18n("Saved")
+            if (command === "notify-test") {
+                sheet.notifyMessage = sheet.notifyFailed ? i18n("The test notification could not be sent. Try again.")
+                    : sheet.notifyInfo.quiet ? i18n("Test sent. Do not disturb is on, so the popup may be hidden.")
+                    : i18n("Test notification sent")
+            } else {
+                sheet.notifyMessage = sheet.notifyFailed
+                    ? i18n("That change could not be saved. Try again.") : i18n("Saved")
+            }
             sheet.refresh()
         })
     }

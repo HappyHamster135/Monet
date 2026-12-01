@@ -1,14 +1,20 @@
 # Monet notification policy
 
-This builds Plasma's existing notification applet with two small QML changes:
+This builds Plasma's existing notification applet with Monet's notification policy
+and custom popup positioning:
 
 - Dismissing a non-transient critical popup keeps it in native history, including
   its available actions. The close button says **Dismiss to history**. Removing
   an item from history or using Clear History still removes it normally.
 - Messages from apps/services whose popups are muted go straight to history.
   Unmuting does not replay those messages. Transient messages are discarded.
+- Settings can save a freely placed popup anchor in `plasmanotifyrc` as
+  `Notifications/MonetPosition` (`x,y`, each 0–10000 relative to the screen).
+  A KConfig watcher applies changes without polling. Popups remain on-screen,
+  stack away from the nearest vertical edge and retain native delivery policy.
+  An empty or invalid coordinate restores Plasma's standard placement.
 
-The native applet identity, C++ code, notification daemon, grouping, replies,
+The native applet identity, notification daemon, grouping, replies,
 jobs and history filters are retained. No second notification database is made.
 Actions remain dependent on the sending app; history does not survive a restart
 of Plasma. Existing native privacy/history exclusions still apply.

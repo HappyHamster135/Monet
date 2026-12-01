@@ -156,6 +156,24 @@
             return key ? registry.resolve(key) : null;
         } catch { return null; }
     }
+    let freshShuffleAttached = false;
+    function attachFreshShuffle() {
+        const player = nativeAPI('PlayerAPI');
+        if (!player?.getEvents || typeof crypto?.randomUUID !== 'function') return false;
+        const fresh = event => {
+            const {action, context, options} = event.data || {};
+            // A new playlist shuffle should not reuse its previous session's
+            // deterministic order. Spotify still supplies Smart Shuffle picks,
+            // restrictions and queue management. Explicit track clicks stay exact.
+            if (action === 'play' && /^spotify:playlist:[a-zA-Z0-9]+$/.test(context?.uri)
+                    && options?.shuffle === true && !options.skipTo)
+                options.sessionId = crypto.randomUUID();
+        };
+        const events = player.getEvents();
+        events.addListener('action', fresh);
+        window.addEventListener('beforeunload', () => events.removeListener('action', fresh), {once: true});
+        return true;
+    }
     let videoVolumeAttached = false;
     function attachVideoVolume() {
         const playback = nativeAPI('PlaybackAPI'), player = nativeAPI('PlayerAPI');
@@ -236,6 +254,19 @@
     const panelsRestored = new Set();
     let panelRestoring = false, panelIntentUntil = 0;
     let panelContentTimer = 0;
+    let panelNavigation = 0;
+    function cancelPanelNavigation() { ++panelNavigation; }
+    function restorePanelsAfterNavigation() {
+        const navigation = ++panelNavigation;
+        // Native route transitions can reopen a pane after mounting the page.
+        // Bound retries to the transition, and cancel on explicit panel input.
+        for (const delay of [0, 120, 400, 1000]) setTimeout(() => {
+            if (navigation !== panelNavigation || panelContentTimer) return;
+            panelVisibilityRestored = false;
+            libraryStateRestored = false;
+            syncPanelPreferences();
+        }, delay);
+    }
     const validPanelValue = (name, value) => Number.isFinite(value) && (name === 'leftState'
         ? [0, 1, 2].includes(value) : value >= 72 && value <= 1600);
     function savePanelPreferences() {
@@ -309,6 +340,10 @@
             }
             panelRestoring = false;
         }
+        if (!libraryStateRestored && panelPrefs.leftState === 1) {
+            if (api.getItem('left-sidebar-state') !== 1) api.setItem('left-sidebar-state', 1);
+            libraryStateRestored = true;
+        }
         if (!libraryStateRestored && librarySizeButton()) {
             libraryStateRestored = true;
             if (panelPrefs.leftState === 2 && !libraryExpanded()) {
@@ -320,9 +355,8 @@
             }
         }
         const hidden = !!state.panel.closest('[inert]');
-        // Restore visibility once. The same native panel also hosts Connect,
-        // Queue and other views: continually enforcing a closed preference
-        // immediately dismisses those views when the user opens them.
+        // Restore at startup and route transitions, never continually. The same
+        // pane hosts Connect/Queue, and explicit input cancels route restoration.
         if (!panelVisibilityRestored && !panelContentTimer) {
             if (panelPrefs.rightHidden === hidden) {
                 panelVisibilityRestored = true;
@@ -381,8 +415,11 @@
         }
         const libraryAction = button.closest('.YourLibraryX header,[data-monet-entry="library"]')
             || button === find('home-button') || button.dataset.monetEntry === 'browse';
-        if (opener || closer || contentAction || libraryAction)
+        if (opener || closer || contentAction || libraryAction) {
+            cancelPanelNavigation();
+            panelVisibilityRestored = true;
             panelIntentUntil = performance.now() + 1000;
+        }
         if (libraryAction) rememberLibraryState();
     }, true);
     const nativeScrollers = new WeakMap();
@@ -627,7 +664,10 @@
             if (typeof history?.push === 'function' && typeof history?.listen === 'function') {
                 nativePlatform = value;
                 nativeHistory = history;
-                history.listen(() => requestAnimationFrame(syncLayout));
+                history.listen(() => {
+                    restorePanelsAfterNavigation();
+                    requestAnimationFrame(syncLayout);
+                });
                 return history;
             }
         }
@@ -833,7 +873,7 @@
                         if (!/^spotify:artist:[a-zA-Z0-9]+$/.test(artist.uri)) continue;
                         let ranked = personal.byArtist.get(artist.uri);
                         if (!ranked) { ranked = []; personal.byArtist.set(artist.uri, ranked); }
-                        if (ranked.length < 10 && !ranked.some(item => item.uri === track.uri)) ranked.push(track);
+                        if (ranked.length < 10 && !ranked.some(item => window.MonetPersonalCache.sameRecording(item, track))) ranked.push(track);
                     }
                 }
             } catch { personal.error = true; }
@@ -1297,6 +1337,7 @@
         syncScrollers();
         historyFor(find('home-button') || document.querySelector('main'));
         if (!videoVolumeAttached) videoVolumeAttached = attachVideoVolume();
+        if (!freshShuffleAttached) freshShuffleAttached = attachFreshShuffle();
         lyricsView?.sync();
         notchMedia?.sync();
         alignNativeMenu();

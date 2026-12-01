@@ -7,6 +7,7 @@ NM.Notifications {
     property int noticeId: 0
     property string title: ""
     property string sender: ""
+    property string appIcon: ""
     property bool watching: true
     onWatchingChanged: {
         since = Date.now()
@@ -18,7 +19,7 @@ NM.Notifications {
     property double newest: since
     property var seenAtNewest: []
     readonly property NM.Settings preferences: NM.Settings {}
-    readonly property Timer timeout: Timer { interval: 5000; onTriggered: feed.resetPreview() }
+    readonly property Timer timeout: Timer { interval: Math.max(1000, feed.preferences.popupTimeout); onTriggered: feed.resetPreview() }
 
     showNotifications: true
     showJobs: false
@@ -38,6 +39,7 @@ NM.Notifications {
         timeout.stop()
         noticeId = 0
         sender = ""
+        appIcon = ""
         title = ""
     }
     function updatePreview() {
@@ -64,6 +66,8 @@ NM.Notifications {
             seenAtNewest = seen
             const heading = data(next.entry, NM.Notifications.SummaryRole)
             sender = data(next.entry, NM.Notifications.ApplicationNameRole) || ""
+            appIcon = data(next.entry, NM.Notifications.ApplicationIconNameRole)
+                || data(next.entry, NM.Notifications.IconNameRole) || "notifications"
             title = heading || sender || i18n("Notification")
             noticeId = next.id
             timeout.restart()

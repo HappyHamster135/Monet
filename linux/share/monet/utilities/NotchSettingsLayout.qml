@@ -20,6 +20,7 @@ C.ScrollView {
         }
         EditorUI.NotchEditor {
             id: editor; Layout.fillWidth: true
+            previewActive: settingsBridge.previewActive
             showNavigation: false
             showIntroduction: false
             notchState: settingsBridge.state; busy: settingsBridge.busy
@@ -29,7 +30,11 @@ C.ScrollView {
         }
         Connections {
             target: settingsBridge
-            function onChanged() { editor.page = settingsBridge.page }
+            function onChanged() {
+                const moved = editor.page !== settingsBridge.page
+                editor.page = settingsBridge.page
+                if (moved) view.contentItem.contentY = 0
+            }
         }
         C.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; visible: !!settingsBridge.problem; text: settingsBridge.problem }
     }

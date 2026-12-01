@@ -4,6 +4,17 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 
 ### New in 0.9.9-1: Recovery and everyday controls
 
+- **A calmer restart.** Browser close-tab confirmations keep Monet's shutdown screen visible. Cancel to return to your apps, or explicitly choose Restart anyway or Shut down anyway after the unsaved-work warning. Zen's restored windows are matched to their saved positions rather than their launch order.
+- **A more personal lock screen.** The Monet clock, painting and password card share a clearer layout, with a compact arrangement for smaller screens.
+- **Spotify remembers your layout.** Hidden sidebars stay hidden between pages, shuffled playlist starts get a fresh session, and Most listened combines duplicate releases of the same recording while keeping extended and other distinct versions. Search results stay inside their scrolling glass panel.
+- **Control each app's sound.** Quick Settings now shows app volume controls without changing the master output volume.
+- **Time on your notch.** Activity settings offers separate clocks for the closed notch and inside the open notch, following your time format.
+
+- **Find and preview notch pages.** Browse feature sections or search when choosing shortcuts. Pages now offers 24 choices, including lyrics, Up next, Recent captures, snippets and emoji, with live editing on the real notch. Pages shows the selected page or the arranged sections; Layout resizes the actual notch from its corners or sliders. Companion changes appear immediately on the resting notch, including companions normally hidden between visits. Done, leaving the editor, minimizing or closing Settings returns the notch to its previous state. Filter the page list by section, then return to All sections to drag pages into order.
+
+- **Keep text and images in their places.** Clipboard shows three compact text copies without repeated labels. Copied images stay in Recent Captures. The notch shortcut chooser can search all tools and pages, including screenshots, colour picking, lyrics and app launchers.
+- **Arrange the notch directly.** Drag page grips to reorder with a live preview, and click the small icons in Layout to replace or remove shortcuts such as Timer and Clipboard. Use + to add one. Overview cards now open their matching settings pages.
+- **Choose where notifications appear.** Settings → Notifications includes screen positions, a shortcut to the right of the notch, and a preview you can freely drag anywhere on screen. Save the position and send a test notification to check it. A small app icon beside the notch identifies new notifications and opens them when clicked. Message text remains optional; the notch’s Activity settings let you control the icon and text separately.
 - **Review an app’s access.** Open Settings → Privacy → App access to see the network, file, audio and device access granted to installed Flatpak apps. Ordinary desktop apps are clearly identified as outside these sandbox controls.
 - **Choose which apps can use the network.** Allow or turn off network access for an individual Flatpak app in your account. Quit and reopen the app for the change to take effect.
 - **Keep your other permissions.** Changing network access preserves existing folder grants and other overrides, including after an app update. The page checks the saved result before reporting success.

@@ -29,7 +29,7 @@ Extras.Representation {
             property string problem: ""
             function save() {
                 // History may change while this editor is open. Never edit a replacement row.
-                if (!target || target.uuid !== entryId) { problem = i18n("This item is no longer in page.historyModel."); return }
+                if (!target || target.uuid !== entryId) { problem = i18n("This item is no longer in history."); return }
                 target.display = editor.text
                 page.historyModel.moveToTop(entryId)
                 page.back()
@@ -61,7 +61,7 @@ Extras.Representation {
             }
             RowLayout {
                 visible: !!page.historyModel.sourceModel?.hasPassword
-                Text { Layout.fillWidth: true; text: i18n("Sensitive clipboard data isn’t saved in page.historyModel."); font.pixelSize: 11; color: "#ffad53"; wrapMode: Text.Wrap }
+                Text { Layout.fillWidth: true; text: i18n("Sensitive clipboard data isn’t saved in history."); font.pixelSize: 11; color: "#ffad53"; wrapMode: Text.Wrap }
                 IslandButton { caption: true; text: i18n("Clear"); onClicked: page.historyModel.sourceModel.clearSecret() }
             }
             ListView {
@@ -69,7 +69,11 @@ Extras.Representation {
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 6
                 boundsBehavior: Flickable.StopAtBounds
                 model: Models.KSortFilterProxyModel {
-                    sourceModel: page.historyModel; filterRoleName: "display"
+                    sourceModel: Models.KSortFilterProxyModel {
+                        sourceModel: page.historyModel
+                        filterRoleName: "type"; filterRegularExpression: /^2$/
+                    }
+                    filterRoleName: "display"
                     // Search text literally, including punctuation and backslashes.
                     filterRegularExpression: new RegExp(search.text.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), "i")
                 }
@@ -82,25 +86,25 @@ Extras.Representation {
                     objectName: "notchClipboardRow-" + index
                     required property var model
                     required property int index
-                    width: entries.width; implicitHeight: 90; padding: 10; hoverEnabled: true
+                    width: entries.width
+                    implicitHeight: Math.max(56, Math.min(76, Math.floor((entries.height-2*entries.spacing)/3)))
+                    padding: 8; hoverEnabled: true
                     function copy() { page.copy(model.uuid) }
                     function edit() { stack.push(editorPage,{target:model,entryId:model.uuid}) }
-                    Accessible.name: String(model.display || i18n("Clipboard image"))
+                    Accessible.name: String(model.display || "")
                     Accessible.description: i18n("Copy to clipboard")
                     onClicked: copy()
                     background: Rectangle { radius: 12; color: row.hovered || row.visualFocus ? "#27272c" : "#19191d"; border.width: row.visualFocus ? 1 : 0; border.color: "#9999a4" }
-                    contentItem: ColumnLayout {
-                        spacing: 5
+                    contentItem: RowLayout {
+                        spacing: 6
+                        Text { Layout.fillWidth: true; Layout.fillHeight: true; text: row.model.display || ""; textFormat: Text.PlainText
+                            color: "#dedee5"; font.pixelSize: 12; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
                         RowLayout {
-                            IslandGlyph { source: row.model.type === 4 ? "image" : row.model.type === 8 ? "folder" : "text"; color: "#9999a4"; Layout.preferredWidth: 12; Layout.preferredHeight: 12 }
-                            Text { Layout.fillWidth: true; text: row.model.type === 4 ? i18n("Image") : row.model.type === 8 ? i18n("Files") : i18n("Text"); color: "#888893"; font.pixelSize: 10 }
+                            spacing: 2
                             IslandButton { implicitWidth: 24; implicitHeight: 24; glyphSize: 12; objectName: "notchClipboardPin-" + row.index; plain: true; icon.name: "pin"; checked: !!row.model.starred; text: checked ? i18n("Unpin") : i18n("Pin"); onClicked: row.model.starred = !row.model.starred }
                             IslandButton { implicitWidth: 24; implicitHeight: 24; glyphSize: 12; plain: true; icon.name: "edit-copy"; text: i18n("Copy"); onClicked: row.copy() }
                             IslandButton { id: more; objectName: "notchClipboardMore-" + row.index; implicitWidth: 24; implicitHeight: 24; glyphSize: 12; plain: true; icon.name: "forward"; text: i18n("More actions"); onClicked: actions.open() }
                         }
-                        Text { visible: row.model.type !== 4; Layout.fillWidth: true; Layout.fillHeight: true; text: row.model.display || ""; textFormat: Text.PlainText
-                            color: "#dedee5"; font.pixelSize: 12; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
-                        Image { visible: row.model.type === 4; Layout.fillWidth: true; Layout.fillHeight: true; source: visible ? row.model.decoration : ""; sourceSize.height: 100; fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft }
                     }
                     IslandMenu {
                         id: actions
@@ -115,7 +119,7 @@ Extras.Representation {
                 }
                 IslandEmpty { anchors.fill: parent; visible: !entries.count; symbol: "clipboard"
                     title: search.text ? i18n("No matches") : page.historyModel.starredOnly ? i18n("No pinned items") : i18n("Clipboard is empty")
-                    detail: i18n("Copy text, an image, or a file to keep it here.") }
+                    detail: i18n("Copy text to keep it here. Images appear in Recent captures.") }
             }
             Text { text: i18n("Click a card to copy · Pin to keep"); color: "#777781"; font.pixelSize: 10 }
             Shortcut { sequences: [StandardKey.Find]; enabled: !page.inDetail; onActivated: { search.forceActiveFocus(); search.selectAll() } }

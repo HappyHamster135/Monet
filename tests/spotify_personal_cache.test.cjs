@@ -100,7 +100,7 @@ test('artist count is bounded and recently viewed entries survive eviction', () 
 test('serialized UTF-8 storage stays below 256 KiB even with long Unicode titles', () => {
     const env = setup();
     for (let i = 0; i < 40; i++) env.cache.put('spotify:artist:a' + i,
-        Array.from({length: 20}, (_, j) => track('t' + i + 'x' + j, '音'.repeat(512))), true);
+        Array.from({length: 20}, (_, j) => track('t' + i + 'x' + j, String(j) + '音'.repeat(509))), true);
     env.cache.flush();
     assert.ok(Buffer.byteLength(JSON.stringify(env.saved())) <= env.api.maxBytes);
     assert.ok(env.saved().entries.length < 40);
@@ -238,9 +238,10 @@ test('confirmed audio/video links combine at the first ranked position and survi
     restarted.cache.put(artist, [video, audio, track('another')], true);
     assert.deepEqual(Array.from(restarted.cache.get(artist).tracks, t => t.uri), [audio.uri, 'spotify:track:another']);
 });
-test('same titles, remixes and live versions stay distinct without an explicit version link', () => {
+test('same titles with different durations, remixes and live versions remain distinct', () => {
     const env = setup(), tracks = [track('studio', 'Song'), track('other', 'Song'),
         track('remix', 'Song - Remix'), track('live', 'Song - Live')];
+    tracks[1].duration.totalMilliseconds += 30000;
     env.cache.put(artist, tracks, true);
     assert.equal(env.cache.get(artist).tracks.length, 4);
     env.cache.setVersion(tracks[0].uri, null);
@@ -284,4 +285,22 @@ test('native association lookup merges differently named versions without an ext
     assert.deepEqual(Array.from(subject.personalFor(artist), t => t.uri), [audio.uri]);
     for (const timer of [...env.timers.values()]) timer();
     assert.equal(setup(env.saved()).cache.canonical(video).uri, audio.uri);
+});
+
+test('same recording across albums collapses, but extended/live/remix versions remain', () => {
+    const env = setup();
+    const album = track('album', "That's It"), single = track('single', 'That’s It');
+    single.albumOfTrack.name = 'Single release'; single.duration.totalMilliseconds += 800;
+    const extended = track('extended', "That's It - Extended"), live = track('live', "That's It (Live)");
+    const longer = track('longer', "That's It"); longer.duration.totalMilliseconds += 40000;
+    env.cache.put(artist, [album, single, extended, live, longer], true); env.cache.flush();
+    assert.deepEqual(Array.from(setup(env.saved()).cache.get(artist).tracks, t => t.uri),
+        [album, extended, live, longer].map(t => t.uri));
+});
+test('old cached duplicates are repaired without extending freshness', () => {
+    const env = setup(); env.cache.put(artist, Array.from({length: 10}, (_, i) => track('t'+i)), true); env.cache.flush();
+    const saved = env.saved(); saved.entries[0][3][1][1] = saved.entries[0][3][0][1];
+    const repaired = setup(saved).cache.get(artist);
+    assert.equal(repaired.tracks.length, 9); assert.equal(repaired.fresh, false);
+    assert.equal(repaired.at, saved.entries[0][1]);
 });

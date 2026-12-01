@@ -189,6 +189,7 @@ class NotchTools(QObject):
                 self.build()
             self.host.hidden, self.host.favorites = window.hidden, window.favorites
             layer = self.placement.property("placement")
+            layer.setProperty("activateOnShow", data.get("preview") is not True)
             layer.setProperty("screen", screen)
             layer.setProperty("margins", QMargins(x-g.x(), y-g.y(), 0, 0))
             self.area.setFixedSize(w, h)

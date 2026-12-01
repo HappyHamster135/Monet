@@ -54,6 +54,18 @@
         check('artist dialog closes', !dialog.open && dialog.getBoundingClientRect().height === 0);
         dialog.showModal();
         check('artist dialog can reopen without refresh', dialog.open && dialog.getBoundingClientRect().height >= 400);
+        dialog.close();
+        const dropdown = doc.createElement('div');
+        dropdown.id = 'search-dropdown';
+        dropdown.style.cssText = 'height:320px;width:500px;position:fixed;top:30px';
+        dropdown.innerHTML = '<div data-overlayscrollbars="host" style="height:590px"><div data-overlayscrollbars-viewport style="height:100%;overflow:auto"><div style="height:900px">Recent searches</div></div></div>';
+        doc.body.append(dropdown);
+        const searchHost = dropdown.firstElementChild, searchViewport = searchHost.firstElementChild;
+        check('search results scroll host fits the visible glass panel', searchHost.clientHeight <= dropdown.clientHeight);
+        check('search results remain scrollable within the panel', searchViewport.scrollHeight > searchViewport.clientHeight);
+        searchViewport.scrollTop = 500;
+        check('lower search results can be reached', Math.abs(searchViewport.scrollTop - 500) < 1);
+        check('search contents cannot paint outside the rounded panel', frame.contentWindow.getComputedStyle(dropdown).overflow === 'hidden');
     } finally { frame.remove(); }
     return {passed: passed.length, checks: passed};
 })();

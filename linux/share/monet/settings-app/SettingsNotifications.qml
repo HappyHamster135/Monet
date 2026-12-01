@@ -14,12 +14,39 @@ import "FocusNavigation.js" as FocusNavigation
 
 ColumnLayout {
     spacing: 20
+    function cancelConfirmation() {
+        if (!positionOverlay.visible) return false
+        positionOverlay.hide()
+        return true
+    }
     SettingsControls.PageTitle {
         tone: look
         entry: sheet.entry("notifications")
         art: sheet.art
         text: i18n("Notifications")
         detail: i18n("What may interrupt you, and when it waits.")
+    }
+    NotificationPlacement {
+        tone: look
+        enabled: sheet.notifyBusy === ""
+        place: sheet.notifyInfo.place || "taskbar"
+        customX: sheet.notifyInfo.customX ?? 6000
+        customY: sheet.notifyInfo.customY ?? 0
+        sendingTest: sheet.notifyBusy === "notify-test"
+        testMessage: sheet.notifyRetry === "notify-test" ? sheet.notifyMessage : ""
+        testFailed: sheet.notifyRetry === "notify-test" && sheet.notifyFailed
+        onPicked: value => sheet.notifyPopups("place", value)
+        onTestRequested: sheet.changeNotification("notify-test")
+        onBesideRequested: sheet.changeNotification("notify-beside")
+        onMoveRequested: positionOverlay.open()
+    }
+    NotificationPositionOverlay {
+        id: positionOverlay
+        tone: look
+        screen: sheet.screen
+        horizontal: sheet.notifyInfo.customX ?? 6000
+        vertical: sheet.notifyInfo.customY ?? 0
+        onChosen: (x, y) => sheet.changeNotification("notify-custom " + x + " " + y)
     }
     SettingsControls.Card {
         tone: look
@@ -108,20 +135,6 @@ ColumnLayout {
     SettingsControls.Card {
         tone: look
         enabled: sheet.notifyBusy === ""
-        SettingsControls.SettingRow {
-            tone: look
-            divider: false
-            title: i18n("Where they appear")
-        }
-        SettingsControls.Segments {
-            Layout.leftMargin: 18
-            Layout.rightMargin: 18
-            Layout.bottomMargin: 14
-            tone: look
-            options: [["clock", i18n("By the clock")], ["topright", i18n("Top right")], ["topcenter", i18n("Top center")]]
-            current: sheet.notifyInfo.place || "clock"
-            onPicked: value => sheet.notifyPopups("place", value)
-        }
         SettingsControls.SettingRow {
             tone: look
             title: i18n("How long they stay")

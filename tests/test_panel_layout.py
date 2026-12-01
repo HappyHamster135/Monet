@@ -13,6 +13,12 @@ from tests import test_settings_navigation as settings
 
 @unittest.skipUnless(settings.QT, 'Qt and Plasma runtime')
 class PanelLayouts(unittest.TestCase):
+    def assertNotchPreferencesEqual(self, actual, expected):
+        # Plasma assigns a new runtime applet ID when the notch is re-added.
+        self.assertGreater(actual['widgetId'], 0)
+        self.assertEqual({k:v for k,v in actual.items() if k != 'widgetId'},
+                         {k:v for k,v in expected.items() if k != 'widgetId'})
+
     setUpClass = classmethod(settings.SettingsNavigation.setUpClass.__func__)
     tearDownClass = classmethod(settings.SettingsNavigation.tearDownClass.__func__)
 
@@ -140,6 +146,10 @@ class PanelLayouts(unittest.TestCase):
         self.assertFalse(notch('right')['options']['previews'])
         self.assertTrue(notch('right', 'previews-on')['options']['previews'])
         self.assertFalse(notch('right', 'previews-off')['options']['previews'])
+        self.assertTrue(notch('right')['options']['notificationBadge'])
+        self.assertFalse(notch('right', 'notificationBadge-off')['options']['notificationBadge'])
+        self.assertTrue(notch('right', 'notificationBadge-on')['options']['notificationBadge'])
+        self.assertFalse(notch('right')['options']['previews'])
         self.assertTrue(notch('right', 'levels-on')['options']['levels'])
         self.assertEqual(notch('left', 'wide')['mode'], 'wide')
         self.assertEqual(notch('left', 'add')['mode'], 'wide')
@@ -171,7 +181,7 @@ class PanelLayouts(unittest.TestCase):
         self.assertTrue(self.js('!panelById(notchPanel.id)').toBool())
         self.assertEqual(notch('other')['tabs'], standard + ['clipboard'] + extras)
         self.assertTrue(self.choose('right', 'one')['ok'])
-        self.assertEqual(notch('right', 'wide'), saved)
+        self.assertNotchPreferencesEqual(notch('right', 'wide'), saved)
         for key in saved['tabs']:
             last = notch('right', 'tab-' + key + '-hide')
         self.assertEqual(last['tabs'], [])
@@ -215,9 +225,80 @@ class PanelLayouts(unittest.TestCase):
             self.assertFalse(notch(command)['ok'], command)
             self.assertEqual(notch(), saved)
         notch('off')
-        self.assertEqual(notch('add'), saved)
+        self.assertNotchPreferencesEqual(notch('add'), saved)
         self.assertFalse(notch('autoHide-off')['options']['autoHide'])
         self.assertFalse(notch()['options']['autoHide'])
+        notch('tabs-time,music')
+        changed = notch('rail-left-notes,clipboard')
+        self.assertEqual(changed['layout']['leftRail'], 'notes,clipboard')
+        self.assertEqual(changed['layout']['rightRail'], saved['layout']['rightRail'])
+        self.assertEqual(changed['tabs'], ['time','music','clipboard'])
+        self.assertEqual(notch('rail-left-none')['tabs'], changed['tabs'])
+        full = notch('rail-right-controls,mixer,files,camera')
+        self.assertEqual(full['tabs'], ['time','music','clipboard','camera'])
+        self.assertFalse(notch('rail-right-controls,mixer,files,camera,notes')['ok'])
+        self.assertEqual(notch(), full)
+        notch('off')
+        self.assertNotchPreferencesEqual(notch('add'), full)
+
+    def test_all_shortcuts_validate_enable_only_dependencies_and_persist(self):
+        from PySide6.QtCore import QSettings
+        prefs = QSettings('Monet','Utilities')
+        prefs.setValue('hidden','["color","clipboard","screenshot","recordings","notes"]')
+        prefs.setValue('favorites','["notes"]'); prefs.sync()
+        self.addCleanup(prefs.clear)
+        self.js("knownWidgetTypes.push('org.monet.notch')")
+        def bus(*args):
+            self.js(args[-1]); return [self.js('printed').toString()]
+        with patch.object(self.quick,'DATADIR',str(ROOT/'linux/share')), patch.object(self.quick,'busjson',side_effect=bus), patch.object(self.quick,'run') as emit:
+            def choose(command=None): return self.quick.panel_notch(str(self.js('right.id').toInt()),command)
+            choose('add'); choose('tabs-music')
+            state=choose('rail-left-tool-color,captures,tool-files,lyrics')
+            self.assertTrue(state['ok']); self.assertEqual(state['tabs'],['music','tools'])
+            prefs.sync()
+            self.assertEqual(json.loads(prefs.value('hidden')),['notes'])
+            self.assertEqual(json.loads(prefs.value('favorites')),['notes'])
+            emit.assert_called_with('busctl','--user','call','org.monet.Utilities','/Utilities','org.monet.Utilities','ReloadTools')
+            choose('off'); self.assertNotchPreferencesEqual(choose('add'),state)
+            for command in ('rail-left-tool-bogus','rail-left-tool-color,tool-color','rail-left-tool-color;exit','rail-left-tool-color,lyrics,queue,mixer,files'):
+                self.assertFalse(choose(command)['ok'],command)
+                self.assertNotchPreferencesEqual(choose(),state)
+            # Every advertised feature must be accepted by the same backend.
+            for row in state['shortcuts']:
+                self.assertTrue(choose('rail-right-'+row['key'])['ok'],row['key'])
+
+    def test_full_page_choices_persist_and_keep_legacy_tab_dependencies(self):
+        self.js("knownWidgetTypes.push('org.monet.notch')")
+        def bus(*args):
+            self.js(args[-1]); return [self.js('printed').toString()]
+        with patch.object(self.quick,'DATADIR',str(ROOT/'linux/share')), patch.object(self.quick,'busjson',side_effect=bus), patch.object(self.quick,'run'):
+            def choose(command=None): return self.quick.panel_notch(str(self.js('right.id').toInt()),command)
+            choose('add')
+            self.js("var n=all.find(p=>p.screen===right.screen&&p.widgets('org.monet.notch').length).widgets()[0]; n.currentConfigGroup=['General'];")
+            self.assertEqual(self.js("n.readConfig('pageOrder','')").toString(),'')
+            before=choose()
+            self.assertEqual(self.js("n.readConfig('pageOrder','')").toString(),'')
+            self.assertIn('controls',before['pages'])
+            state=choose('pages-clipboard,lyrics,tool-snippets,captures,queue')
+            self.assertEqual(state['pages'],['clipboard','lyrics','tool-snippets','captures','queue'])
+            self.assertEqual(state['tabs'],['clipboard','music','tools'])
+            state=choose('page-queue-earlier')
+            self.assertEqual(state['pages'],['clipboard','lyrics','tool-snippets','queue','captures'])
+            for bad in ('page-tool-lock-screen-show','page-tool-files-show','pages-lyrics,lyrics','pages-unknown'):
+                self.assertFalse(choose(bad)['ok'],bad)
+                self.assertNotchPreferencesEqual(choose(),state)
+            choose('off'); self.assertNotchPreferencesEqual(choose('add'),state)
+            # Choosing a hidden native shortcut re-adds its page to the explicit order.
+            state=choose('rail-left-camera')
+            self.assertEqual(state['pages'][-1],'camera')
+            self.assertIn('camera',state['tabs'])
+            self.assertNotIn('camera',choose('tab-camera-hide')['pages'])
+            # Every advertised page is accepted; immediate tools cannot be pages.
+            for row in state['shortcuts']:
+                if row['pageChoice']:
+                    self.assertIn(row['key'],choose('page-'+row['key']+'-show')['pages'])
+            self.assertEqual(choose('pages-none')['pages'],[])
+            self.assertEqual(choose('page-tool-emoji-show')['pages'],['tool-emoji'])
 
     def test_add_panel_uses_the_selected_screen_and_keeps_its_existing_widgets(self):
         def add(ident, kind):

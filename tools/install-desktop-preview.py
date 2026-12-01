@@ -102,19 +102,24 @@ def notch_plan(system_share=Path('/usr/share')):
     # This shared calendar suppresses its hover previews only in island mode.
     files[destination / 'contents/ui/Month.qml'] = (
         (ROOT / 'linux/share/monet/widgets/Month.qml').read_bytes(), 0o644)
-    for name in ('player.py', 'player_details.py', 'scratchpads.py', 'notch_tools.py', 'notch_pages.py', 'notch_style.py', 'monitor_page.py', 'command_search.py', 'NotchPlacement.qml', 'actions.py', 'links.py', 'agent_history.py', 'agent_pricing.py', 'notch_preferences.py', 'quick_text_colors.py', 'NotchSettingsLayout.qml', 'tool_pages.py', 'compact_system.py', 'compact_capture.py', 'notch_settings_style.py', 'screen_selection.py', 'inline_dialogs.py', 'script_page.py', 'calendars.py', 'quit_protection.py', 'quit_on_close.py', 'compress_page.py', 'link_settings.py', 'network_page.py', 'mouse_exceptions.py', 'ports.py', 'wallpaper_page.py', 'fan_page.py', 'capture.py', 'window_interaction.py', 'notch_overview.py', 'radial_preview.py', 'radial_art.py', 'wheel_emoji.py', 'settings_sections.py', 'settings_controls.py', 'settings-chevron.svg', 'radial_actions.py', 'radial_editor.py', 'favorites_wheel.py', 'wheel_profiles.py', 'pointer_shortcuts.py', 'shortcut_capture.py', 'shortcut_catalog.py', 'shortcuts_page.py', 'wheel_shortcuts.py', 'wheel_editor.py'):
+    files[destination / 'contents/ui/GraphicsPolicy.qml'] = ((ROOT/'linux/share/monet/widgets/GraphicsPolicy.qml').read_bytes(),0o644)
+    files[destination / 'contents/ui/ResizeGrip.qml'] = ((ROOT/'linux/share/monet/panel/ResizeGrip.qml').read_bytes(),0o644)
+    files[destination / 'contents/ui/SessionActivity.qml'] = (
+        (ROOT / 'linux/share/monet/widgets/SessionActivity.qml').read_bytes(), 0o644)
+    for name in ('player.py', 'player_details.py', 'scratchpads.py', 'notch_tools.py', 'notch_live_preview.py', 'notch_embedded_tools.py', 'notch_pages.py', 'notch_style.py', 'monitor_page.py', 'command_search.py', 'NotchPlacement.qml', 'actions.py', 'links.py', 'agent_history.py', 'agent_pricing.py', 'notch_preferences.py', 'quick_text_colors.py', 'NotchSettingsLayout.qml', 'tool_pages.py', 'compact_system.py', 'compact_capture.py', 'notch_settings_style.py', 'screen_selection.py', 'inline_dialogs.py', 'script_page.py', 'calendars.py', 'quit_protection.py', 'quit_on_close.py', 'compress_page.py', 'link_settings.py', 'network_page.py', 'mouse_exceptions.py', 'ports.py', 'wallpaper_page.py', 'fan_page.py', 'capture.py', 'window_interaction.py', 'notch_overview.py', 'radial_preview.py', 'radial_art.py', 'wheel_emoji.py', 'settings_sections.py', 'settings_controls.py', 'settings-chevron.svg', 'radial_actions.py', 'radial_editor.py', 'favorites_wheel.py', 'wheel_profiles.py', 'pointer_shortcuts.py', 'shortcut_capture.py', 'shortcut_catalog.py', 'shortcuts_page.py', 'wheel_shortcuts.py', 'wheel_editor.py'):
         files[override / name] = ((ROOT / 'linux/share/monet/utilities' / name).read_bytes(), 0o644)
     window = (ROOT / 'linux/share/monet/utilities/window.py').read_text().replace('MODULES = Path(__file__).resolve().parent', 'MODULES = Path(' + repr(str(system_share / 'monet/utilities')) + ')')
     files[override / 'window.py'] = (window.encode(),0o644)
     files[override / 'notch_settings_chrome.py'] = ((ROOT / 'linux/share/monet/utilities/notch_settings_chrome.py').read_bytes(),0o644)
     settings = (ROOT / 'linux/share/monet/utilities/notch_settings.py').read_text().replace('BACKEND = None', 'BACKEND = ' + repr(str(HELPERS / 'monet-notch-layout')))
     files[override / 'notch_settings.py'] = (settings.encode(),0o644)
-    for name in ('NotchEditor.qml','ResizeGrip.qml','IslandGlyph.qml','IslandSymbols.js'):
+    for name in ('NotchEditor.qml','NotchDesktopEdit.qml','NotchPagePreview.qml','PanelItemDragArea.qml','ResizeGrip.qml','IslandGlyph.qml','IslandSymbols.js'):
         files[override.parent / 'panel' / name] = ((ROOT/'linux/share/monet/panel'/name).read_bytes(),0o644)
     layout_js = override.parent / 'panel-notch.js'
     files[layout_js] = ((ROOT/'linux/share/monet/panel-notch.js').read_bytes(),0o644)
     quick = (ROOT/'linux/libexec/monet-quick').read_text().replace('@DATADIR@',str(system_share)).replace('@LIBEXECDIR@','/usr/libexec').replace('@BINDIR@','/usr/bin')
     quick = quick.replace('(Path(DATADIR) / "monet/panel-notch.js")', 'Path('+repr(str(layout_js))+')')
+    quick = quick.replace('folder = Path(DATADIR) / "monet/utilities"', 'folder = Path('+repr(str(override))+')')
     quick = quick.replace('package = notch_package() if choice in ("add", "compact", "wide") else "org.monet.notch"', 'package = '+repr(str(destination)))
     files[HELPERS / 'monet-notch-layout'] = (quick.encode(),0o755)
     launcher = HELPERS / 'monet-notch-utilities'
@@ -260,7 +265,9 @@ def editor_plan(system_share=Path('/usr/share')):
         .replace(b'import org.monet.panel 1.0', b'import "native" as NativePanel').replace(b'WidgetSettings {', b'NativePanel.WidgetSettings {'))
     put(private / 'monet/panel/NativeLayoutState.qml', qml(ROOT / 'linux/share/monet/panel/NativeLayoutState.qml')
         .replace(b'import org.monet.panel 1.0', b'import "native" as NativePanel').replace(b'LayoutState {', b'NativePanel.LayoutState {'))
+    put(private / 'monet/panel/NotchDesktopEdit.qml', qml(ROOT / 'linux/share/monet/panel/NotchDesktopEdit.qml'))
     put(private / 'monet/panel/NotchEditor.qml', shared)
+    put(private / 'monet/panel/NotchPagePreview.qml', qml(ROOT / 'linux/share/monet/panel/NotchPagePreview.qml'))
     put(private / 'monet/panel/ResizeGrip.qml', grip)
     put(private / 'monet/panel/EditorWindowPlacement.qml', placement)
     put(private / 'monet/panel/IslandGlyph.qml', glyph)
@@ -270,25 +277,25 @@ def editor_plan(system_share=Path('/usr/share')):
     put(private / 'monet/panel-items.js', (ROOT / 'linux/share/monet/panel-items.js').read_bytes())
     put(private / 'monet/panel/panel_items.py', (ROOT / 'linux/share/monet/monet_runtime/panel_items.py').read_bytes())
     put(private / 'monet/panel-notch.js', (ROOT / 'linux/share/monet/panel-notch.js').read_bytes())
+    for name in ('actions.py', 'links.py'):
+        put(private / 'monet/utilities' / name, (ROOT/'linux/share/monet/utilities'/name).read_bytes())
     quick = (ROOT / 'linux/libexec/monet-quick').read_text().replace('@DATADIR@', str(system_share)).replace('@LIBEXECDIR@', '/usr/libexec').replace('@BINDIR@', '/usr/bin')
     quick = quick.replace("Path(DATADIR) / 'monet/monet_runtime/panel_items.py'", 'Path(' + repr(str(private / 'monet/panel/panel_items.py')) + ')')
     quick = quick.replace("Path(DATADIR) / 'monet/monet_runtime/desktop_layouts.py'", 'Path(' + repr(str(private / 'monet/panel/desktop_layouts.py')) + ')')
     quick = quick.replace("args, busjson, DATADIR, _", 'args, busjson, ' + repr(str(private)) + ', _')
     quick = quick.replace('(Path(DATADIR) / "monet/panel-notch.js")', 'Path(' + repr(str(private / 'monet/panel-notch.js')) + ')')
+    quick = quick.replace('folder = Path(DATADIR) / "monet/utilities"', 'folder = Path('+repr(str(private/'monet/utilities'))+')')
     quick = quick.replace('package = notch_package() if choice in ("add", "compact", "wide") else "org.monet.notch"',
                           'package = ' + repr(str(DATA / 'plasma/plasmoids/org.monet.notch')))
+    quick = quick.replace('app = f"{LIBEXECDIR}/monet-settings"', 'app = ' + repr(str(HELPERS / 'monet-settings')))
     put(helpers / 'monet-quick', quick.encode(), 0o755)
     put(helpers / 'monet-game-keys', (ROOT / 'linux/libexec/monet-game-keys').read_bytes(), 0o755)
     put(helpers / 'monet-editor-window', (ROOT/'linux/libexec/monet-editor-window').read_bytes().replace(b'@LIBEXECDIR@', b'/usr/libexec'), 0o755)
-    # Other settings pages retain their installed code and resources.
-    for source in (system_share / 'monet/settings-app').rglob('*'):
+    # Keep any still-open legacy editor Settings host consistent, too. New
+    # launches below use the single complete Settings preview, in either order.
+    for source in (ROOT / 'linux/share/monet/settings-app').rglob('*'):
         if source.is_file() and source.suffix not in {'.qmlc', '.jsc'}:
-            put(private / 'monet/settings-app' / source.relative_to(system_share / 'monet/settings-app'), source.read_bytes())
-    # These pages share newly added controller methods and backend fields. Keep
-    # them from the same source revision when refreshing an existing preview.
-    for name in ('MonetSettings.qml', 'NotchPreferences.qml', 'SettingsControls.qml',
-                 'SettingsGames.qml', 'SettingsPower.qml', 'SettingsUpdates.qml', 'SettingsAbout.qml'):
-        put(private / 'monet/settings-app' / name, (ROOT / 'linux/share/monet/settings-app' / name).read_bytes())
+            put(private / 'monet/settings-app' / source.relative_to(ROOT / 'linux/share/monet/settings-app'), source.read_bytes())
     for name in ('widgets', 'games', 'window-buttons', 'monet_runtime', 'settings', 'textures'):
         put(private / 'monet' / name, system_share / 'monet' / name)
     # Complete user-scoped packages: Plasma resolves applets package by package.
@@ -306,18 +313,13 @@ def editor_plan(system_share=Path('/usr/share')):
         put(ui / 'PanelCustomizeAction.qml', qml(ROOT / 'linux/share/monet/panel/PanelCustomizeAction.qml'))
         if name != 'sound':
             put(ui / 'DisplayBrightness.qml', qml(ROOT / 'linux/share/monet/settings-app/DisplayBrightness.qml'))
-        else:
-            for part in ('MixerModel.qml', 'VolumeMixer.qml'):
-                put(ui / part, qml(ROOT / 'linux/share/monet/settings-app' / part))
+        for part in ('MixerModel.qml', 'VolumeMixer.qml'):
+            put(ui / part, qml(ROOT / 'linux/share/monet/settings-app' / part))
         if name in controls:
             put(ui / 'main.qml', qml(applets / 'org.monet.quick/contents/ui/main.qml'))
             for part in ('QuickOptions.qml', 'QuickTools.qml', 'NetworkEvents.qml', 'BluetoothEvents.qml', 'WindowsProgram.qml'):
                 put(ui / part, qml(applets / 'org.monet.quick/contents/ui' / part))
-    launcher = (ROOT / 'linux/libexec/monet-settings').read_text().replace('@DATADIR@', str(private)).replace('@LIBEXECDIR@', '/usr/libexec')
-    launcher = launcher.replace('_loader.exec_module(games)', '_loader.exec_module(games)\ngames.PROGRAMS["helper"] = ' + repr(str(helpers / 'monet-quick')))
-    put(helpers / 'monet-settings', launcher.encode(), 0o755)
-    desktop = (system_share / 'applications/monet-settings.desktop').read_text().replace('/usr/libexec/monet-settings', str(helpers / 'monet-settings'))
-    put(DATA / 'applications/monet-settings.desktop', desktop.encode())
+    files.update(settings_plan(system_share))
     return files
 
 
@@ -338,6 +340,9 @@ def settings_plan(system_share=Path('/usr/share')):
         target = private / 'monet' / source.name
         if source.suffix not in ('.qmlc', '.jsc', '.pyc') and source.name not in ('settings-app', 'monet_runtime', 'widgets', 'games', 'window-buttons', 'settings', 'textures'):
             put(target, source)
+    # These scripts are consumed by the matching Settings helper/controller.
+    for name in ('panel-notch.js', 'panel-layout.js', 'panel-items.js', 'desktop-layouts.js'):
+        put(private / 'monet' / name, (ROOT / 'linux/share/monet' / name).read_bytes())
     helpers = private / 'libexec'
     quick = render(ROOT / 'linux/libexec/monet-quick', private_data=True).replace(str(PRIVATE).encode(), str(private).encode())
     quick = quick.replace(str(HELPERS / 'monet-quick').encode(), str(helpers / 'monet-quick').encode())
@@ -349,6 +354,8 @@ def settings_plan(system_share=Path('/usr/share')):
     put(DATA / 'applications/monet-settings.desktop', desktop.encode())
     # Existing launch paths (notch, keyboard shortcut, CLI) enter the same host.
     put(HELPERS / 'monet-settings', helpers / 'monet-settings')
+    # Existing taskbar/editor launchers can keep this URL across preview installs.
+    put(HELPERS / 'layout-editor/monet-settings', helpers / 'monet-settings')
     return files
 
 
@@ -579,7 +586,7 @@ def plan(monitor_bundle=None, monet_prefix=None, dock_bundle=None, native_bundle
     gallery = render(ROOT / 'linux/share/monet/explorer/MonetWidgetExplorer.qml', bindir=BIN)
     gallery = gallery.replace(b'file:///usr/share/monet/panel', ('file://' + str(DATA / 'monet/panel')).encode())
     add(DATA / shell / 'contents/explorer/MonetWidgetExplorer.qml', gallery)
-    for name in ('MonetLockScreen.qml', 'LockScreen.qml'):
+    for name in ('MonetLockScreen.qml', 'LockScreen.qml', 'CleaningScreen.qml'):
         add(DATA / shell / 'contents/lockscreen' / name,
             (ROOT / 'linux/share/monet/lockscreen' / name).read_bytes())
     add(DATA / shell / 'contents/lockscreen/ClockFormat.qml',
@@ -833,6 +840,7 @@ if __name__ == '__main__':
     parser.add_argument('--native-bundles', type=Path, help='Matching activity, launcher, dock, Files and Archives bundles')
     parser.add_argument('--notch', action='store_true', help='Update only the notch and its pad service, preserving desktop preferences')
     parser.add_argument('--settings', action='store_true', help='Update only Settings and its user-scoped backend')
+    parser.add_argument('--notification-bundle', type=Path, help='Runtime-checked notification applet; requires --settings')
     parser.add_argument('--editor', action='store_true', help='Update the taskbar and notch editor and its Settings entry point')
     parser.add_argument('--window-frames', action='store_true', help='Update Monet window shadows without changing the selected theme; may be combined with --notch')
     parser.add_argument('--window-placement', action='store_true', help='Update window geometry and restart checkpoints; KWin loads the script at the next sign-in')
@@ -841,6 +849,7 @@ if __name__ == '__main__':
     parser.add_argument('--panel-editor-bundle', type=Path, help='Runtime-checked inline widget settings module; requires --editor')
     parser.add_argument('--monet-prefix', type=Path, help='Root-owned tested CLI preview; remembered for future previews')
     args = parser.parse_args()
+    if args.notification_bundle and not args.settings: parser.error('--notification-bundle requires --settings')
     if args.settings and (args.restore or args.retire or args.notch or args.editor or args.titles or args.window_frames or args.window_placement or args.native_bundles or args.monet_prefix or args.panel_editor_bundle or args.pointer_shortcuts_bundle or args.task_manager_bundle or args.dock_bundle):
         parser.error('--settings cannot be combined with another preview target')
     if args.panel_editor_bundle and not args.editor: parser.error('--panel-editor-bundle requires --editor')
@@ -871,6 +880,11 @@ if __name__ == '__main__':
         else: print(json.dumps({'files': len(files), 'data': str(DATA), 'targets': [name for name, active in [('notch', args.notch), ('editor', args.editor), ('window-frames', args.window_frames), ('window-placement', args.window_placement), ('titles',args.titles), ('mouse-shortcuts',bool(args.pointer_shortcuts_bundle))] if active]}, indent=2))
     elif args.settings:
         files = settings_plan()
+        if args.notification_bundle:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location('desktop_preview_native', ROOT / 'tools/desktop-preview-native.py')
+            native = importlib.util.module_from_spec(spec); spec.loader.exec_module(native)
+            files.update(native.notification_plan(SimpleNamespace(**globals()), args.notification_bundle))
         if args.apply: apply(files)
         else: print(json.dumps({'files': len(files), 'target': 'settings'}, indent=2))
     elif args.apply: apply(plan(args.task_manager_bundle, args.monet_prefix, args.dock_bundle, args.native_bundles))

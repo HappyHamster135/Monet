@@ -65,7 +65,23 @@ def fixture():
     window = Window("/usr/libexec")
     receiver = Receiver(window)
     assert bus.registerService(SERVICE)
+    assert bus.registerObject('/Utilities',SERVICE,receiver,QDBusConnection.ExportAllSlots)
     QTest.qWait(50)
+    # The layout helper writes preferences from a separate process and asks
+    # the service to announce them. Merely requesting a reload runs no tool.
+    from PySide6.QtCore import QProcess
+    child=QProcess()
+    child.start(sys.executable,['-c',
+        "from PySide6.QtCore import QSettings; import subprocess; "
+        "s=QSettings('Monet','Utilities'); s.setValue('hidden','[\"color\"]'); s.sync(); "
+        "subprocess.run(['busctl','--user','call','org.monet.Utilities','/Utilities','org.monet.Utilities','ReloadTools'],check=True)"])
+    for _ in range(100):
+        QTest.qWait(20)
+        if child.state()==QProcess.NotRunning: break
+    assert child.state()==QProcess.NotRunning and child.exitCode()==0, bytes(child.readAllStandardError())
+    assert tools.property('hidden').toVariant()==['color'], warnings
+    assert window.hidden==['color'] and not window.isVisible()
+    settings.setValue('hidden','["downloads"]'); settings.sync(); tools.reload()
 
     def apply(hidden):
         def choose():

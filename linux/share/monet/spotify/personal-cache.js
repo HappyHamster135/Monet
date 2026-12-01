@@ -33,6 +33,18 @@
         return {uri: row[0], name: row[1], duration: {totalMilliseconds: row[3]},
             albumOfTrack: {name: row[2], coverArt: {sources: row[4] ? [{width: 64, url: row[4]}] : []}}};
     }
+    // Compare within one artist's ranking. Album/reissue names do not identify a
+    // recording; version labels do. Never strip extended, remix, live or edit.
+    const recordingTitle = value => String(value || '').normalize('NFKC').toLocaleLowerCase('en')
+        .replace(/[’‘]/g, "'").replace(/\s*\((?:official )?(?:music )?video\)\s*/g, ' ')
+        .replace(/\s+/g, ' ').trim();
+    function sameRecording(a, b) {
+        if (a.uri === b.uri) return true;
+        const title = recordingTitle(a.name);
+        const duration = Number(a.duration?.totalMilliseconds), other = Number(b.duration?.totalMilliseconds);
+        return !!title && title === recordingTitle(b.name) && duration > 0 && other > 0
+            && Math.abs(duration - other) <= 2000;
+    }
     function create(storage, clock = Date.now) {
         const entries = new Map(), versions = new Map();
         let timer = 0, dirty = false;
@@ -61,11 +73,11 @@
             return version && validTime(version.at) ? version.audio : track;
         }
         function combine(tracks) {
-            const seen = new Set();
-            return tracks.map(canonical).filter(track => {
-                if (seen.has(track.uri)) return false;
-                seen.add(track.uri); return true;
-            });
+            const unique = [];
+            for (const track of tracks.map(canonical)) {
+                if (!unique.some(previous => sameRecording(previous, track))) unique.push(track);
+            }
+            return unique;
         }
         function findTrack(uri) {
             for (const entry of entries.values()) {
@@ -91,6 +103,12 @@
         function get(uri) {
             const entry = entries.get(uri);
             if (!entry || !validTime(entry.at)) { entries.delete(uri); return null; }
+            const unique = combine(entry.tracks);
+            if (unique.length !== entry.tracks.length) {
+                if (entry.tracks.length === 10) entry.complete = false;
+                entry.tracks = unique;
+                changed();
+            }
             entries.delete(uri); entries.set(uri, entry);
             return {...entry, fresh: entry.complete && clock() - entry.at < freshFor};
         }
@@ -146,5 +164,5 @@
         }
         return {get, put, seed, flush, setArtwork, canonical, combine, findTrack, setVersion};
     }
-    globalThis.MonetPersonalCache = {create, artwork, key, freshFor, maxArtists, maxBytes};
+    globalThis.MonetPersonalCache = {create, artwork, sameRecording, key, freshFor, maxArtists, maxBytes};
 })();

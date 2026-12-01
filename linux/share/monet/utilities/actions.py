@@ -204,7 +204,7 @@ def find_tools(query, favorites, hidden):
         ranked.append((key, score + favorite_bonus.get(key, 0)))
     return sorted(ranked, key=lambda match: -match[1])
 
-# Full application launchers remain available in desktop Utilities only.
+# Full applications open in normal windows, never in the inline notch host.
 FULL_APPLICATIONS = {"files", "trash", "appimage", "apps", "homebrew", "store", "updates", "storage",
                      "processes", "remap", "shortcuts", "paste-shortcut", "rename-shortcut", "debounce",
                      "quick-panel", "empty-trash"}
@@ -217,8 +217,73 @@ DESKTOP_TOOLS = ({*DIRECT_ACTIONS, "color", "ocr", "watch", "camera", "lock", "w
                   *(key for key, action in ACTIONS.items() if action.command)} - NOTCH_PAGES - COMPACT_SETTINGS)
 
 
+def notch_shortcuts():
+    """One allowlisted catalog for the editor, saved rails and live shortcuts."""
+    pages = [
+        ("controls", N_("Controls"), "configure", "", ""),
+        ("mixer", N_("Volume mixer"), "audio-volume-high", "mixer", "music"),
+        ("files", N_("File shelf"), "folder-open", "shelf", ""),
+        ("music", N_("Music"), "media-playback-start", "", "music"),
+        ("activity", N_("Activity"), "view-history", "", "activity"),
+        ("time", N_("Time"), "chronometer", "", "time"),
+        ("calendar", N_("Calendar"), "view-calendar", "", "calendar"),
+        ("notes", N_("Notes"), "document-edit", "notes", "notes"),
+        ("camera", N_("Camera"), "camera-web", "camera", "camera"),
+        ("clipboard", N_("Clipboard"), "edit-paste", "clipboard", "clipboard"),
+        ("tools", N_("Tools"), "applications-utilities", "", "tools"),
+        ("agents", N_("AI agents"), "dialog-scripts", "agents", "agents"),
+        ("notifications", N_("Notifications"), "notifications", "", "notifications"),
+        ("sections", N_("All sections"), "view-grid", "", ""),
+        ("captures", N_("Recent captures"), "camera-photo", "", ""),
+        ("lyrics", N_("Lyrics"), "media-track-show-active", "", "music"),
+        ("queue", N_("Up next"), "view-media-playlist", "media", "music"),
+        ("downloads", N_("Downloads"), "folder-download", "downloads", "activity"),
+        ("agenda", N_("Calendars"), "view-calendar", "calendars", "tools"),
+        ("awake", N_("Keep awake"), "preferences-system-power-management", "awake", "time"),
+        ("watch", N_("Watch a window"), "video-display", "watch", "tools"),
+        ("system", N_("System"), "view-statistics-symbolic", "", ""),
+        ("together", N_("Music and timer"), "chronometer", "", "music"),
+    ]
+    rows = [dict(key=key, label=tr(label), icon=icon, action=action, page=page,
+                 terms=search_terms(action)[1] if action else words(tr(label)), external=False)
+            for key, label, icon, action, page in pages]
+    for row in rows:
+        row['enables'] = {'captures':['clipboard','screenshot','recordings'], 'lyrics':['media'],
+                          'controls':['sound','display'], 'system':['processes']}.get(
+                              row['key'], [row['action']] if row['action'] else [])
+    aliases = {row['action'] for row in rows if row['action']}
+    rows.extend(dict(key='tool-'+key, label=action.name, icon=action.icon, action=key,
+                     page='' if key in FULL_APPLICATIONS else 'tools', terms=search_terms(key)[1],
+                     external=key in FULL_APPLICATIONS, enables=[key])
+                for key, action in ACTIONS.items() if key not in aliases)
+    groups = {
+        'media': N_('Media'), 'writing': N_('Writing'),
+        'capture': N_('Capture'), 'planning': N_('Planning'),
+        'files': N_('Files'), 'system': N_('System'),
+        'desktop': N_('Desktop'), 'input': N_('Mouse and keyboard'),
+        'display': N_('Display'),
+    }
+    native_groups = dict.fromkeys(('music','mixer','lyrics','queue','together'),'media')
+    native_groups.update(dict.fromkeys(('time','calendar','agenda','awake'),'planning'))
+    native_groups.update(dict.fromkeys(('clipboard','notes'),'writing'))
+    native_groups.update(dict.fromkeys(('camera','captures','watch'),'capture'))
+    native_groups.update(dict.fromkeys(('files','downloads'),'files'))
+    native_groups.update(dict.fromkeys(('controls','activity','agents','notifications','system'),'system'))
+    category_groups = {'Sound':'media','Writing':'writing','Capture':'capture','Files':'files',
+                       'System':'system','Desktop':'desktop','Input':'input','Display':'display'}
+    page_keys = {'controls','mixer','files','music','activity','time','calendar','notes','camera',
+                 'clipboard','tools','agents','notifications','captures','lyrics','queue',
+                 'downloads','agenda','awake','system','tool-snippets','tool-emoji',
+                 'tool-text-tools','tool-color-tools'}
+    for row in rows:
+        group = native_groups.get(row['key']) or (category_groups.get(category_for(row['action'], ACTIONS[row['action']])) if row['action'] else 'desktop')
+        row.update(group=group, groupLabel=tr(groups[group]), pageChoice=row['key'] in page_keys)
+    return rows
+
+
 def notch_catalog():
     return {"groups": [{"key": key, "label": tr(label), "icon": icon} for key, label, icon in CATEGORIES],
+            "shortcuts": notch_shortcuts(),
             "rows": [{"key": key, "label": action.name, "icon": action.icon, "group": category_for(key, action),
                       "terms": search_terms(key)[1], "immediate": key in DESKTOP_TOOLS}
                      for key, action in ACTIONS.items() if key not in FULL_APPLICATIONS]}

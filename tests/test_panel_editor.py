@@ -148,7 +148,7 @@ elif sys.argv[1] == "panel-notch":
         layout.update(expandedWidth=int(width),toolHeight=int(height))
         saved.write_text(json.dumps(layout))
     options_path = Path(__file__).with_name("notch-options.json")
-    options = json.loads(options_path.read_text()) if options_path.exists() else dict(gestures=True,openActivity=True,autoHide=False,previews=False,countdown=True)
+    options = json.loads(options_path.read_text()) if options_path.exists() else dict(gestures=True,openActivity=True,autoHide=False,previews=False,notificationBadge=True,countdown=True)
     if choice.endswith(("-on","-off")):
         key, value = choice.rsplit("-",1)
         options[key] = value == "on"
@@ -360,6 +360,15 @@ Window {
             QTest.qWait(160)
             self.assertEqual(self.item('monetPanelEditor').property('notchOptions').toVariant()['previews'], enabled)
             self.assertEqual(option.property('checked'), enabled)
+        badge = self.item('notchOption-notificationBadge')
+        self.assertTrue(badge.property('checked'))
+        for enabled in (False, True):
+            self.click('notchOption-notificationBadge')
+            QTest.qWait(160)
+            options = self.item('monetPanelEditor').property('notchOptions').toVariant()
+            self.assertEqual(options['notificationBadge'], enabled)
+            self.assertFalse(options['previews'])
+            self.assertEqual(badge.property('checked'), enabled)
 
     def test_running_timer_checkbox_defaults_on_and_can_be_switched_off(self):
         self.click('panelNotchPage'); QTest.qWait(160)
@@ -403,12 +412,21 @@ Window {
         grip = self.item('notchGrip-music')
         target = self.item('notchGrip-activity')
         start = grip.mapToItem(self.window.contentItem(), QPointF(grip.width()/2, grip.height()/2)).toPoint()
-        end = target.mapToItem(self.window.contentItem(), QPointF(target.width()/2, target.height()/2)).toPoint()
+        end = target.mapToItem(self.window.contentItem(), QPointF(target.width()/2, target.height()/2+6)).toPoint()
         QTest.mousePress(self.window, Qt.LeftButton, Qt.NoModifier, start)
+        area = self.item('notchPageDragArea')
+        self.assertTrue(area.property('heldId'), (start, end, area.property('entries').toVariant()))
         for i in range(1,10):
             QTest.mouseMove(self.window, start+(end-start)*i/9, 25)
+        self.assertTrue(area.property('moving'))
+        self.assertTrue(area.property('destination').toVariant(), (start, end, area.property('pointer')))
+        self.assertFalse((Path(self.temp.name)/'notch-commands').exists(), 'Only save on release')
+        destination = area.property('destination').toVariant()
         QTest.mouseRelease(self.window, Qt.LeftButton, Qt.NoModifier, end)
-        self.wait_for(lambda: editor.property('notchTabs').toVariant()[:2] == ['activity','music'], 'Save drag order')
+        QTest.qWait(300)
+        log = Path(self.temp.name)/'notch-commands'
+        self.assertEqual(editor.property('notchTabs').toVariant()[:2], ['activity','music'],
+                         (destination, log.read_text() if log.exists() else 'no command'))
 
     def drag(self, name, delta, release=True):
         grip = self.item(name)
@@ -419,42 +437,28 @@ Window {
         if release: QTest.mouseRelease(self.window, Qt.LeftButton, Qt.NoModifier, end)
         return end
 
-    def test_notch_corner_previews_both_dimensions_and_saves_once_on_release(self):
+    def test_notch_size_draft_saves_once_and_survives_navigation(self):
         self.click('panelNotchPage'); QTest.qWait(180)
-        editor = self.item('notchVisualEditor'); preview = self.item('notchSizePreview')
-        before = (preview.width(), preview.height())
-        end = self.drag('notchResizeRight',QPoint(18,25),release=False)
-        self.assertGreater(preview.width(),before[0]+20)
-        self.assertGreater(preview.height(),before[1]+15)
+        editor = self.item('notchVisualEditor')
+        editor.previewSize(530,480)
         self.assertFalse((Path(self.temp.name)/'notch-commands').exists())
-        dimensions = (editor.property('draftWidth'),editor.property('draftHeight'))
-        QTest.mouseRelease(self.window,Qt.LeftButton,Qt.NoModifier,end)
+        editor.saveSize()
         self.wait_for(lambda: (Path(self.temp.name)/'notch-size.json').exists() and not editor.property('busy'), 'Save notch dimensions')
-        self.assertEqual((Path(self.temp.name)/'notch-commands').read_text().splitlines(), ['size-%d-%d'%dimensions])
+        self.assertEqual((Path(self.temp.name)/'notch-commands').read_text().splitlines(), ['size-530-480'])
         self.click('panelTaskbarPage'); self.click('panelNotchPage')
-        self.assertEqual((editor.property('draftWidth'),editor.property('draftHeight')),dimensions)
+        self.assertEqual((editor.property('draftWidth'),editor.property('draftHeight')),(530,480))
         self.click('notchResetSize')
         self.wait_for(lambda: editor.property('choices').toVariant()['toolHeight']==420, 'Reset both dimensions')
 
-    def test_notch_resize_cancel_restores_preview_without_saving(self):
-        self.click('panelNotchPage'); QTest.qWait(180)
-        editor = self.item('notchVisualEditor')
-        end = self.drag('notchResizeLeft',QPoint(-20,35),release=False)
-        QTest.keyClick(self.window,Qt.Key_Escape)
-        QTest.mouseRelease(self.window,Qt.LeftButton,Qt.NoModifier,end)
-        QTest.qWait(100)
-        self.assertEqual((editor.property('draftWidth'),editor.property('draftHeight')),(464,420))
-        self.assertFalse((Path(self.temp.name)/'notch-commands').exists())
-
     def test_notch_height_slider_keyboard_changes_preview_and_persists(self):
         self.click('panelNotchPage'); QTest.qWait(180)
-        editor = self.item('notchVisualEditor'); preview = self.item('notchSizePreview')
+        editor = self.item('notchVisualEditor')
         slider = self.item('notchSize-toolHeight'); slider.forceActiveFocus(Qt.TabFocusReason)
         QTest.qWait(100)  # The viewport scrolls the keyboard-focused slider into view.
-        height = preview.height()
+        height = editor.property('draftHeight')
         QTest.keyClick(self.window,Qt.Key_Right)
         self.wait_for(lambda: editor.property('choices').toVariant()['toolHeight']==422, 'Save keyboard height')
-        self.assertGreater(preview.height(),height)
+        self.assertGreater(editor.property('draftHeight'),height)
 
     def test_taskbar_center_resets_offset_and_preview_follows_icon_alignment(self):
         self.click('panelDock')
@@ -571,19 +575,13 @@ Window {
         self.assertGreater(self.panel.property('offset'),80)
         self.assertAlmostEqual(bar.x()+bar.width(),original_end,delta=1)
 
-    def test_notch_corner_clamps_to_supported_sizes_and_keeps_preview_in_canvas(self):
+    def test_notch_size_drafts_clamp_to_supported_sizes(self):
         self.click('panelNotchPage'); QTest.qWait(180)
         editor=self.item('notchVisualEditor')
         editor.previewSize(1000,900); QTest.qWait(30)
         self.assertEqual((editor.property('draftWidth'),editor.property('draftHeight')),(640,640))
-        self.window.resize(360,760); QTest.qWait(80)
-        preview=self.item('notchSizePreview'); handle=self.item('notchResizeRight')
-        canvas=preview.parentItem()
-        self.assertLessEqual(handle.x()+handle.width(),canvas.width())
-        self.assertLessEqual(handle.y()+handle.height(),canvas.height())
         editor.previewSize(200,200); QTest.qWait(30)
         self.assertEqual((editor.property('draftWidth'),editor.property('draftHeight')),(340,316))
-        self.assertLessEqual(preview.height(),canvas.height())
 
     def test_panel_picker_adds_panels_and_opens_notch_settings(self):
         self.click('panelAddPage')

@@ -6,11 +6,13 @@ Item {
     id: gate
     visible: false
     property bool viewVisible: true
+    // QQuickWidget uses an offscreen QQuickWindow; its native host owns visibility.
+    property bool embeddedHost: false
     property bool observePower: false
     property string outputName: Screen.name
     property var nativeState: null
     property bool initialized: false
-    readonly property bool windowVisible: !Window.window || (Window.window.visible && Window.window.visibility !== Window.Minimized)
+    readonly property bool windowVisible: embeddedHost || !Window.window || (Window.window.visible && Window.window.visibility !== Window.Minimized)
     readonly property bool nativeReady: nativeState !== null
     readonly property bool active: initialized && viewVisible && windowVisible && (!nativeReady || nativeState.active)
     readonly property bool powerReady: nativeReady && nativeState.powerReady

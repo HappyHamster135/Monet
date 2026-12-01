@@ -297,6 +297,26 @@ class BrowserReceipt(unittest.TestCase):
             self.assertTrue(done.exception.value)
             self.assertNotIn('browser_launch', self.state)
 
+    def test_multiple_window_placement_waits_for_restored_caption_identities(self):
+        self.state['browser']['windows'] = 2
+        self.state['windows'] = [{'id': 'old-' + key, 'app': b.APP, 'browserIdentity': key * 64,
+                                 'rect': {'x': 90, 'y': 60, 'width': 850, 'height': 600}}
+                                for key in ('a', 'b')]
+        early = [{'id': 'new-' + key, 'pid': 42, 'app': b.APP,
+                  'rect': {'x': 0, 'y': 0, 'width': 640, 'height': 480}} for key in ('b', 'a')]
+        settled = [dict(w, browserIdentity=w['id'][-1] * 64) for w in early]
+        r.window_snapshot.side_effect = [early, early, settled, copy.deepcopy(settled)]
+        with patch.object(b, 'ready', return_value=42), patch.object(b, 'native_enabled', return_value=True), \
+                patch.object(b, 'profile_path', return_value=Path('/test-profile')), patch.object(r, 'remember_placement') as place:
+            job = r.restore_browser(self.path, self.state, self.off)
+            for _ in range(4): next(job)
+            place.assert_not_called()
+            next(job)
+            place.assert_called_once_with(self.state, self.state['windows'], settled, set(),
+                                          {'old-a': 'new-a', 'old-b': 'new-b'})
+            with self.assertRaises(StopIteration) as done: next(job)
+            self.assertTrue(done.exception.value)
+
     def test_private_and_multiple_windows_keep_native_browser_placement(self):
         for captured_count, restored_count in [(2, 1), (2, 2), (1, 2)]:
             self.state['browser']['windows'] = 1

@@ -27,7 +27,7 @@ class NotchNotifications(unittest.TestCase):
 def fixture():
     import dbus
     from importlib.machinery import SourceFileLoader
-    from PySide6.QtCore import QUrl
+    from PySide6.QtCore import QPoint, Qt, QUrl
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtTest import QTest
@@ -35,7 +35,8 @@ def fixture():
     home = Path(os.environ["HOME"])
     assert home.parent.name.startswith("monet-tests-")
     config = Path(os.environ["XDG_CONFIG_HOME"])
-    (config / "plasmanotifyrc").write_text("[Applications][org.monet.SilentTest]\nShowPopups=false\n"
+    (config / "plasmanotifyrc").write_text("[Notifications]\nPopupTimeout=1200\n"
+                                         "[Applications][org.monet.SilentTest]\nShowPopups=false\n"
                                          "[Applications][org.monet.PopupTest]\nShowInHistory=false\n")
     apps = Path(os.environ["XDG_DATA_HOME"]) / "applications"
     apps.mkdir(parents=True)
@@ -58,6 +59,11 @@ ApplicationWindow {
     visible: true; width: 400; height: 340
     property alias previewId: preview.noticeId
     property alias heading: preview.title
+    property alias previewSender: preview.sender
+    property alias previewIcon: preview.appIcon
+    property alias watching: preview.watching
+    property alias badgeText: badge.text
+    property alias notchShown: conceal.shown
     property alias selected: inbox.inDetail
     property alias subject: inbox.detail
     property int requestId: 0
@@ -65,6 +71,12 @@ ApplicationWindow {
     Monet.NoticeInbox {
         id: inbox; anchors.fill: parent
         liveSource: preview; requestedNotice: requestId; onPreviewFinished: requestId = 0
+    }
+    Monet.NotchAutoHide { id: conceal; width: 178; height: 25; automatic: true; occupied: preview.noticeId > 0 }
+    Monet.NoticeBadge {
+        id: badge; x: 360; y: 0; visible: preview.noticeId > 0
+        sender: preview.sender; appIcon: preview.appIcon
+        onClicked: requestId = preview.noticeId
     }
     function read(id) { inbox.show({id: id, kind: 1}) }
     function confirmClear() { inbox.askClear() }
@@ -99,6 +111,11 @@ ApplicationWindow {
 
         first = send("First")
         wait(lambda: win.property("previewId") == first, "first preview")
+        assert win.property("notchShown"), "new notification must reveal an auto-hidden notch"
+        assert win.property("previewIcon"), "notification must identify its app"
+        assert win.property("previewSender") in win.property("badgeText")
+        QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, QPoint(373, 13))
+        wait(lambda: win.property("selected"), "badge opens notification")
         silent = send("Silent", "SilentTest")
         QTest.qWait(120)
         assert win.property("previewId") == first
@@ -125,6 +142,18 @@ ApplicationWindow {
         for ident in (new, first):
             win.read(ident)
             assert win.property("selected"), "an arriving or replaced notification was cleared"
+        wait(lambda: win.property("previewId") == 0, "preview obeys configured popup duration")
+        assert win.property("previewIcon") == "" and win.property("previewSender") == ""
+        wait(lambda: not win.property("notchShown"), "notch hides again after the notification")
+        win.setProperty("watching", False)
+        send("While not watching")
+        QTest.qWait(30)
+        assert win.property("previewId") == 0
+        win.setProperty("watching", True)
+        QTest.qWait(40)
+        assert win.property("previewId") == 0, "resuming must not replay old notifications"
+        latest = send("Fresh after resuming")
+        wait(lambda: win.property("previewId") == latest, "fresh delivery after resuming")
     assert not errors, errors
     win.close()
 

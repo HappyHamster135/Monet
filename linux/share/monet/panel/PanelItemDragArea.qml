@@ -7,6 +7,9 @@ MouseArea {
     objectName: "panelItemDragArea"
     required property var entries
     property bool vertical: false
+    // A narrow grip can drag a full row without intercepting its controls.
+    property real boundsWidth: width
+    property color liftedBackground: "transparent"
     property bool commitPending: false
     readonly property bool reversed: !vertical && Qt.application.layoutDirection === Qt.RightToLeft
     property int heldId: 0
@@ -23,6 +26,9 @@ MouseArea {
     hoverEnabled: true
     preventStealing: moving
     cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+    // Focus the grabbed point, not the whole list. Scroll views otherwise
+    // reveal the bottom of a tall drag area mid-gesture and move the target.
+    Item { id: focusPoint; x: area.origin.x; y: area.origin.y; width: 1; height: 1 }
 
     function rect(entry) {
         const item = entry.item
@@ -72,7 +78,7 @@ MouseArea {
     function updateDrop(x, y) {
         pointer = Qt.point(x,y)
         let next = null
-        if (x >= 0 && y >= 0 && x <= width && y <= height) {
+        if (x >= 0 && y >= 0 && x <= boundsWidth && y <= height) {
             let best = Infinity
             for (const entry of snapshots) {
                 if (entry.id === heldId) continue
@@ -99,7 +105,7 @@ MouseArea {
         heldId = entry.id
         origin = Qt.point(mouse.x, mouse.y); pointer = origin
         capture()
-        forceActiveFocus()
+        focusPoint.forceActiveFocus()
     }
     onPositionChanged: mouse => {
         if (!heldId || !pressed || settling) return
@@ -137,9 +143,10 @@ MouseArea {
             live: true
             smooth: true
             width: modelData.rect.width; height: modelData.rect.height
-            x: held && area.moving ? Math.max(0,Math.min(area.width-width,modelData.rect.x+area.pointer.x-area.origin.x)) : slot.x
+            x: held && area.moving ? Math.max(0,Math.min(area.boundsWidth-width,modelData.rect.x+area.pointer.x-area.origin.x)) : slot.x
             y: held && area.moving ? Math.max(0,Math.min(area.height-height,modelData.rect.y+area.pointer.y-area.origin.y)) : slot.y
             z: held ? 2 : 1
+            Rectangle { anchors.fill: parent; z: -1; radius: 10; color: preview.held ? area.liftedBackground : "transparent" }
             Behavior on x { enabled: (area.moving && !preview.held) || area.settling; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
             Behavior on y { enabled: (area.moving && !preview.held) || area.settling; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }

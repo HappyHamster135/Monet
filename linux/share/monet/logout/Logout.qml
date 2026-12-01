@@ -29,6 +29,15 @@ FocusScope {
     signal lockScreenRequested()
     signal cancelSoftwareUpdateRequested()
     signal showApplicationsRequested()
+    signal forceShutdownRequested()
+    property bool applicationsBlocking: false
+    property string forceAction: ""
+    property bool forcing: false
+    property string forceError: ""
+    function forceFailed() {
+        forcing = false
+        forceError = i18nd("monet", "The power request was not accepted. You can try again or return to your applications.")
+    }
 
     readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
     readonly property bool smoke: Kirigami.Theme.backgroundColor.hslLightness < 0.5
@@ -445,7 +454,8 @@ FocusScope {
                 color: root.ink; font.family: "Fraunces 72pt SuperSoft"; font.pixelSize: 44
             }
             Text {
-                width: parent.width; text: root.transitionMessage
+                width: parent.width
+                text: root.forceError || (root.applicationsBlocking ? i18nd("monet", "Waiting for applications to close safely…") : root.transitionMessage)
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
                 color: root.dim; font.family: "Inter"; font.pixelSize: 17
             }
@@ -456,13 +466,27 @@ FocusScope {
                 visible: root.speed > 0
                 palette.dark: root.lily
             }
+            Text {
+                width: parent.width; visible: root.offerApplicationReview && !!root.forceAction
+                text: i18nd("monet", "An application may be waiting for confirmation. Continuing anyway can lose unsaved changes.")
+                color: root.dim; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
+            }
+            ActionPill {
+                powerPage: root; objectName: "forceShutdown"
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(parent.width, 260)
+                visible: root.offerApplicationReview && !!root.forceAction
+                enabled: !root.forcing
+                text: root.forceAction === "restart" ? i18nd("monet", "Restart anyway") : i18nd("monet", "Shut down anyway")
+                onClicked: { root.forcing = true; root.forceError = ""; root.forceShutdownRequested() }
+            }
             ActionPill {
                 powerPage: root
                 objectName: "showApplications"
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(parent.width, 260)
                 visible: root.offerApplicationReview
-                text: i18nd("monet", "Show applications")
+                text: root.forceAction ? i18nd("monet", "Cancel and return to applications") : i18nd("monet", "Show applications")
                 onClicked: root.showApplicationsRequested()
             }
         }

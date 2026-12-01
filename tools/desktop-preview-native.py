@@ -49,6 +49,75 @@ def checked(folder, module, names):
     return manifest
 
 
+def notification_plan(p, folder):
+    """Install just the notification applet, preserving other guarded previews."""
+    module = load(p.ROOT / 'image/notifications/bundle.py', 'preview_notifications')
+    manifest = checked(folder, module, (module.PLUGIN, 'source.tar.xz'))
+    source = folder / module.PLUGIN
+    linked = subprocess.check_output(['ldd', str(source)], text=True)
+    if 'not found' in linked:
+        raise ValueError('Incomplete notification preview dependencies')
+    paths = {str(Path(manifest['path']).resolve()), *(
+        str(Path(path).resolve()) for path in re.findall(r'(?:=>\s+|^\s*)(/\S+)', linked, re.M))}
+    native = p.PRIVATE / 'native/notifications'
+    target = native / 'plugins/plasma/applets' / module.PLUGIN
+    saved = p.HELPERS / 'native-preview.json'
+    data = json.loads(saved.read_text()) if saved.exists() else {'schema': 1, 'components': {}}
+    if data.get('schema') != 1 or not isinstance(data.get('components'), dict):
+        raise ValueError('Invalid existing native preview manifest')
+    data['components']['notifications'] = {
+        'runtime': {path: identity(path) for path in sorted(paths)},
+        'files': {str(target): digest(source)}, 'plugins': str(native / 'plugins')}
+    # Older local previews have a separate, runtime-checked dock launcher.
+    # Keep it in the launch chain instead of dropping the installed dock fixes.
+    legacy_dock = p.PRIVATE / 'dock/preview.py'
+    if 'dock' not in data['components'] and legacy_dock.is_file():
+        data['legacy_dock'] = str(legacy_dock)
+    files = {target: (source.read_bytes(), 0o755),
+        saved: ((json.dumps(data, indent=2) + '\n').encode(), 0o600),
+        p.HELPERS / 'monet_native_preview.py': ((p.ROOT / 'tools/native-preview-runtime.py').read_bytes(), 0o755),
+        p.CONFIG / 'systemd/user/plasma-plasmashell.service.d/monet-native.conf':
+            (('[Service]\nExecStart=\nExecStart=/usr/bin/python3 "' + str(p.HELPERS / 'monet_native_preview.py') + '"\n').encode(), 0o644)}
+    for name in ('runtime.json', 'source.tar.xz', 'README.md'):
+        files[native / name] = ((folder / name).read_bytes(), 0o644)
+    return files
+
+
+def session_plan(p, folder, system_share=Path('/usr/share')):
+    """Update only the guarded session binaries, retaining other local previews."""
+    module = load(p.ROOT / 'image/session/bundle.py', 'preview_session')
+    binaries = module.verified_binaries(folder)
+    saved = p.HELPERS / 'native-preview.json'
+    data = json.loads(saved.read_text()) if saved.exists() else {'schema': 1, 'components': {}}
+    if data.get('schema') != 1 or not isinstance(data.get('components'), dict):
+        raise ValueError('Invalid native preview manifest')
+    files = {}
+    for name, original, service_name in (
+            ('logout', module.GREETER, 'org.kde.LogoutPrompt'),
+            ('shutdown', module.SHUTDOWN, 'org.kde.Shutdown')):
+        source = binaries[original]
+        target = p.PRIVATE / 'native' / name / source.name
+        linked = subprocess.check_output(['ldd', str(source)], text=True)
+        if 'not found' in linked:
+            raise ValueError('Incomplete session preview dependencies')
+        runtime = {str(original.resolve()), *(str(Path(path).resolve()) for path in
+            re.findall(r'(?:=>\s+|^\s*)(/\S+)', linked, re.M))}
+        data['components'][name] = dict(runtime={path: identity(path) for path in sorted(runtime)},
+            files={str(target): digest(source)}, executable=str(target))
+        files[target] = (source.read_bytes(), 0o755)
+        launcher = p.BIN / ('monet-' + name)
+        files[launcher] = (('#!/usr/bin/python3\nimport sys\nsys.path.insert(0, ' + repr(str(p.HELPERS)) + ')\n'
+            'from monet_native_preview import launch\n' + f'launch({name!r}, {str(original)!r}, sys.argv[1:])\n').encode(), 0o755)
+        service = Path('dbus-1/services') / (service_name + '.service')
+        text = (system_share / service).read_text()
+        files[p.DATA / service] = (re.sub(r'^Exec=.*$', 'Exec=' + str(launcher), text, flags=re.M).encode(), 0o644)
+    for name in ('runtime.json', 'source.tar.xz', 'README.md'):
+        files[p.PRIVATE / 'native/logout' / name] = ((folder / name).read_bytes(), 0o644)
+    files[saved] = ((json.dumps(data, indent=2) + '\n').encode(), 0o600)
+    files[p.HELPERS / 'monet_native_preview.py'] = ((p.ROOT / 'tools/native-preview-runtime.py').read_bytes(), 0o755)
+    return files
+
+
 def extend(p, files, bundles):
     planned = {}
     components = {}

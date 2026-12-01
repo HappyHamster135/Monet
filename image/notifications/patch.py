@@ -43,6 +43,30 @@ def apply(source):
         raise ValueError("Unsupported notification close-button interface")
     replace_once(applet / "CMakeLists.txt", "    main.qml\n", "    main.qml\n    MonetNotificationPolicy.qml\n")
     shutil.copy2(Path(__file__).with_name("MonetNotificationPolicy.qml"), applet)
+    custom_position(source)
+
+
+def custom_position(source):
+    """Also usable when rebuilding the corresponding source shipped by Monet."""
+    applet = source / "applets/notifications"
+    globals_qml = applet / "global/Globals.qml"
+    replace_once(globals_qml, 'import ".."', 'import ".."\nimport "../MonetPopupLayout.js" as MonetPopupLayout')
+    replace_once(globals_qml, '    property int popupLocation: {',
+        '    property Notifications.MonetPositionSettings monetPosition: Notifications.MonetPositionSettings {\n'
+        '        onChanged: Qt.callLater(globals.positionPopups)\n    }\n\n'
+        '    property int popupLocation: {')
+    replace_once(globals_qml, '        let effectivePopupLocation = popupLocation;',
+        '        if (monetPosition.enabled) {\n'
+        '            const popups = [];\n'
+        '            for (let i = 0; i < popupInstantiator.count; ++i) popups.push(popupInstantiator.objectAt(i));\n'
+        '            MonetPopupLayout.place(popups, plasmoid.containment.screenGeometry,\n'
+        '                monetPosition.horizontal, monetPosition.vertical, popupSpacing);\n'
+        '            return;\n        }\n\n'
+        '        let effectivePopupLocation = popupLocation;')
+    replace_once(applet / "CMakeLists.txt", '    notificationapplet.h\n', '    notificationapplet.h\n    monetpositionsettings.h\n')
+    replace_once(applet / "CMakeLists.txt", '    main.qml\n', '    main.qml\n    MonetPopupLayout.js\n')
+    for name in ('monetpositionsettings.h', 'MonetPopupLayout.js'):
+        shutil.copy2(Path(__file__).with_name(name), applet)
 
 
 if __name__ == "__main__":

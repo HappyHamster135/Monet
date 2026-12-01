@@ -193,7 +193,8 @@ def main(argv=None):
                     print(f"Required check skipped: {item['test']}: {item['reason']}", file=sys.stderr)
         if not args.modules:
             # Form tests need the reproducibly rebuilt upstream connector below.
-            scripts = sorted(p for p in (ROOT / "tests").glob("test_*.cjs") if p.name != "test_browser_forms.cjs")
+            scripts = sorted(p for pattern in ("test_*.cjs", "spotify_*.test.cjs")
+                             for p in (ROOT / "tests").glob(pattern) if p.name != "test_browser_forms.cjs")
             if scripts and shutil.which("node"):
                 if run(["node", "--test", *map(str, scripts)], env, args.timeout):
                     failed.append("JavaScript")

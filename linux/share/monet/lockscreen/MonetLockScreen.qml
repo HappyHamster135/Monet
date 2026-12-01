@@ -76,6 +76,7 @@ Item {
     readonly property string firstName: userName.trim().split(" ")[0]
     readonly property string timeText: clockFormat.time(now)
     readonly property real edge: Math.max(24, Math.min(72, Math.min(width, height) * 0.07))
+    readonly property bool widePrompt: width >= 1100 && height >= 650
 
     function focusPassword() {
         if (!lockScreenRoot.uiVisible || !mainStack.visible) return;
@@ -302,16 +303,16 @@ Item {
         ColumnLayout {
             id: placard
             readonly property bool ink: monetLock.light === "midday"  // the midday sky is bright
-            readonly property color textColor: ink ? "#13202E" : "#FFFFFF"
+            readonly property color textColor: lockScreenRoot.uiVisible ? monetLock.ink : (ink ? "#13202E" : "#FFFFFF")
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.leftMargin: monetLock.edge
-            anchors.rightMargin: monetLock.edge
+            anchors.rightMargin: lockScreenRoot.uiVisible && monetLock.widePrompt ? parent.width * 0.52 : monetLock.edge
             anchors.bottomMargin: monetLock.edge
             spacing: 0
             visible: monetLock.settings.alwaysShowClock && !monetLock.settings.hideClockWhenIdle && opacity > 0
-            opacity: lockScreenRoot.uiVisible ? 0 : 1
+            opacity: lockScreenRoot.uiVisible && !monetLock.widePrompt ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: Math.round(380 * monetLock.speed) } }
             layer.enabled: !monetLock.softwareRendering
             layer.effect: MultiEffect {
@@ -319,6 +320,15 @@ Item {
                 shadowColor: placard.ink ? "#B0FFFFFF" : "#9914102A"
                 shadowBlur: 0.9
                 shadowVerticalOffset: 2
+            }
+
+            Text {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 16
+                text: "MONET"
+                color: placard.textColor
+                font.family: "Inter"; font.pixelSize: 13; font.weight: Font.DemiBold
+                font.letterSpacing: 5
             }
 
             Text {
@@ -383,7 +393,8 @@ Item {
                 Layout.topMargin: Kirigami.Units.gridUnit
                 text: i18ndc("plasma_shell_org.kde.plasma.desktop", "@action:button accessible only", "Unlock")
                 icon.name: "system-lock-screen"
-                enabled: !lockScreenRoot.uiVisible
+                visible: !lockScreenRoot.uiVisible
+                enabled: visible
                 onClicked: {
                     lockScreenRoot.uiVisible = true;
                     Qt.callLater(monetLock.focusPassword);
@@ -429,7 +440,7 @@ Item {
                 Item {
                     // The sheet rises into place each time it shows.
                     id: rise
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    x: monetLock.widePrompt ? parent.width - width - monetLock.edge : (parent.width - width) / 2
                     y: Math.round((parent.height - height) / 2) + (lockScreenRoot.uiVisible ? 0 : Kirigami.Units.gridUnit * 1.5)
                     width: sheet.width
                     height: sheet.height
@@ -440,7 +451,7 @@ Item {
                         readonly property int pad: Kirigami.Units.gridUnit * 2
                         width: Math.min(lockScreenRoot.width - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 23)
                         height: content.implicitHeight + pad * 2
-                        radius: 22
+                        radius: 30
                         color: monetLock.glass
                         border.width: 1
                         border.color: monetLock.hairline
@@ -564,7 +575,7 @@ Item {
 
                             Text {
                                 Layout.fillWidth: true
-                                visible: monetLock.settings.alwaysShowClock
+                                visible: monetLock.settings.alwaysShowClock && !monetLock.widePrompt
                                 horizontalAlignment: Text.AlignHCenter
                                 text: monetLock.timeText + "  ·  " + Qt.formatDate(monetLock.now, "dddd, d MMMM")
                                 color: monetLock.dim
@@ -582,6 +593,13 @@ Item {
                                     id: passwordBox
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 40
+                                    leftPadding: 12
+                                    background: Rectangle {
+                                        radius: 12
+                                        color: monetLock.smoke ? "#332F30" : "#F9F6F0"
+                                        border.width: passwordBox.activeFocus ? 2 : 1
+                                        border.color: passwordBox.activeFocus ? "#4DB4A0" : monetLock.hairline
+                                    }
                                     font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
                                     text: PasswordSync.password
                                     placeholderText: i18ndc("plasma_shell_org.kde.plasma.desktop", "@info:placeholder in text field", "Password")

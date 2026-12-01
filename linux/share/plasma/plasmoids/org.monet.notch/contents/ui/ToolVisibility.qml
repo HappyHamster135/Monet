@@ -19,6 +19,12 @@ QtObject {
         path: "/Utilities"; iface: "org.monet.Utilities"
         function dbusToolVisibilityChanged() { tools.reload() }
     }
+    readonly property DBus.SignalWatcher editorChanges: DBus.SignalWatcher {
+        // The standalone editor can also save tool visibility and favorites.
+        busType: DBus.BusType.Session; service: "org.monet.NotchSettings"
+        path: "/Utilities"; iface: "org.monet.Utilities"
+        function dbusToolVisibilityChanged() { tools.reload() }
+    }
     function reload() {
         settings.sync()
         let keys = []

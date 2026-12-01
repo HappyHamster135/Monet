@@ -3,6 +3,165 @@
 This branch follows the 0.9.9 release source. It is development work, not a
 published beta or a replacement for the stable update channel.
 
+## Desktop and media refinements
+
+Zen's restored normal windows are matched using unique fingerprints of their
+active-tab captions, with a bounded wait for captions and geometry to settle.
+Plaintext captions are not persisted. Ambiguous or mixed private-window sessions
+retain the browser's own restoration rather than guessing which frame belongs
+to which window.
+
+The native shutdown service keeps a pending power request when an application
+blocks logout. Monet's cover stays visible and offers cancellation or an explicit
+Restart/Shut down anyway action with an unsaved-work warning. The latter uses
+normal logind authorization and shutdown, never a hard reset. Firmware restart
+keeps its existing separate handling. Private native-service tests cover idle,
+logout, cancellation, blocked restart/shutdown and denied authorization; a real
+isolated Wayland compositor checks the cover when a confirmation window appears.
+
+The password screen retains native authentication and recovery controls, with a
+Monet clock/painting column and rounded password card on wide displays, and a
+compact centered layout on smaller ones. Native rendering and authentication
+retry fixtures cover both arrangements.
+
+Spotify preserves panel visibility and widths across route changes, without
+overriding deliberate Connect, queue or panel clicks. Shuffled playlist context
+starts receive fresh native session IDs; explicit track choices and resume are
+unchanged. Duplicate-release matching uses normalized title and a conservative
+duration tolerance after video-to-audio matching, retaining extended/live/remix
+labels. Cached results are repaired without extending their freshness. The
+search popup constrains its scroll host to its glass surface. Unit tests and the
+installed Spotify renderer check navigation, layout and the native shuffle path.
+
+Quick Settings uses the shared per-app mixer without a master slider. Private
+PipeWire tests verify grouped streams, independent application volume and an
+unchanged master output. Separate closed/open notch clock preferences use the
+existing time format, update at minute boundaries and resume after sleep.
+
+## Notch page sections and previews
+
+The shortcut chooser groups the complete catalog into Media, Writing, Capture,
+Planning, Files, System, Desktop, Mouse and keyboard, and Display. Search works
+across the chosen section. The secondary Layout chooser uses this same picker.
+Pages offers 24 safe page choices and a section filter; drag ordering uses the
+full list, while the arrows remain available in a filtered list.
+
+An optional `pageOrder` preserves the full selection without changing legacy tab
+indices. Existing configurations retain their original sections until edited;
+new choices survive saved layouts and disabling/re-enabling the notch. Selecting
+a hidden native page as a shortcut also restores it to the explicit page order.
+
+Pages, Layout and Activity now lease a desktop edit mode on the selected notch.
+There is no miniature or second renderer in these editors. Pages selects actual
+live content and All pages shows the configured section order. Layout draws
+corner grips on the real notch and previews slider values without saving every
+frame. A bounded resize request commits through the normal settings helper on
+release. The Wayland buffer stays stable during a corner drag so moving its native
+origin cannot cancel the pointer grab. Companion editing shows the real companion
+even when normally hidden between visits; appearance, side and greetings use the
+existing controls and preferences.
+
+The owner-checked D-Bus lease preserves the previous open state, route, history and
+pin state. Done, leaving the editing pages, minimizing/hiding/closing Settings,
+locking the session, losing either process or lease expiry ends edit mode. Opening
+the editor does not steal keyboard focus. Changes explicitly made to settings are
+saved, while temporary size drafts and forced companion visibility are discarded.
+
+The native fixture passes at 100% and 200% scaling, exercising all 24 pages,
+real compositor pointer drags, size persistence, section reordering, companion
+appearance and idle visibility, prior pinned-page restoration, and
+minimize/resume/lock cleanup. Settings and panel-editor regressions cover shortcut
+selection, scrolling and size drafts; the desktop media-resize fixture guards
+normal notch animations. Local testing does not replace packaged-image release
+qualification.
+
+## Notch settings interactions
+
+Overview cards discard the button's checked argument before navigating. Page
+grips use a live row preview and save once on release; Escape cancels. Drag focus
+stays at the grabbed point so the scroll view cannot shift the drop target.
+Layout's side icons open a shortcut chooser directly, including add and remove.
+Adding a hidden page enables that page while preserving existing page order and
+the other side's shortcuts. Choices use the same persistent panel configuration
+as the desktop editor and survive disabling and re-enabling the notch.
+
+Regression coverage includes real mouse/keyboard events in QQuickWidget and the
+panel editor, private GPU-composited Wayland navigation without recreating the
+window, shortcut persistence and backend validation. These source changes still
+need the usual packaged-image qualification before the beta is published.
+
+## Clipboard and all-feature notch shortcuts
+
+Clipboard shows only text history, with compact cards that fit three copies in
+one page and no repeated “Text” heading. Copied images remain in Recent Captures;
+the Images and Videos filters keep their respective content separate. Filtering
+does not delete clipboard entries or duplicate image storage.
+
+The Layout shortcut chooser searches a shared catalog containing every Utilities
+action, native notch pages, Recent Captures, lyrics and Up next. App launchers
+open normal windows; inline tools open inside the notch. Browsing and hovering
+never runs an action. Adding a hidden shortcut reveals only its dependencies,
+preserves other visibility choices and notifies the already running notch.
+Saved layouts and disabling/re-enabling the notch retain the selected shortcuts.
+
+Isolated Qt tests cover mixed clipboard history, three-card geometry, image
+retention, every catalog action, actual picker mouse/keyboard input, action
+routing, cross-process visibility updates and persisted layouts.
+
+## Notification placement and notch identity
+
+Settings → Notifications begins with a visual position picker. **By the notch**
+offers top-left, top-center and top-right positions; **By the taskbar** offers
+bottom-left, bottom-center and bottom-right, or following the taskbar's
+notification icon when it moves. Clicking the screen preview selects a position.
+The saved native Plasma preference is read back before confirming the change;
+existing `clock` and `topcenter` helper commands remain compatible aliases.
+**Send test notification** sends a temporary native notification using the saved
+position and popup duration. It respects Do Not Disturb, reports delivery errors,
+and leaves notification preferences unchanged.
+
+**Move freely…** opens a full-screen positioning preview. Drag the notification
+or use arrow keys (Shift moves ten pixels), then choose **Use this position**.
+Cancel/Escape leaves the saved placement alone. **Right of the notch** reads the
+actual notch panel geometry and places the popup near the top edge beside it.
+The native applet watches one atomic screen-relative coordinate, clamps popups
+after screen/scale changes and stacks additional popups toward the screen's
+interior. Selecting a standard position clears the custom override.
+The compiled applet passed private Wayland checks for initial placement, stacking,
+live movement, screen-edge clamping, standard-position reset and shell reload.
+The local installation matched 108 runtime packages and retained the existing
+dock preview. A live test appeared beside the notch, eight logical pixels below
+the top edge. Evidence: `target/notification-placement/custom-native/` and
+`custom-live.json`; Settings/backend tests cover dragging, keyboard movement,
+cancel/save and preference validation.
+
+A small app icon beside the closed notch identifies each new notification.
+Clicking it opens that notification, including when the normal notch opening
+preference is All sections. It briefly reveals an auto-hidden notch without
+changing the panel geometry. The icon and notification text have separate
+switches under Notch → Activity; enabling the icon does not enable message text.
+The indicator follows the popup duration, per-app popup permissions and existing
+lock-screen, inactive-session and Do Not Disturb gates. It does not replay old
+notifications when the desktop becomes active again.
+
+Checked on 1 December: native notification delivery/replacement, muted-app
+history, badge activation and expiry, placement readback/failure handling,
+keyboard operation, editor persistence, translations and panel layout regressions.
+A private Wayland desktop verified the actual badge beside the notch, explicit
+notification opening, hiding on lock, no replay on unlock and unchanged panel
+geometry. Local Settings/notch/editor installation verified 753 planned files
+and links, preserved the existing panel preferences, and reloaded Plasma without
+new notch QML errors. Evidence is under `target/notification-placement/`.
+These additions are a local development preview; earlier image qualification
+does not qualify this newer notification change for publication.
+
+The follow-up fixes a preview installation conflict: the editor had replaced the
+Settings shortcut with a host containing older OS pages. Settings and editor
+installation now share one complete Settings runtime and launcher, including the
+legacy editor launcher URL. Both installation orders are tested. All seven saved
+positions, keyboard selection, failed-save feedback and the visible picker layout
+are checked in the actual Settings page.
+
 ## App permissions
 
 Implemented first: Settings → Privacy → App access. It lists installed Flatpak

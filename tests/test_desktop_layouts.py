@@ -78,6 +78,18 @@ class Layouts(unittest.TestCase):
         self.call('delete',saved['id'])
         self.assertFalse(any(not row['preset'] for row in self.service.catalog()))
 
+    def test_notch_tool_shortcuts_survive_saved_layout_restore(self):
+        values={'leftRail':'tool-color,captures,lyrics','rightRail':'tool-files,tool-snippets',
+                'tabs':'music,clipboard,tools','pageOrder':'lyrics,clipboard,tool-snippets,captures',
+                'expandedWidth':464,'toolHeight':420}
+        self.live['panels'][0]['widgets'].append({'key':'w11','plugin':'org.monet.notch',
+            'config':[{'path':['General'],'values':values.copy()}]})
+        saved=next(row for row in self.call('save','Notch tools'.encode().hex())['layouts'] if not row['preset'])
+        self.live['panels'][0]['widgets'][-1]['config'][0]['values']['leftRail']='none'
+        self.live['panels'][0]['widgets'][-1]['config'][0]['values']['pageOrder']='none'
+        self.call('apply',saved['id'])
+        self.assertEqual(self.live['panels'][0]['widgets'][-1]['config'][0]['values'],values)
+
     def test_presets_keep_app_pins_and_custom_widgets(self):
         self.live['panels'][0]['widgets'].append({'key':'w15','plugin':'custom.clock','config':[]})
         pins=copy.deepcopy(self.live['panels'][0]['widgets'][0])

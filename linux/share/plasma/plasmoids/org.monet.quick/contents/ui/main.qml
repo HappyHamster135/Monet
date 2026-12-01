@@ -959,19 +959,14 @@ PlasmoidItem {
                             onMoved: root.queue("keyboard", value)
                         }
                     }
-                    RowLayout {
-                        visible: root.shown("showVolume") && typeof root.info.volume === "number"
-                        spacing: 10
-                        Kirigami.Icon { source: "audio-volume-high"; isMask: true; color: Kirigami.Theme.textColor; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
-                        PlasmaComponents.Slider {
-                            Layout.fillWidth: true
-                            from: 0
-                            to: 100
-                            stepSize: 1
-                            value: root.info.volume || 0
-                            Accessible.name: i18n("Volume")
-                            onPressedChanged: root.dragging = pressed
-                            onMoved: root.queue("volume", value)
+                    Loader {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: item ? Math.min(320, item.contentHeight) : 0
+                        visible: active
+                        active: root.shown("showVolume") && root.expanded
+                        sourceComponent: VolumeMixer {
+                            showOutput: false
+                            outputNames: root.outputs
                         }
                     }
                     // Where the sound plays, when it could play in more than one place: a tap moves it.

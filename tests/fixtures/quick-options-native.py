@@ -63,6 +63,8 @@ print(json.dumps(result))
         for source in ui.glob('*.qml'):
             source.write_text(source.read_text().replace('@LIBEXECDIR@', str(helpers)).replace('@BINDIR@', str(helpers))
                               .replace('@DATADIR@', str(ROOT / 'linux/share')))
+        for part in ('MixerModel.qml', 'VolumeMixer.qml'):
+            shutil.copyfile(ROOT / 'linux/share/monet/settings-app' / part, ui / part)
         # Assemble the same standalone packages as the system installer.
         for name in ('battery','wifi','bluetooth','brightness','nightlight','quiet','sound'):
             standalone = package.parent / ('org.monet.' + name)

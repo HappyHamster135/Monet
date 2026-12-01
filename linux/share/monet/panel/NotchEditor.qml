@@ -10,22 +10,30 @@ ColumnLayout {
     objectName: "notchVisualEditor"
     property var notchState: ({})
     property bool busy: false
+    property bool previewActive: !!Window.window?.visible && Window.window.visibility !== Window.Minimized
     property int page: 0
     property bool showNavigation: true
     property bool showIntroduction: true
-    property string selected: "music"
+    property string selected: "sections"
+    property bool editPaused: false
+    onPageChanged: editPaused = false
     property string shortcutSide: "left"
     readonly property var choices: notchState.layout || ({})
     property int draftWidth: 464
     property int draftHeight: 420
     property bool resizing: false
     function syncSize() {
-        if (resizing) return
+        if (resizing || busy) return
         draftWidth = choices.expandedWidth || 464
         draftHeight = choices.toolHeight || 420
     }
-    onChoicesChanged: syncSize()
-    onBusyChanged: if (!busy) syncSize()
+    onChoicesChanged: Qt.callLater(syncSize)
+    property string pendingDesktopCommand: ""
+    onBusyChanged: if (!busy) Qt.callLater(() => {
+        if (busy) return
+        syncSize()
+        if (pendingDesktopCommand) { const command=pendingDesktopCommand; pendingDesktopCommand=""; requested(command) }
+    })
     function previewSize(width, height) {
         draftWidth = Math.max(340, Math.min(640, Math.round(width/2)*2))
         draftHeight = Math.max(316, Math.min(640, Math.round(height/2)*2))
@@ -36,7 +44,7 @@ ColumnLayout {
             requested("size-"+draftWidth+"-"+draftHeight)
     }
     readonly property var options: notchState.options || ({})
-    readonly property var tabs: notchState.tabs || []
+    readonly property var tabs: notchState.pages || notchState.tabs || []
     readonly property bool enabledNotch: !!notchState.mode && notchState.mode !== "off"
     readonly property color accent: dark ? "#4DB4A0" : "#357F72"
     readonly property bool dark: K.Theme.backgroundColor.hslLightness < 0.5
@@ -44,24 +52,37 @@ ColumnLayout {
     readonly property color surface: dark ? "#2a2927" : "#F3F2EF"
     readonly property color field: dark ? "#1F1E1C" : "#FBFAF7"
     readonly property color outline: dark ? "#353432" : "#E9E8E5"
-    readonly property var sections: [
+    readonly property var basicSections: [
         {key:"music",name:qsTr("Music"),icon:"media-playback-start"}, {key:"activity",name:qsTr("Activity"),icon:"view-history"},
         {key:"time",name:qsTr("Time"),icon:"chronometer"}, {key:"calendar",name:qsTr("Calendar"),icon:"view-calendar"},
         {key:"notes",name:qsTr("Notes"),icon:"document-edit"}, {key:"camera",name:qsTr("Camera"),icon:"camera-web"},
         {key:"clipboard",name:qsTr("Clipboard"),icon:"edit-paste"}, {key:"tools",name:qsTr("Tools"),icon:"applications-utilities"},
         {key:"agents",name:qsTr("AI agents"),icon:"dialog-scripts"}, {key:"notifications",name:qsTr("Notifications"),icon:"notifications"}]
-    readonly property var allShortcuts: [{key:"none",name:qsTr("None"),icon:"list-add"},
+    readonly property var basicShortcuts: [
         {key:"controls",name:qsTr("Controls"),icon:"configure"}, {key:"mixer",name:qsTr("Volume mixer"),icon:"audio-volume-high"},
-        {key:"files",name:qsTr("File shelf"),icon:"folder-open"}].concat(sections)
-    readonly property var ordered: tabs.concat(sections.map(s => s.key).filter(key => !tabs.includes(key)))
+        {key:"files",name:qsTr("File shelf"),icon:"folder-open"}].concat(basicSections)
+    readonly property var allShortcuts: [{key:"none",name:qsTr("None"),icon:"list-add"}].concat(
+        notchState.shortcuts?.length ? notchState.shortcuts.map(row => Object.assign({},row,{name:row.label})) : basicShortcuts)
+    readonly property var sections: notchState.shortcuts?.length ? allShortcuts.filter(row => row.pageChoice) : basicSections
+    readonly property var ordered: tabs.concat(basicSections.map(s => s.key).filter(key => !tabs.includes(key)))
+    readonly property var pickerGroups: [{key:"all",label:qsTr("All sections")},
+        {key:"media",label:qsTr("Media")},{key:"writing",label:qsTr("Writing")},
+        {key:"capture",label:qsTr("Capture")},{key:"planning",label:qsTr("Planning")},
+        {key:"files",label:qsTr("Files")},{key:"system",label:qsTr("System")},
+        {key:"desktop",label:qsTr("Desktop")},{key:"input",label:qsTr("Mouse and keyboard")},
+        {key:"display",label:qsTr("Display")}]
+    readonly property var pageGroups: pickerGroups.filter(group => group.key === "all" || sections.some(row => row.group === group.key))
+    function pageCommand(key, operation) { return (notchState.pages ? "page-" : "tab-")+key+"-"+operation }
     ListModel { id: sectionRows }
     function syncRows() {
         if (!sectionRows.count) ordered.forEach(key => sectionRows.append({key:key}))
         else ordered.forEach((key,index) => {
+            if (!Array.from({length:sectionRows.count},(_,i)=>sectionRows.get(i).key).includes(key)) sectionRows.append({key:key})
             for (let at=index; at<sectionRows.count; at++) {
                 if (sectionRows.get(at).key === key) { if (at !== index) sectionRows.move(at,index,1); break }
             }
         })
+        while (sectionRows.count > ordered.length) sectionRows.remove(sectionRows.count-1)
     }
     Component.onCompleted: { syncRows(); syncSize() }
     onOrderedChanged: syncRows()
@@ -70,14 +91,122 @@ ColumnLayout {
     function info(key) { return allShortcuts.find(s => s.key === key) || allShortcuts[0] }
     function rail(side) { const value = choices[side+"Rail"] ?? (side === "left" ? "time" : "controls,mixer,files"); return value === "none" ? [] : String(value).split(",") }
     function setShortcut(index, key) {
+        if (busy || index < 0 || index >= 4) return
         let rows = rail(shortcutSide).slice(); rows[index] = key
         rows = rows.filter((value, at) => value && value !== "none" && rows.indexOf(value) === at)
-        requested("rail-"+shortcutSide+"-"+(rows.join(",") || "none"))
+        if (rows.join(",") !== rail(shortcutSide).join(","))
+            requested("rail-"+shortcutSide+"-"+(rows.join(",") || "none"))
     }
-    function moveTab(key, target) {
-        const rows = tabs.slice(), from = rows.indexOf(key), to = rows.indexOf(target)
-        if (from < 0 || to < 0 || from === to || busy) return
-        rows.splice(to, 0, rows.splice(from, 1)[0]); requested("tabs-"+rows.join(","))
+    function moveTab(key, target, after) {
+        const rows = tabs.filter(value => value !== key), to = rows.indexOf(target)
+        if (!tabs.includes(key) || to < 0 || busy) return
+        rows.splice(to+(after ? 1 : 0), 0, key)
+        if (rows.join(",") !== tabs.join(",")) { selected="sections"; requested((notchState.pages ? "pages-" : "tabs-")+rows.join(",")) }
+    }
+    function editShortcut(button, side, index) {
+        if (busy) return
+        shortcutPicker.addingPage = false
+        shortcutSide = side
+        shortcutPicker.slot = index
+        const point = button.mapToItem(shortcutPicker.parent, 0, button.height+6)
+        shortcutPicker.x = Math.max(12, Math.min(point.x, shortcutPicker.parent.width-shortcutPicker.width-12))
+        shortcutPicker.y = Math.max(12, Math.min(point.y, shortcutPicker.parent.height-shortcutPicker.height-12))
+        shortcutPicker.open()
+    }
+    C.Popup {
+        id: shortcutPicker
+        objectName: "notchShortcutPicker"
+        parent: C.Overlay.overlay
+        property int slot: 0
+        property bool addingPage: false
+        readonly property string currentKey: addingPage ? "none" : editor.rail(editor.shortcutSide)[slot] || "none"
+        width: Math.min(380, parent ? parent.width-24 : 380)
+        height: Math.min(520, parent ? parent.height-24 : 520)
+        padding: 14; focus: true
+        onOpened: {
+            shortcutCategory.currentIndex = 0
+            shortcutSearch.clear()
+            shortcutChoices.currentIndex = Math.max(0,shortcutChoices.model.findIndex(row => row.key === currentKey))
+            shortcutChoices.forceActiveFocus()
+        }
+        background: Rectangle { radius: 16; color: editor.surface; border.color: editor.outline }
+        contentItem: ColumnLayout {
+            spacing: 8
+            Title { text: shortcutPicker.addingPage ? qsTr("Add page") : shortcutPicker.currentKey === "none" ? qsTr("Add shortcut") : qsTr("Replace shortcut") }
+            Help { text: shortcutPicker.addingPage ? qsTr("Choose a page for your notch. You can drag it into place afterward.") : qsTr("Choose a section or search for a feature.") }
+            C.TextField {
+                id: shortcutSearch
+                objectName: "notchShortcutSearch"
+                Layout.fillWidth: true; color: editor.ink; selectByMouse: true
+                placeholderText: qsTr("Find a feature…")
+                Accessible.name: placeholderText
+                background: Rectangle { radius: 10; color: editor.field; border.color: shortcutSearch.activeFocus ? editor.accent : editor.outline }
+                onAccepted: if (shortcutChoices.count) shortcutChoices.choose(Math.max(0,shortcutChoices.currentIndex))
+                Keys.onDownPressed: { shortcutChoices.forceActiveFocus(); shortcutChoices.currentIndex = 0 }
+            }
+            MenuChoice {
+                id: shortcutCategory
+                objectName: "notchShortcutCategory"
+                Layout.fillWidth: true; model: shortcutPicker.addingPage ? editor.pageGroups : editor.pickerGroups; textRole: "label"
+                Accessible.name: qsTr("Feature section")
+            }
+            ListView {
+                id: shortcutChoices
+                objectName: "notchShortcutChoices"
+                Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true; spacing: 3
+                model: {
+                    const words = shortcutSearch.text.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean)
+                    const group = shortcutCategory.model[shortcutCategory.currentIndex]?.key || "all"
+                    return editor.allShortcuts.filter(row => (!shortcutPicker.addingPage || row.pageChoice && !editor.tabs.includes(row.key))
+                        && (group === "all" || row.group === group)
+                        && words.every(word => (row.name+" "+(row.terms || "")).toLocaleLowerCase().includes(word)))
+                        .sort((a,b) => editor.pickerGroups.findIndex(g=>g.key===a.group)-editor.pickerGroups.findIndex(g=>g.key===b.group)
+                            || Number(!!b.pageChoice)-Number(!!a.pageChoice) || a.name.localeCompare(b.name))
+                }
+                onModelChanged: currentIndex = Math.max(0,model.findIndex(row => row.key === shortcutPicker.currentKey))
+                onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+                highlightMoveDuration: 0
+                keyNavigationEnabled: true
+                C.ScrollBar.vertical: C.ScrollBar {}
+                Keys.onReturnPressed: shortcutChoices.choose(currentIndex)
+                Keys.onEnterPressed: shortcutChoices.choose(currentIndex)
+                function choose(index) {
+                    const key = model[index]?.key
+                    if (!key) return
+                    shortcutPicker.close()
+                    if (shortcutPicker.addingPage) {
+                        editor.selected = key
+                        editor.requested(editor.pageCommand(key,"show"))
+                    } else editor.setShortcut(shortcutPicker.slot, key)
+                }
+                delegate: Column {
+                    id: featureRow
+                    required property var modelData
+                    required property int index
+                    width: shortcutChoices.width; spacing: 5
+                    TextLabel {
+                        width: parent.width
+                        visible: !!featureRow.modelData.groupLabel && (featureRow.index === 0 || shortcutChoices.model[featureRow.index-1]?.group !== featureRow.modelData.group)
+                        text: featureRow.modelData.groupLabel || ""
+                        font.pixelSize: 12; font.weight: Font.DemiBold; opacity: .65
+                        topPadding: 8; bottomPadding: 3
+                    }
+                    ActionButton {
+                        objectName: "notchPickShortcut-"+featureRow.modelData.key
+                        width: parent.width
+                        text: featureRow.modelData.key === "none" ? qsTr("Remove shortcut") : featureRow.modelData.name
+                        Accessible.description: featureRow.modelData.external ? qsTr("Opens in its own window") : ""
+                        icon.name: featureRow.modelData.key === "none" ? "edit-delete" : featureRow.modelData.icon
+                        checked: !shortcutPicker.addingPage && shortcutPicker.currentKey === featureRow.modelData.key
+                        marked: shortcutChoices.activeFocus && shortcutChoices.currentIndex === featureRow.index
+                        enabled: !editor.busy && (featureRow.modelData.key !== "none" || shortcutPicker.currentKey !== "none")
+                        onClicked: shortcutChoices.choose(featureRow.index)
+                    }
+                }
+                TextLabel { anchors.centerIn: parent; visible: !shortcutChoices.count; text: qsTr("No matching features") }
+            }
+        }
     }
     component TextLabel: C.Label { color: editor.ink }
     component Title: TextLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold; font.pixelSize: 16 }
@@ -129,13 +258,14 @@ ColumnLayout {
     }
     component ActionButton: C.Button {
         id: action
+        property bool marked: false
         padding: 10; leftPadding: 12; rightPadding: 12; implicitHeight: Math.max(38,implicitContentHeight+20)
         contentItem: RowLayout {
             spacing: 8
             IslandGlyph { source: action.icon.name; visible: !!action.icon.name; Layout.preferredWidth: 18; Layout.preferredHeight: 18; color: editor.ink }
             TextLabel { text: action.text; Layout.fillWidth: true; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         }
-        background: Rectangle { radius: 10; color: action.checked ? Qt.rgba(editor.accent.r,editor.accent.g,editor.accent.b,.18) : action.flat && !action.hovered ? "transparent" : editor.field; border.width: action.flat && !action.visualFocus ? 0 : 1; border.color: action.checked || action.visualFocus ? editor.accent : editor.outline }
+        background: Rectangle { radius: 10; color: action.checked ? Qt.rgba(editor.accent.r,editor.accent.g,editor.accent.b,.18) : action.flat && !action.hovered ? "transparent" : editor.field; border.width: action.flat && !action.visualFocus && !action.marked ? 0 : 1; border.color: action.checked || action.visualFocus || action.marked ? editor.accent : editor.outline }
     }
     component PageCheck: C.CheckBox {
         id: check; spacing: 10; implicitWidth: text ? implicitContentWidth+36 : 28; implicitHeight: 32
@@ -188,129 +318,122 @@ ColumnLayout {
         }
         background: Rectangle { radius: 10; color: toggle.hovered ? Qt.rgba(0.5,0.5,0.5,0.08) : "transparent"; border.width: toggle.visualFocus ? 1 : 0; border.color: editor.accent }
     }
-    component PreviewCard: Card {
-        id: previewCard
-        property bool resizable: false
+    NotchDesktopEdit {
+        id: desktopEdit; objectName: "notchDesktopEdit"
+        Layout.preferredHeight: 0; Layout.preferredWidth: 0
+        widgetId: Number(editor.notchState.widgetId || 0)
+        hostActive: editor.previewActive
+        requested: editor.enabledNotch && editor.page < 3 && !editor.editPaused
+        mode: editor.page === 0 ? "layout" : editor.page === 1 ? "pages" : "companion"
+        pageKey: editor.page === 1 ? editor.selected : "sections"
+        draftWidth: editor.draftWidth; draftHeight: editor.draftHeight
+        onFinished: editor.editPaused = true
+        onCommandRequested: command => { if (editor.busy) editor.pendingDesktopCommand=command; else editor.requested(command) }
+    }
+    Card {
+        visible: editor.enabledNotch && editor.page < 3
         contentItem: ColumnLayout {
-            spacing: 10
             RowLayout {
-                Layout.fillWidth: true
-                Title { text: previewCard.resizable ? qsTr("Shape your notch") : qsTr("Preview") }
-                TextLabel { visible: previewCard.resizable; text: editor.draftWidth+" × "+editor.draftHeight+" px"; opacity: 0.65; font.pixelSize: 12 }
-            }
-            Item {
-                id: previewCanvas
-                readonly property real previewScale: Math.max(0.1, Math.min(0.48,(width-100)/640))
-                Layout.fillWidth: true
-                Layout.preferredHeight: previewCard.resizable ? Math.max(206,640*previewScale+38) : 210
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 1; height: parent.height-12; color: editor.accent; opacity: 0.18; visible: previewCard.resizable }
-                Rectangle {
-                    id: preview
-                    objectName: previewCard.resizable ? "notchSizePreview" : "notchContentPreview"
-                    anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.topMargin: 8
-                    width: editor.draftWidth * previewCanvas.previewScale
-                    height: previewCard.resizable ? editor.draftHeight * previewCanvas.previewScale : 184
-                    radius: 18; color: "#08080a"
-                    ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 12; spacing: 8
-                        RowLayout {
-                            IslandGlyph { source: previewCard.resizable ? "applications-utilities" : editor.info(editor.selected).icon; color: "#e5e5ec"; Layout.preferredWidth: 17; Layout.preferredHeight: 17 }
-                            TextLabel { text: previewCard.resizable ? qsTr("Tool page") : editor.info(editor.selected).name; color: "#f5f5fa"; font.bold: true; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
-                            Rectangle { visible: !!editor.options.companion; width: 16; height: 21; radius: 8; color: "#c9b0e1" }
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true; Layout.fillHeight: true; radius: 12; color: "#19191d"
-                            ColumnLayout {
-                                visible: !previewCard.resizable
-                                anchors.centerIn: parent; width: parent.width-16; spacing: 8
-                                IslandGlyph { source: previewCard.resizable ? "document-edit" : editor.info(editor.selected).icon; color: "#c5c5d1"; Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
-                                TextLabel { text: previewCard.resizable ? qsTr("Room for your tools") : editor.selected === "music" ? qsTr("Nothing playing") : editor.selected === "time" ? "25:00" : editor.info(editor.selected).name; color: "#b7b7c2"; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font.pixelSize: 11 }
-                            }
-                            Column {
-                                visible: previewCard.resizable
-                                anchors.fill: parent; anchors.margins: 10; spacing: 7
-                                Rectangle { width: parent.width*0.65; height: 5; radius: 2; color: "#81818d" }
-                                Rectangle { width: parent.width; height: Math.max(8,(parent.height-26)*0.6); radius: 6; color: "#292930" }
-                                Rectangle { width: parent.width; height: Math.max(6,(parent.height-26)*0.4); radius: 6; color: "#292930" }
-                            }
-                        }
-                    }
-                }
-                Repeater {
-                    model: previewCard.resizable ? [-1,1] : []
-                    ResizeGrip {
-                        required property int modelData
-                        objectName: modelData < 0 ? "notchResizeLeft" : "notchResizeRight"
-                        referenceItem: previewCanvas; mirrored: modelData < 0
-                        enabled: !editor.busy
-                        description: qsTr("Resize notch from %1 corner").arg(modelData < 0 ? qsTr("left") : qsTr("right"))
-                        x: preview.x + (modelData < 0 ? 0 : preview.width) - width/2
-                        y: preview.y + preview.height - height/2
-                        property int startWidth
-                        property int startHeight
-                        property real startScale
-                        onStarted: { startWidth = editor.draftWidth; startHeight = editor.draftHeight; startScale = previewCanvas.previewScale; editor.resizing = true }
-                        onDragged: (dx,dy) => editor.previewSize(startWidth+modelData*2*dx/startScale,startHeight+dy/startScale)
-                        onFinished: editor.saveSize()
-                        onCanceled: { editor.resizing = false; editor.syncSize() }
-                        onNudged: (dx,dy) => { editor.previewSize(editor.draftWidth+dx,editor.draftHeight+dy); editor.saveSize() }
-                    }
-                }
-                Repeater {
-                    model: ["left","right"]
-                    Column {
-                        id: railPreview
-                        required property string modelData
-                        x: modelData === "left" ? preview.x-40 : preview.x+preview.width+8
-                        y: 8; spacing: 6
-                        Repeater {
-                            model: editor.rail(railPreview.modelData).concat("none")
-                            ActionButton {
-                                id: shortcutButton
-                                required property string modelData
-                                padding: 6; leftPadding: 6; rightPadding: 6
-                                contentItem: IslandGlyph { source: editor.info(shortcutButton.modelData).icon; color: "#ececf4" }
-                                background: Rectangle { radius: 16; color: "#151518"; border.width: parent.visualFocus ? 1 : 0; border.color: editor.accent }
-                                icon.color: "#ececf4"
-                                width: 32; height: 32; icon.name: editor.info(modelData).icon; display: C.AbstractButton.IconOnly
-                                Accessible.name: qsTr("Edit %1 shortcuts").arg(railPreview.modelData)
-                                onClicked: { editor.shortcutSide = railPreview.modelData; editor.page = 0 }
-                            }
-                        }
+                Title { text: desktopEdit.ready ? qsTr("Editing your notch") : editor.editPaused ? qsTr("Notch edit mode paused") : qsTr("Edit on your notch") }
+                ActionButton {
+                    objectName: "notchEditToggle"
+                    text: desktopEdit.ready ? qsTr("Done") : qsTr("Show on notch")
+                    onClicked: {
+                        if (desktopEdit.ready) editor.editPaused = true
+                        else if (editor.editPaused) editor.editPaused = false
+                        else desktopEdit.start()
                     }
                 }
             }
-            Help { text: previewCard.resizable ? qsTr("Drag either lower corner to resize. Tool pages use this height; music and quick controls stay compact.") : qsTr("Choose a page to preview its place in the notch.") }
+            Help { text: desktopEdit.problem || (editor.page === 0
+                ? qsTr("Resize the real notch using its lower corners or the sliders below. Changes appear as you drag.")
+                : editor.page === 1 ? qsTr("Choose a page below to see it on your notch. Arrange pages, then use All pages to see their order.")
+                : qsTr("Your companion stays visible on the real notch while you change its style, shape, color and side.")) }
+            Help { text: qsTr("Leaving this page or closing Settings returns the notch to normal. Your changes are saved.") }
+            ActionButton {
+                objectName: "notchShowAllPages"; visible: editor.page === 1
+                text: qsTr("All pages"); icon.name: "view-grid"
+                onClicked: { editor.selected = "sections"; desktopEdit.select() }
+            }
         }
     }
     component PagesCard: Card {
+        id: pagesCard
+        readonly property string group: editor.pageGroups[pageCategory.currentIndex]?.key || "all"
         contentItem: ColumnLayout {
             spacing: 6
-            Title { text: qsTr("Pages") }
-            Help { text: qsTr("Drag the grip to reorder. Use the checkbox to show or hide a page.") }
-            Repeater {
-                model: sectionRows
-                Rectangle {
-                    id: section; required property string key; required property int index
-                    readonly property string modelData: key
-                    Layout.fillWidth: true; implicitHeight: 48; radius: 10
-                    color: editor.selected === modelData ? Qt.rgba(editor.accent.r,editor.accent.g,editor.accent.b,0.13) : "transparent"
-                    RowLayout {
-                        anchors.fill: parent; anchors.margins: 4; spacing: 5
-                        Item {
-                            objectName: "notchGrip-"+section.modelData
-                            Layout.preferredWidth: 22; Layout.fillHeight: true
-                            TextLabel { anchors.centerIn: parent; text: "⠿"; opacity: 0.5 }
-                            DragHandler { id: drag; target: null; enabled: editor.tabs.includes(section.modelData) && !editor.busy; onActiveChanged: if (!active) dragToken.Drag.drop() }
-                            Item { id: dragToken; x: drag.centroid.position.x; y: drag.centroid.position.y; width: 1; height: 1; property string key: section.modelData; Drag.active: drag.active; Drag.source: dragToken; Drag.hotSpot.x: 0; Drag.hotSpot.y: 0 }
-                        }
-                        PageCheck { objectName: "notchTab-"+section.modelData; checked: editor.tabs.includes(section.modelData); Accessible.name: qsTr("Show %1").arg(editor.info(section.modelData).name); enabled: !editor.busy; onClicked: editor.requested("tab-"+section.modelData+(checked ? "-show" : "-hide")) }
-                        ActionButton { text: editor.info(section.modelData).name; icon.name: editor.info(section.modelData).icon; flat: true; Layout.fillWidth: true; Layout.minimumWidth: 0; onClicked: editor.selected = section.modelData }
-                        IconAction { objectName: "notchEarlier-"+section.modelData; icon.name: "arrow-up"; Accessible.name: qsTr("Move %1 earlier").arg(editor.info(section.modelData).name); enabled: !editor.busy && editor.tabs.includes(section.modelData) && section.index > 0; onClicked: editor.requested("tab-"+section.modelData+"-earlier") }
-                        IconAction { objectName: "notchLater-"+section.modelData; icon.name: "arrow-down"; Accessible.name: qsTr("Move %1 later").arg(editor.info(section.modelData).name); enabled: !editor.busy && editor.tabs.includes(section.modelData) && section.index < editor.tabs.length-1; onClicked: editor.requested("tab-"+section.modelData+"-later") }
+            RowLayout {
+                Title { text: qsTr("Pages") }
+                ActionButton {
+                    objectName: "notchAddPage"; text: qsTr("Add page…"); icon.name: "list-add"
+                    enabled: !editor.busy && !!editor.notchState.pages
+                    onClicked: {
+                        shortcutPicker.addingPage = true
+                        shortcutPicker.x = Math.max(12,(shortcutPicker.parent.width-shortcutPicker.width)/2)
+                        shortcutPicker.y = Math.max(12,(shortcutPicker.parent.height-shortcutPicker.height)/2)
+                        shortcutPicker.open()
                     }
-                    DropArea { anchors.fill: parent; onDropped: drop => { if (drop.source?.key) editor.moveTab(drop.source.key,section.modelData) } }
+                }
+            }
+            Help { text: qsTr("Drag the grip to reorder. Use the checkbox to show or hide a page.") }
+            MenuChoice {
+                id: pageCategory; objectName: "notchPageCategory"
+                Layout.fillWidth: true; model: editor.pageGroups; textRole: "label"
+                Accessible.name: qsTr("Page section")
+            }
+            Help { visible: pagesCard.group !== "all"; text: qsTr("Choose All sections to drag pages into order. The arrows move them in the full list.") }
+            Item {
+                id: pageList
+                Layout.fillWidth: true
+                implicitHeight: pageColumn.implicitHeight
+                function refreshEntries() {
+                    const rows = []
+                    for (let i=0; i<pageRepeater.count; i++) {
+                        const item = pageRepeater.itemAt(i)
+                        if (item && editor.tabs.includes(item.key))
+                            rows.push({id:editor.sections.findIndex(section => section.key === item.key)+1, item:item})
+                    }
+                    pageDrag.entries = rows
+                }
+                Connections { target: editor; function onOrderedChanged() { Qt.callLater(pageList.refreshEntries) } }
+                Column {
+                    id: pageColumn
+                    width: parent.width; spacing: 6
+                    Repeater {
+                        id: pageRepeater
+                        model: sectionRows
+                        onItemAdded: Qt.callLater(pageList.refreshEntries)
+                        onItemRemoved: Qt.callLater(pageList.refreshEntries)
+                        Rectangle {
+                            id: section; required property string key; required property int index
+                            readonly property string modelData: key
+                            visible: pagesCard.group === "all" || editor.info(key).group === pagesCard.group
+                            width: pageColumn.width; height: 48; radius: 10
+                            color: editor.selected === modelData ? Qt.rgba(editor.accent.r,editor.accent.g,editor.accent.b,0.13) : "transparent"
+                            RowLayout {
+                                anchors.fill: parent; anchors.margins: 4; spacing: 5
+                                Item {
+                                    objectName: "notchGrip-"+section.modelData
+                                    Layout.preferredWidth: 22; Layout.fillHeight: true
+                                    TextLabel { anchors.centerIn: parent; text: "⠿"; opacity: 0.5 }
+                                }
+                                PageCheck { objectName: "notchTab-"+section.modelData; checked: editor.tabs.includes(section.modelData); Accessible.name: qsTr("Show %1").arg(editor.info(section.modelData).name); enabled: !editor.busy; onClicked: editor.requested(editor.pageCommand(section.modelData,checked ? "show" : "hide")) }
+                                ActionButton { objectName: "notchPreviewPage-"+section.modelData; text: editor.info(section.modelData).name; icon.name: editor.info(section.modelData).icon; flat: true; Layout.fillWidth: true; Layout.minimumWidth: 0; onClicked: editor.selected = section.modelData }
+                                IconAction { objectName: "notchEarlier-"+section.modelData; icon.name: "arrow-up"; Accessible.name: qsTr("Move %1 earlier").arg(editor.info(section.modelData).name); enabled: !editor.busy && editor.tabs.includes(section.modelData) && section.index > 0; onClicked: editor.requested(editor.pageCommand(section.modelData,"earlier")) }
+                                IconAction { objectName: "notchLater-"+section.modelData; icon.name: "arrow-down"; Accessible.name: qsTr("Move %1 later").arg(editor.info(section.modelData).name); enabled: !editor.busy && editor.tabs.includes(section.modelData) && section.index < editor.tabs.length-1; onClicked: editor.requested(editor.pageCommand(section.modelData,"later")) }
+                            }
+                        }
+                    }
+                }
+                PanelItemDragArea {
+                    id: pageDrag
+                    objectName: "notchPageDragArea"
+                    width: 30; height: pageList.height; boundsWidth: pageList.width
+                    entries: []; vertical: true; commitPending: editor.busy
+                    liftedBackground: editor.field
+                    enabled: editor.page === 1 && editor.enabledNotch && pagesCard.group === "all"
+                    onChosen: id => editor.selected = editor.sections[id-1].key
+                    onReordered: (id,target,after) => editor.moveTab(editor.sections[id-1].key, editor.sections[target-1].key, after)
                 }
             }
         }
@@ -360,7 +483,6 @@ ColumnLayout {
             ActionButton { objectName: "notchEnable"; text: qsTr("Add notch"); enabled: !editor.busy; onClicked: editor.requested("add") }
         }
     }
-    PreviewCard { visible: editor.enabledNotch && editor.page === 0; resizable: true }
     Card {
         visible: editor.enabledNotch && editor.page === 0
         contentItem: ColumnLayout {
@@ -412,24 +534,21 @@ ColumnLayout {
                 RowLayout {
                     id: shortcut; required property int index; Layout.fillWidth: true
                     TextLabel { text: String(shortcut.index+1); opacity: 0.6 }
-                    MenuChoice {
+                    ActionButton {
+                        id: shortcutChoice
                         objectName: "notchShortcut-" + shortcut.index
-                        Layout.fillWidth: true; Layout.minimumWidth: 0; model: editor.allShortcuts; textRole: "name"; valueRole: "key"
-                        Accessible.name: qsTr("Shortcut %1").arg(shortcut.index+1); enabled: !editor.busy
-                        currentIndex: editor.allShortcuts.findIndex(row => row.key === (editor.rail(editor.shortcutSide)[shortcut.index] || "none"))
-                        onActivated: index => editor.setShortcut(shortcut.index, editor.allShortcuts[index].key)
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                        text: editor.info(editor.rail(editor.shortcutSide)[shortcut.index] || "none").name
+                        icon.name: editor.info(editor.rail(editor.shortcutSide)[shortcut.index] || "none").icon
+                        Accessible.name: qsTr("Shortcut %1: %2").arg(shortcut.index+1).arg(text); enabled: !editor.busy
+                        onClicked: editor.editShortcut(shortcutChoice,editor.shortcutSide,shortcut.index)
                     }
                 }
             }
-            Help { text: qsTr("Up to four on each side. A hidden page also hides its shortcut. Back always stays available.") }
+            Help { text: qsTr("Up to four on each side. Adding a hidden feature makes it visible. Back always stays available.") }
         }
     }
-    GridLayout {
-        visible: editor.enabledNotch && editor.page === 1
-        Layout.fillWidth: true; columns: editor.width >= 620 ? 2 : 1; columnSpacing: 14
-        PagesCard { Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop }
-        PreviewCard { Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop }
-    }
+    PagesCard { visible: editor.enabledNotch && editor.page === 1 }
     Card {
         visible: editor.enabledNotch && editor.page === 2
         contentItem: ColumnLayout {
@@ -439,11 +558,14 @@ ColumnLayout {
             GridLayout {
                 Layout.fillWidth: true; columns: editor.width >= 480 ? 3 : 2; columnSpacing: 10; rowSpacing: 10
                 Repeater {
-                    model: [{key:"levels",title:qsTr("Music levels"),icon:"audio-volume-high"},
+                    model: [{key:"closedClock",title:qsTr("Clock on the notch"),icon:"clock"},
+                        {key:"headerClock",title:qsTr("Clock inside the notch"),icon:"clock"},
+                        {key:"levels",title:qsTr("Music levels"),icon:"audio-volume-high"},
                         {key:"combined",title:qsTr("Music + timer"),icon:"media-playback-start"},
                         {key:"countdown",title:qsTr("Running timers"),icon:"chronometer"},
                         {key:"awake",title:qsTr("Keep awake"),icon:"weather-clear"},
-                        {key:"previews",title:qsTr("Notifications"),icon:"notifications"},
+                        {key:"notificationBadge",title:qsTr("Notification app icon"),icon:"preferences-desktop-notification-bell"},
+                        {key:"previews",title:qsTr("Notification text"),icon:"notifications"},
                         {key:"alerts",title:qsTr("Battery alerts"),icon:"battery"}]
                     Tile {
                         required property var modelData
@@ -456,7 +578,7 @@ ColumnLayout {
                     }
                 }
             }
-            Help { text: qsTr("Notification previews include message text. Battery alerts appear when an accessory is running low.") }
+            Help { text: qsTr("The app icon appears beside the notch. Notification text is optional. Battery alerts appear when an accessory is running low.") }
         }
     }
     Card {
@@ -464,6 +586,11 @@ ColumnLayout {
         contentItem: ColumnLayout {
             Title { text: qsTr("Companion") }
             Toggle { option: "companion"; text: qsTr("Show a companion") }
+            ActionButton {
+                text: qsTr("Say hello"); icon.name: "face-smile"
+                enabled: !editor.busy && !!editor.options.companion && desktopEdit.ready
+                onClicked: editor.requested("hello")
+            }
             GridLayout {
                 visible: !!editor.options.companion; Layout.fillWidth: true; columns: editor.width > 500 ? 2 : 1
                 Repeater {

@@ -2,6 +2,8 @@ import QtQml
 
 QtObject {
     id: timer
+    property bool remote: false
+    signal operationRequested(string operation, bool focus)
     required property QtObject settings
     readonly property double deadline: Number(settings.deadline) || 0
     readonly property double paused: Math.max(0, settings.timerPaused)
@@ -17,7 +19,7 @@ QtObject {
         : settings.timerResult === "focus" ? i18n("Focus session finished")
         : settings.timerResult === "timer" ? i18n("Timer finished") : ""
 
-    function dismiss() { settings.timerResult = "" }
+    function dismiss() { if (remote) { operationRequested("dismiss",false); return }; settings.timerResult = "" }
 
     signal quietRequested(double until)
     signal finished(string message)
@@ -33,6 +35,7 @@ QtObject {
         if (settings.focus) quietRequested(Math.ceil(end / 1000))
     }
     function start(focus, now) {
+        if (remote) { operationRequested("start",focus); return }
         if (active) return
         dismiss()
         settings.focus = focus
@@ -40,6 +43,7 @@ QtObject {
         runFor(settings.timerMinutes * 60000, now)
     }
     function pause(now) {
+        if (remote) { operationRequested("pause",false); return }
         if (!deadline) return
         if (now >= deadline) {
             finishIfDue(now)
@@ -50,6 +54,7 @@ QtObject {
         if (settings.focus) quietRequested(0)
     }
     function resume(now) {
+        if (remote) { operationRequested("resume",false); return }
         if (paused || waiting) runFor(remaining(now), now)
     }
     function reset() {
@@ -59,6 +64,7 @@ QtObject {
         settings.timerPaused = 0
     }
     function cancel() {
+        if (remote) { operationRequested("cancel",false); return }
         if (settings.focus && deadline) quietRequested(0)
         reset()
     }

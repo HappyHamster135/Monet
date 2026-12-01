@@ -244,7 +244,7 @@ for applet in org.monet.menu org.monet.games org.monet.quick org.monet.placard o
     tree "$SRC/share/plasma/plasmoids/$applet" "$DATADIR/plasma/plasmoids/$applet"
 done
 # Sound settings, the panel and the notch share one on-demand volume mixer.
-for applet in org.monet.notch org.monet.sound; do
+for applet in org.monet.notch org.monet.sound org.monet.quick org.monet.battery org.monet.wifi org.monet.bluetooth org.monet.brightness org.monet.nightlight org.monet.quiet; do
     for part in MixerModel VolumeMixer; do
         install -m 644 "$SRC/share/monet/settings-app/$part.qml" "$DATADIR/plasma/plasmoids/$applet/contents/ui/$part.qml"
     done
@@ -272,7 +272,10 @@ for component in EditorHost EditorAppWindow EditorWindowPlacement PanelEditorWin
 done
 put 644 "$SRC/share/monet/widgets/PanelInk.qml" "$DATADIR/monet/panel/PanelInk.qml"
 put 644 "$SRC/share/monet/panel/NotchEditor.qml" "$DATADIR/monet/panel/NotchEditor.qml"
+put 644 "$SRC/share/monet/panel/NotchPagePreview.qml" "$DATADIR/monet/panel/NotchPagePreview.qml"
 put 644 "$SRC/share/monet/panel/ResizeGrip.qml" "$DATADIR/monet/panel/ResizeGrip.qml"
+put 644 "$SRC/share/monet/panel/NotchDesktopEdit.qml" "$DATADIR/monet/panel/NotchDesktopEdit.qml"
+put 644 "$SRC/share/monet/panel/ResizeGrip.qml" "$DATADIR/plasma/plasmoids/org.monet.notch/contents/ui/ResizeGrip.qml"
 put 644 "$SRC/share/monet/panel/IslandGlyph.qml" "$DATADIR/monet/panel/IslandGlyph.qml"
 put 644 "$SRC/share/monet/panel/IslandSymbols.js" "$DATADIR/monet/panel/IslandSymbols.js"
 put 644 "$SRC/share/monet/panel-notch.js" "$DATADIR/monet/panel-notch.js"

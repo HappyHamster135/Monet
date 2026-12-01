@@ -228,3 +228,115 @@ void Shutdown::logoutComplete()
         return;
     }
 ''')
+
+# A browser's close-tabs confirmation must not automatically uncover the desktop.
+# Retain a cancelled power request only while the matching Monet cover exists.
+root = source / 'startkde/plasma-shutdown'
+replace('org.kde.Shutdown.xml', '    <method name="logoutAndReboot"/>', '''    <method name="logoutAndReboot"/>
+    <method name="forcePendingShutdown"><arg name="accepted" type="b" direction="out"/></method>
+    <signal name="shutdownBlocked"/>''')
+replace('shutdown.h', '    void saveSession();', '''    void saveSession();
+    bool forcePendingShutdown();
+Q_SIGNALS:
+    void shutdownBlocked();''')
+replace('shutdown.cpp', '#include <QDBusVariant>', '#include <QDBusVariant>\n#include <QDBusConnectionInterface>')
+replace('shutdown.cpp', '''void Shutdown::logoutCancelled()
+{
+    m_shutdownType = KWorkSpace::ShutdownTypeNone;''', '''bool Shutdown::forcePendingShutdown()
+{
+    // Never arm firmware, start an idle request, or turn a logout into a power action.
+    if (m_rebootToFirmware || (m_shutdownType != KWorkSpace::ShutdownTypeReboot
+            && m_shutdownType != KWorkSpace::ShutdownTypeHalt)
+            || !QDBusConnection::sessionBus().interface()->isServiceRegistered(QStringLiteral("org.monet.ShutdownCover"))) return false;
+    const auto method = m_shutdownType == KWorkSpace::ShutdownTypeReboot ? QStringLiteral("Reboot") : QStringLiteral("PowerOff");
+    const QDBusReply<void> result = login1Call(method, {true});
+    if (result.isValid()) qApp->quit();
+    return result.isValid();
+}
+
+void Shutdown::logoutCancelled()
+{
+    if (!m_rebootToFirmware && (m_shutdownType == KWorkSpace::ShutdownTypeReboot
+            || m_shutdownType == KWorkSpace::ShutdownTypeHalt)
+            && QDBusConnection::sessionBus().interface()->isServiceRegistered(QStringLiteral("org.monet.ShutdownCover"))) {
+        Q_EMIT shutdownBlocked();
+        return;
+    }
+    m_shutdownType = KWorkSpace::ShutdownTypeNone;''')
+
+root = source / 'logout-greeter'
+replace('greeter.h', '    void updateMonetCover();', '    void updateMonetCover();\n    void forceMonetShutdown();\n    void monetShutdownBlocked();')
+replace('greeter.cpp', '#include <QDBusServiceWatcher>', '#include <QDBusServiceWatcher>\n#include <QDBusPendingCallWatcher>\n#include <QDBusPendingReply>')
+replace('greeter.cpp', '        m_leaving = true;', '''        m_leaving = true;
+        QDBusConnection::sessionBus().registerService(QStringLiteral("org.monet.ShutdownCover"));
+        QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.Shutdown"), QStringLiteral("/Shutdown"),
+            QStringLiteral("org.kde.Shutdown"), QStringLiteral("shutdownBlocked"), this, SLOT(monetShutdownBlocked()));''')
+replace('greeter.cpp', 'LayerShellQt::Window::KeyboardInteractivityNone', 'LayerShellQt::Window::KeyboardInteractivityOnDemand')
+replace('greeter.cpp', '''        connect(w->rootObject(), SIGNAL(monetInteractionRequiredChanged()), this, SLOT(updateMonetCover()));''', '''        connect(w->rootObject(), SIGNAL(monetInteractionRequiredChanged()), this, SLOT(updateMonetCover()));
+        if (w->rootObject()->metaObject()->indexOfSignal("forceShutdownRequested()") >= 0) {
+            w->rootObject()->setProperty("monetForceSupported", true);
+            connect(w->rootObject(), SIGNAL(forceShutdownRequested()), this, SLOT(forceMonetShutdown()));
+        }''')
+replace('greeter.cpp', 'void Greeter::updateMonetCover()\n{', '''void Greeter::monetShutdownBlocked()
+{
+    if (!m_leaving) return;
+    for (auto dialog : std::as_const(m_dialogs))
+        if (dialog->rootObject()) dialog->rootObject()->setProperty("needsInteraction", true);
+}
+
+void Greeter::forceMonetShutdown()
+{
+    if (!m_leaving) return;
+    auto message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.Shutdown"), QStringLiteral("/Shutdown"),
+        QStringLiteral("org.kde.Shutdown"), QStringLiteral("forcePendingShutdown"));
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, INT32_MAX), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        const QDBusPendingReply<bool> result = *watcher;
+        watcher->deleteLater();
+        if (result.isError() || !result.value()) {
+            for (auto dialog : std::as_const(m_dialogs))
+                if (dialog->rootObject()) QMetaObject::invokeMethod(dialog->rootObject(), "forceFailed");
+        }
+    });
+}
+
+void Greeter::updateMonetCover()
+{''')
+
+root = source / 'startkde/plasma-shutdown'
+replace('org.kde.Shutdown.xml', '    <signal name="shutdownBlocked"/>', '    <signal name="shutdownBlocked"/>\n    <method name="cancelPendingShutdown"><arg name="cancelled" type="b" direction="out"/></method>')
+replace('shutdown.h', '    bool forcePendingShutdown();', '    bool forcePendingShutdown();\n    bool cancelPendingShutdown();')
+replace('shutdown.cpp', 'bool Shutdown::forcePendingShutdown()\n{', '''bool Shutdown::cancelPendingShutdown()
+{
+    if (m_rebootToFirmware || m_shutdownType == KWorkSpace::ShutdownTypeNone
+            || !QDBusConnection::sessionBus().interface()->isServiceRegistered(QStringLiteral("org.monet.ShutdownCover"))) return false;
+    OrgKdeKSMServerInterfaceInterface ksmserver(QStringLiteral("org.kde.ksmserver"), QStringLiteral("/KSMServer"), QDBusConnection::sessionBus());
+    ksmserver.resetLogout();
+    m_shutdownType = KWorkSpace::ShutdownTypeNone;
+    qApp->quit();
+    return true;
+}
+
+bool Shutdown::forcePendingShutdown()
+{''')
+root = source / 'logout-greeter'
+replace('greeter.h', '    void forceMonetShutdown();', '    void forceMonetShutdown();\n    void cancelMonetShutdown();')
+replace('greeter.cpp', '            connect(w->rootObject(), SIGNAL(forceShutdownRequested()), this, SLOT(forceMonetShutdown()));', '''            connect(w->rootObject(), SIGNAL(forceShutdownRequested()), this, SLOT(forceMonetShutdown()));
+            connect(w->rootObject(), SIGNAL(cancelShutdownRequested()), this, SLOT(cancelMonetShutdown()));''')
+replace('greeter.cpp', 'void Greeter::forceMonetShutdown()\n{', '''void Greeter::cancelMonetShutdown()
+{
+    if (!m_leaving) return;
+    auto message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.Shutdown"), QStringLiteral("/Shutdown"),
+        QStringLiteral("org.kde.Shutdown"), QStringLiteral("cancelPendingShutdown"));
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        const QDBusPendingReply<bool> result = *watcher;
+        watcher->deleteLater();
+        if (!result.isError() && result.value()) quit();
+        else for (auto dialog : std::as_const(m_dialogs))
+            if (dialog->rootObject()) QMetaObject::invokeMethod(dialog->rootObject(), "forceFailed");
+    });
+}
+
+void Greeter::forceMonetShutdown()
+{''')

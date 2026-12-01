@@ -14,7 +14,7 @@ from PySide6.QtQuick import QQuickView
 from PySide6.QtGui import QFont, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton, QToolButton, QWidget
-from actions import preferences, stored
+from actions import preferences, stored, notch_shortcuts
 from notch_preferences import RADIAL_DEFAULT, RADIAL_PRESETS, radial_slots, save_radial
 from notch_settings import LayoutBridge, NotchSettingsWindow, WindowEdge, present, SERVICE
 from quick_text_colors import ColorToolsPage, color_values, transform_text
@@ -104,6 +104,177 @@ class Settings(unittest.TestCase):
     def tearDown(self):
         self.dialog.close(); self.dialog.deleteLater(); self.owner.deleteLater()
         QTest.qWait(30); self.folder.cleanup()
+
+    def layout_fixture(self, route, full_pages=False):
+        self.commands = []
+        state = dict(ok=True, mode='compact', layout={}, options={}, shortcuts=notch_shortcuts(),
+                     tabs=['music','activity','time','calendar','notes'])
+        if full_pages: state['pages'] = state['tabs'].copy()
+        def worker(argv, done, failed=None, **kwargs):
+            if argv[1] == 'notch-screens':
+                done(json.dumps([dict(id=93, screen=0)])); return
+            command = argv[3] if len(argv) > 3 else ''
+            if command:
+                self.commands.append(command)
+                if command.startswith('tabs-'): state['tabs'] = command[5:].split(',')
+                if command.startswith('pages-'): state['pages'] = command[6:].split(',')
+                if command.startswith('page-'):
+                    key,action = command[5:].rsplit('-',1)
+                    if action == 'show' and key not in state['pages']: state['pages'].append(key)
+                    if action == 'hide': state['pages'] = [p for p in state['pages'] if p != key]
+                if command.startswith('rail-'):
+                    _, side, value = command.split('-', 2)
+                    state['layout'][side+'Rail'] = value
+            done(json.dumps(state))
+        self.worker_patch = patch.object(self.owner, 'worker', side_effect=worker)
+        self.worker_patch.start(); self.addCleanup(self.worker_patch.stop)
+        self.dialog.open_page(route); QTest.qWait(100)
+        return state
+
+    def quick_item(self, name):
+        from PySide6.QtQml import QQmlExpression
+        quick = self.dialog.layout_view
+        expression = QQmlExpression(quick.rootContext(), quick.quickWindow(), '''
+            (function() {
+                const pending = [contentItem];
+                while (pending.length) {
+                    const item = pending.pop();
+                    if (item.objectName === %s) return item;
+                    for (const child of item.children) pending.push(child);
+                }
+                return null;
+            })()
+        ''' % json.dumps(name))
+        item, _ = expression.evaluate()
+        self.assertFalse(expression.hasError(), expression.error().toString())
+        self.assertIsNotNone(item, 'Missing control: '+name)
+        return item
+
+    def click_quick(self, name):
+        item = self.quick_item(name)
+        if name.startswith('notchShortcut-'):
+            from PySide6.QtQml import QQmlExpression
+            exp=QQmlExpression(self.dialog.layout_view.rootContext(),item,'(function(){let p=parent;while(p){if(p.contentY!==undefined && p.contentItem){const y=mapToItem(p.contentItem,0,0).y;p.contentY=Math.max(0,Math.min(p.contentHeight-p.height,y-p.height/2));break;}p=p.parent;}})()')
+            exp.evaluate();self.assertFalse(exp.hasError(),exp.error().toString());QTest.qWait(30)
+        point = item.mapToScene(QPointF(item.width()/2, item.height()/2)).toPoint()
+        quick = self.dialog.layout_view
+        self.assertTrue(quick.rect().contains(point), (name,point,quick.size()))
+        QTest.mouseClick(quick, Qt.LeftButton, pos=point); QTest.qWait(50)
+
+    def test_overview_cards_open_their_pages_with_mouse_and_keyboard(self):
+        self.layout_fixture('overview')
+        for index,route in enumerate(('layout','content','activity','behavior','shortcuts','radial','tools')):
+            self.dialog.select_route('overview'); QTest.qWait(30)
+            card = self.dialog.pages['overview'].cards[index]
+            self.dialog.containers['overview'].ensureWidgetVisible(card)
+            if index % 2:
+                card.setFocus(); QTest.keyClick(card, Qt.Key_Space)
+            else:
+                QTest.mouseClick(card, Qt.LeftButton)
+            QTest.qWait(50)
+            self.assertEqual(self.dialog.navigation.currentItem().data(Qt.UserRole), route)
+            self.assertTrue(self.dialog.stack.currentWidget().isVisibleTo(self.dialog))
+        self.assertEqual(self.commands, [])
+
+    def test_widget_page_drag_previews_commits_once_and_escape_cancels(self):
+        self.layout_fixture('content')
+        quick = self.dialog.layout_view
+        def drag(release):
+            grip = self.quick_item('notchGrip-music')
+            target = self.quick_item('notchGrip-time')
+            start = grip.mapToScene(QPointF(grip.width()/2,grip.height()/2)).toPoint()
+            end = target.mapToScene(QPointF(target.width()/2,target.height()/2+8)).toPoint()
+            QTest.mousePress(quick, Qt.LeftButton, pos=start)
+            for step in range(1,11): QTest.mouseMove(quick,start+(end-start)*step/10,20)
+            area = self.quick_item('notchPageDragArea')
+            self.assertTrue(area.property('moving'))
+            self.assertEqual(self.commands, [])
+            music_id = [r['key'] for r in notch_shortcuts() if r['pageChoice']].index('music')+1
+            preview = self.quick_item('panelDragPreview-'+str(music_id))
+            self.assertTrue(preview.isVisible())
+            if not release: QTest.keyClick(quick,Qt.Key_Escape)
+            QTest.mouseRelease(quick,Qt.LeftButton,pos=end); QTest.qWait(230)
+            self.assertFalse(area.property('moving'))
+        drag(False)
+        self.assertEqual(self.dialog.bridge.state['tabs'][:3],['music','activity','time'])
+        drag(True)
+        self.assertEqual(self.commands,['tabs-activity,time,music,calendar,notes'])
+        self.assertEqual(self.dialog.bridge.state['tabs'][:3],['activity','time','music'])
+
+    def test_preview_shortcuts_replace_add_remove_and_survive_navigation(self):
+        self.layout_fixture('layout')
+        quick = self.dialog.layout_view
+        for slot,key,command in ((0,'clipboard','rail-left-clipboard'),(1,'notes','rail-left-clipboard,notes'),
+                                 (0,'none','rail-left-notes')):
+            self.click_quick('notchShortcut-'+str(slot))
+            choices = self.quick_item('notchShortcutChoices')
+            keys = [r['key'] for r in choices.property('model')]
+            choices.setProperty('currentIndex', keys.index(key)); QTest.qWait(30)
+            self.click_quick('notchPickShortcut-'+key)
+            self.assertEqual(self.commands[-1],command)
+            self.assertEqual(self.quick_item('notchVisualEditor').property('page'),0)
+        self.dialog.select_route('content'); self.dialog.select_route('layout'); QTest.qWait(30)
+        self.assertEqual(self.dialog.bridge.state['layout']['leftRail'],'notes')
+        self.click_quick('notchShortcut-0')
+        QTest.keyClick(quick,Qt.Key_Escape); QTest.qWait(30)
+        self.assertEqual(len(self.commands),3)
+        self.click_quick('notchShortcut-0')
+        self.quick_item('notchShortcutSearch').setProperty('text','camera'); QTest.qWait(30)
+        choices=self.quick_item('notchShortcutChoices')
+        choices.setProperty('currentIndex',[row['key'] for row in choices.property('model')].index('camera'))
+        QTest.keyClick(quick,Qt.Key_Return); QTest.qWait(30)
+        self.assertEqual(self.commands[-1],'rail-left-camera')
+
+    def test_shortcut_search_selects_tools_captures_and_apps_without_running_them(self):
+        self.layout_fixture('layout')
+        for query,key in (('screen color','tool-color'),('recent captures','captures'),('browse rename','tool-files')):
+            self.click_quick('notchShortcut-0')
+            self.quick_item('notchShortcutSearch').setProperty('text',query); QTest.qWait(40)
+            self.assertEqual(self.quick_item('notchShortcutChoices').property('count'),1)
+            self.click_quick('notchPickShortcut-'+key)
+            self.assertEqual(self.commands[-1],'rail-left-'+key)
+        self.click_quick('notchShortcut-0')
+        self.quick_item('notchShortcutSearch').setProperty('text','no-matching-feature'); QTest.qWait(40)
+        self.assertEqual(self.quick_item('notchShortcutChoices').property('count'),0)
+        QTest.keyClick(self.dialog.layout_view,Qt.Key_Return)
+        self.assertEqual(len(self.commands),3)
+        QTest.keyClick(self.dialog.layout_view,Qt.Key_Escape)
+        self.dialog.select_route('content'); self.dialog.select_route('layout'); QTest.qWait(30)
+        self.assertEqual(self.dialog.bridge.state['layout']['leftRail'],'tool-files')
+
+    def test_sections_add_pages_select_live_preview_without_mutating_preferences(self):
+        state = self.layout_fixture('content', full_pages=True)
+        self.click_quick('notchAddPage')
+        category = self.quick_item('notchShortcutCategory')
+        category.setProperty('currentIndex',1); QTest.qWait(30)
+        choices = self.quick_item('notchShortcutChoices')
+        self.assertEqual({row['key'] for row in choices.property('model')}, {'mixer','lyrics','queue'})
+        self.click_quick('notchPickShortcut-lyrics')
+        self.assertEqual(self.commands,['page-lyrics-show'])
+        self.assertEqual(state['pages'][-1],'lyrics')
+        editor = self.quick_item('notchVisualEditor')
+        self.assertEqual(editor.property('selected'),'lyrics')
+        warnings=[]
+        self.dialog.layout_view.engine().warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+        for row in notch_shortcuts():
+            if not row['pageChoice']: continue
+            editor.setProperty('selected',row['key']); QTest.qWait(15)
+            body=self.quick_item('notchDesktopEdit')
+            self.assertFalse(body.property('ready'))
+            # No sample data is substituted when there is no real notch in this fixture.
+            image=self.dialog.layout_view.grabFramebuffer()
+            self.assertFalse(image.isNull())
+        self.assertFalse(warnings,warnings)
+        self.assertEqual(self.commands,['page-lyrics-show'])
+        category=self.quick_item('notchPageCategory')
+        category.setProperty('currentIndex',1); QTest.qWait(20)
+        self.assertTrue(self.quick_item('notchPreviewPage-music').isVisible())
+        self.assertFalse(self.quick_item('notchPreviewPage-calendar').isVisible())
+        self.assertFalse(self.quick_item('notchPageDragArea').property('enabled'))
+        # Previewing a page is selection, not activation or a settings mutation.
+        self.click_quick('notchPreviewPage-music')
+        self.assertEqual(editor.property('selected'),'music')
+        self.assertEqual(self.commands,['page-lyrics-show'])
 
     def test_permanent_close_control_survives_navigation_scrolling_and_reopening(self):
         dismissed=[];self.owner.panelDismissed.connect(lambda:dismissed.append(True))

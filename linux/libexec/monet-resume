@@ -173,6 +173,7 @@ function capture(w) {
     let area = workspace.clientArea(KWin.MaximizeArea, w);
     let g = w.frameGeometry;
     return {app:appId(w), windowClass:appId(w) ? "" : windowClass(w), id:String(w.internalId), pid:w.pid, role:String(w.windowRole || ""),
+            browserTitle:appId(w) === "app.zen_browser.zen.desktop" ? String(w.caption || "") : "",
             rect:rect(g), area:rect(area), screen:w.output ? w.output.name : "", display:display(w.output),
             outputs:workspace.screens.map(o => ({name:o.name, display:display(o),
                 area:rect(workspace.clientArea(KWin.MaximizeArea, o, workspace.currentDesktop))})),
@@ -268,6 +269,10 @@ def resolve_window_classes(frames):
     if any(w.get("windowClass") and not w.get("app") for w in frames):
         resolved = window_class_launchers(int(time.monotonic() // 10))
     for frame in frames:
+        title = frame.pop("browserTitle", "")
+        if frame.get("app") == BROWSER and isinstance(title, str) and title:
+            # Keep only an opaque match key, never the active tab's title or URL.
+            frame["browserIdentity"] = hashlib.sha256(title.encode()).hexdigest()
         if not frame.get("windowClass"):
             frame.pop("windowClass", None)
         elif not frame.get("app"):
@@ -1334,6 +1339,24 @@ def restore_files(path, saved, off, before, checkpoint=None):
     return False
 
 
+def browser_window_matches(frames, current, normal_count):
+    if len(frames) != normal_count or len(current) != normal_count or not frames:
+        return {}
+    if len(frames) == 1:
+        return {frames[0].get("id"): current[0].get("id")} if frames[0].get("rect") else {}
+    matches = {}
+    for previous in frames:
+        key = previous.get("browserIdentity")
+        if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{64}", key) or not previous.get("rect"):
+            continue
+        if sum(w.get("browserIdentity") == key for w in frames) != 1:
+            continue
+        candidates = [w for w in current if w.get("browserIdentity") == key]
+        if len(candidates) == 1:
+            matches[previous.get("id")] = candidates[0].get("id")
+    return matches
+
+
 def restore_browser(path, saved, off, checkpoint=None):
     """Native Zen session in its original profile; return None when no longer saved."""
     helper = browser_helper()
@@ -1356,6 +1379,7 @@ def restore_browser(path, saved, off, checkpoint=None):
         atomic_write(path, checkpoint if checkpoint is not None else saved)
     deadline = time.monotonic() + 25
     previous_shape = None
+    match_wait = 0
     # The cooperative scheduler advances every 0.4 s. Allow the full deadline,
     # including the stable-frame/Wayland acknowledgement after a slow save.
     for _ in range(64):
@@ -1374,16 +1398,27 @@ def restore_browser(path, saved, off, checkpoint=None):
                                                   and receipt.get("expected", {}).get("restore") is not False)
             frames = saved.get("windows", [])
             frames = [w for w in frames if isinstance(w, dict) and w.get("app") == BROWSER] if isinstance(frames, list) else []
-            # Only one captured/normal/restored window has an unambiguous identity.
-            # Private + normal or multiple normal windows remain native-browser-owned.
-            if (saved["browser_tabs_restored"] and state.get("windows") == 1 and len(frames) == len(fresh) == 1
-                    and frames[0].get("rect")):
-                shape = (fresh[0].get("id"), fresh[0].get("rect"), fresh[0].get("maximizeMode"), fresh[0].get("fullscreen"))
+            # Count equality excludes mixed normal/private sessions. Match unique
+            # active-tab fingerprints instead of assuming compositor creation order.
+            # Old single-window checkpoints remain unambiguous without a match key.
+            identities = browser_window_matches(frames, fresh, state.get("windows"))
+            if (saved["browser_tabs_restored"] and len(frames) == len(fresh) == state.get("windows")
+                    and len(frames) > 1 and len(identities) < len(frames) and match_wait < 12):
+                # The native windows appear before their restored tabs update the
+                # captions. Give those identities a bounded opportunity to settle.
+                match_wait += 1
+                continue
+            if saved["browser_tabs_restored"] and identities:
+                shape = sorted((w["id"], json.dumps(w.get("rect"), sort_keys=True),
+                                w.get("maximizeMode", 0), bool(w.get("fullscreen"))) for w in fresh)
                 if shape != previous_shape:
                     previous_shape = shape
                     continue
-                remember_placement(saved, frames, fresh, set())
-                yield  # Let the compositor apply the restored frame before finishing.
+                if len(frames) == len(fresh) == 1:
+                    remember_placement(saved, frames, fresh, set())
+                else:
+                    remember_placement(saved, frames, fresh, set(), identities)
+                yield  # Let the compositor acknowledge the saved frames.
             saved.pop("browser_launch", None)
             return True
     return False

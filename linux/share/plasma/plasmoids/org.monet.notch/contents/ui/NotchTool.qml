@@ -5,6 +5,9 @@ import org.kde.plasma.workspace.dbus as DBus
 Item {
     id: page
     required property string tool
+    property bool previewing: false
+    property var embeddedHost: null
+    property string lastBounds: ""
     required property bool active
     required property string screenName
     required property string ownerId
@@ -22,7 +25,8 @@ Item {
             member:"Tool", signature:"(s)", arguments:[JSON.stringify(data)]})
     }
     function closeSurface() {
-        if (token) call({action:"close", id:token})
+        if (token) { if (embeddedHost) embeddedHost.close(token); else call({action:"close", id:token}) }
+        lastBounds = ""
         token = ""; pending = null
     }
     function releaseForNavigation(callback) {
@@ -31,6 +35,7 @@ Item {
         releasing = true
         pending = null
         if (!token) { releaseFinished(); return }
+        if (embeddedHost) { closeSurface(); releaseFinished(); return }
         const previous = token
         token = ""
         releasePending = call({action:"close", id:previous})
@@ -47,10 +52,19 @@ Item {
     Connections { target: page.releasePending; function onFinished() { page.releaseFinished() } }
     function reposition() {
         if (!active || releasing || width < 40 || height < 24) return
+        if (embeddedHost) {
+            if (!token) token = ownerId + "." + Date.now() + "." + Math.floor(Math.random()*100000)
+            const rect = mapToItem(null,Qt.rect(0,0,width,height))
+            const bounds = JSON.stringify([token,tool,rect.x,rect.y,rect.width,rect.height,visible])
+            if (bounds === lastBounds) return
+            lastBounds = bounds
+            failed = !embeddedHost.show(token,tool,rect.x,rect.y,rect.width,rect.height)
+            return
+        }
         const at = mapToGlobal(0, 0)
         if (!token) token = ownerId + "." + Date.now() + "." + Math.floor(Math.random()*100000)
         failed = false
-        pending = call({action:"show", id:token, key:tool, screen:screenName, x:at.x, y:at.y, w:width, h:height})
+        pending = call({action:"show", id:token, key:tool, preview:previewing, screen:screenName, x:at.x, y:at.y, w:width, h:height})
         if (pending.isFinished) finished()
     }
     function finished() {
@@ -68,6 +82,11 @@ Item {
                 else page.dismissRequested()
             }
         }
+    }
+    Connections {
+        target: page.Window.window
+        enabled: !!page.embeddedHost && page.active
+        function onAfterAnimating() { page.reposition() }
     }
     Timer { id: layout; interval: 0; onTriggered: page.reposition() }
     Component.onCompleted: layout.restart()

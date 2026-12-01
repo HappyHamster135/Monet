@@ -3,6 +3,7 @@
     <kcfgfile name=""/>
     <group name="General">
         <entry name="tabs" type="String"><default>music,activity,time,calendar,notes,clipboard,tools,agents,notifications</default></entry>
+        <entry name="pageOrder" type="String"><default></default></entry>
         <entry name="hoverControls" type="Bool"><default>true</default></entry>
         <entry name="autoHide" type="Bool"><default>false</default></entry>
         <entry name="combined" type="Bool"><default>true</default></entry>
@@ -16,6 +17,9 @@
         <entry name="gestures" type="Bool"><default>true</default></entry>
         <entry name="levels" type="Bool"><default>false</default></entry>
         <entry name="previews" type="Bool"><default>false</default></entry>
+        <entry name="closedClock" type="Bool"><default>false</default></entry>
+        <entry name="headerClock" type="Bool"><default>true</default></entry>
+        <entry name="notificationBadge" type="Bool"><default>true</default></entry>
         <entry name="companion" type="Bool"><default>false</default></entry>
         <entry name="companionGreeting" type="String"><default></default></entry>
         <entry name="companionStyle" type="String"><default>soft</default></entry>

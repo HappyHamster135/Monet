@@ -118,6 +118,90 @@ class Notifications(unittest.TestCase):
                 self.assertFalse(q.change_notifications(command, args)["ok"])
             self.assertEqual(len(written), count)
 
+    def test_popup_placement_round_trips_native_preferences_and_old_names(self):
+        q = self.q
+        config = {("DoNotDisturb", "WhenFullscreen"): "false",
+                  ("Applications", "ShowBadges"): "false"}
+        def read(file, group, key, default=""):
+            return config.get((group, key), default)
+        def write(file, group, key, value):
+            config[group, key] = value
+            return True
+        with patch.object(q, "CONFIG", Path(self.temp.name)), patch.object(q, "kread", side_effect=read), \
+                patch.object(q, "kwrite", side_effect=write), patch.object(q, "quiet_state", return_value={"quiet": False}), \
+                patch.object(q, "entry_by_id", return_value=None):
+            self.assertEqual(q.notify_state()["place"], "taskbar")
+            for value, native, canonical in (("notch", "TopCenter", "notch"),
+                                             ("taskbar", "CloseToWidget", "taskbar"),
+                                             ("topleft", "TopLeft", "topleft"),
+                                             ("topright", "TopRight", "topright"),
+                                             ("bottomleft", "BottomLeft", "bottomleft"),
+                                             ("bottomcenter", "BottomCenter", "bottomcenter"),
+                                             ("bottomright", "BottomRight", "bottomright"),
+                                             ("topcenter", "TopCenter", "notch"),
+                                             ("clock", "CloseToWidget", "taskbar")):
+                result = q.change_notifications("notify-place", [value])
+                self.assertTrue(result["ok"])
+                self.assertEqual(config["Notifications", "PopupPosition"], native)
+                self.assertEqual(result["state"]["place"], canonical)
+            self.assertEqual(config["DoNotDisturb", "WhenFullscreen"], "false")
+            self.assertEqual(config["Applications", "ShowBadges"], "false")
+            with patch.object(q, "kwrite", return_value=False):
+                result = q.change_notifications("notify-place", ["notch"])
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["state"]["place"], "taskbar")
+
+    def test_test_notification_uses_native_delivery_without_changing_preferences(self):
+        q = self.q
+        state = {"place": "notch", "quiet": True, "apps": [], "time": 10}
+        with patch.object(q, "notify_state", return_value=state), patch.object(q, "kwrite") as write, \
+                patch.object(q, "run", return_value="") as run:
+            result = q.change_notifications("notify-test", [])
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["state"], state)
+            args = run.call_args.args
+            self.assertEqual(args[0], "notify-send")
+            self.assertIn("--urgency=normal", args)
+            self.assertIn("--hint=boolean:transient:true", args)
+            self.assertFalse(any(arg.startswith("--expire-time") for arg in args))
+            write.assert_not_called()
+            run.return_value = None
+            self.assertFalse(q.change_notifications("notify-test", [])["ok"])
+            run.reset_mock()
+            self.assertFalse(q.change_notifications("notify-test", ["unexpected"])["ok"])
+            run.assert_not_called()
+
+    def test_custom_position_validation_persistence_and_reset(self):
+        q = self.q
+        config = {("Notifications", "PopupPosition"): "TopRight"}
+        def write(file, group, key, value): config[group, key] = value; return True
+        with patch.object(q, "kread", side_effect=lambda f,g,k,d="": config.get((g,k),d)), \
+                patch.object(q, "kwrite", side_effect=write) as writes, \
+                patch.object(q, "CONFIG", Path(self.temp.name)), patch.object(q, "entry_by_id", return_value=None), \
+                patch.object(q, "quiet_state", return_value={"quiet": False}):
+            result = q.change_notifications("notify-custom", ["6123", "75"])
+            self.assertTrue(result["ok"])
+            self.assertEqual((result["state"]["place"], result["state"]["customX"], result["state"]["customY"]), ("custom",6123,75))
+            self.assertEqual(writes.call_count, 1)  # Atomic pair, no preference resets.
+            for args in (["-1","0"], ["10001","0"], ["nan","0"], ["1.5","2"], ["1"], ["1","2","3"]):
+                self.assertFalse(q.change_notifications("notify-custom", args)["ok"])
+            self.assertEqual(writes.call_count, 1)
+            with patch.object(q, "kwrite", return_value=False):
+                self.assertFalse(q.change_notifications("notify-custom", ["8000","5000"])["ok"])
+                self.assertEqual(q.notify_state()["customX"],6123)
+            self.assertTrue(q.change_notifications("notify-place", ["taskbar"])["ok"])
+            self.assertEqual(q.notify_state()["place"], "taskbar")
+            config["Notifications", "MonetPosition"] = "10001,0"
+            self.assertEqual(q.notify_state()["place"], "taskbar")
+
+    def test_beside_notch_reads_geometry_and_handles_missing_notch(self):
+        q = self.q
+        with patch.object(q, "busjson", return_value=[json.dumps({"width":1920,"height":1080,"right":1062})]):
+            self.assertEqual(q.notification_beside_notch(), (5594,74))
+        for result in (None, [], ["null"], ["bad"], ['{"width":0,"height":1080,"right":10}']):
+            with patch.object(q, "busjson", return_value=result):
+                self.assertIsNone(q.notification_beside_notch())
+
     def test_removed_notch_rejects_late_starts_and_releases_existing_focus(self):
         q = self.q
         config = {}
@@ -244,7 +328,7 @@ class Notifications(unittest.TestCase):
 
 
 try:
-    from PySide6.QtCore import QObject, QMetaObject, QSettings, QStandardPaths, QTimer, QUrl, Signal, Slot, Qt
+    from PySide6.QtCore import QObject, QMetaObject, QPoint, QSettings, QStandardPaths, QTimer, QUrl, Signal, Slot, Qt
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QJSEngine, QQmlApplicationEngine
     from PySide6.QtQuick import QQuickWindow
@@ -256,6 +340,26 @@ except ImportError:
 
 @unittest.skipUnless(QT, "Qt runtime")
 class TimerRequests(unittest.TestCase):
+    def test_custom_notification_stack_fits_screen_and_reflows(self):
+        app = QGuiApplication.instance() or QGuiApplication([])
+        js = QJSEngine()
+        js.evaluate((ROOT / "image/notifications/MonetPopupLayout.js").read_text())
+        def place(x,y,area="{x:0,y:0,width:1920,height:1080}"):
+            value = js.evaluate("var rows=[{width:360,height:100},{width:360,height:160},{width:360,height:900}];"
+                f"place(rows,{area},{x},{y},18);rows;")
+            self.assertFalse(value.isError(), value.toString())
+            return value.toVariant()
+        rows=place(.56,0)
+        self.assertEqual((rows[0]['x'],rows[0]['y']),(1075,8))
+        self.assertEqual(rows[1]['y'],126)
+        self.assertFalse(rows[2]['visible'])
+        rows=place(1,1)
+        self.assertEqual((rows[0]['x'],rows[0]['y']),(1552,972))
+        self.assertEqual(rows[1]['y'],794)
+        rows=place(.56,0,"{x:-1280,y:40,width:1280,height:720}")
+        self.assertEqual((rows[0]['x'],rows[0]['y']),(-563,48))
+        self.assertTrue(rows[1]['visible'])
+
     def test_rapid_pause_and_resume_send_only_the_latest_intent_in_order(self):
         app = QGuiApplication.instance() or QGuiApplication([])
         js = QJSEngine()
@@ -299,6 +403,15 @@ if QT:
                 if not self.fail:
                     self.state.update(quiet=True, quietUntil=time.time()+3600)
                 out = "{}" if self.malformed else json.dumps({"ok": not self.fail, "state": self.state})
+                QTimer.singleShot(90, lambda: self.done.emit(ticket, out, 0, ""))
+            elif command[1] in ("notify-place", "notify-test", "notify-custom", "notify-beside"):
+                self.actions.append(command)
+                if not self.fail and command[1] == "notify-place":
+                    self.state["place"] = command[2]
+                if not self.fail and command[1] in ("notify-custom", "notify-beside"):
+                    x,y = command[2:4] if command[1] == "notify-custom" else (6000,80)
+                    self.state.update(place="custom", customX=int(x), customY=int(y))
+                out = json.dumps({"ok": not self.fail, "state": self.state})
                 QTimer.singleShot(90, lambda: self.done.emit(ticket, out, 0, ""))
             else:
                 QTimer.singleShot(1, lambda: self.done.emit(ticket, "{}", 0, ""))
@@ -391,6 +504,94 @@ class NotificationUI(unittest.TestCase):
         QMetaObject.invokeMethod(self.window, "loadNotifications"); QTest.qWait(30)
         self.assertFalse(self.item("doNotDisturb").property("checked"))
         self.assertEqual(self.item("doNotDisturb").property("detail"), "Notifications pop up as they come")
+
+    def test_placement_selection_waits_for_confirmation_and_preserves_choice_on_failure(self):
+        choices = self.item("notificationPlacement")
+        self.assertEqual(choices.property("current"), "taskbar")  # Old helper name "clock".
+        def choose(value):
+            name = "notificationRegion-taskbar" if value == "taskbar" else "notificationPosition-" + value
+            self.item(name).forceActiveFocus()
+            QTest.keyClick(self.window, Qt.Key_Space)
+        choose("notch")
+        self.assertEqual(choices.property("current"), "taskbar")
+        self.assertEqual(self.window.property("notifyBusy"), "notify-place notch")
+        QTest.qWait(130)
+        self.assertEqual(choices.property("current"), "notch")
+        self.helper.fail = True
+        choose("taskbar"); QTest.qWait(130)
+        self.assertEqual(choices.property("current"), "notch")
+        self.assertTrue(self.window.property("notifyFailed"))
+        self.helper.fail = False
+        choose("taskbar"); QTest.qWait(130)
+        self.assertEqual(choices.property("current"), "taskbar")
+
+    def test_every_screen_position_is_keyboard_reachable_and_fits_narrow_settings(self):
+        picker = self.item("notificationPlacement")
+        for value in ("topleft", "notch", "topright", "bottomleft", "bottomcenter", "bottomright"):
+            button = self.item("notificationPosition-" + value)
+            button.forceActiveFocus()
+            QTest.keyClick(self.window, Qt.Key_Return); QTest.qWait(130)
+            self.assertEqual(picker.property("current"), value)
+            self.assertEqual(picker.property("nearNotch"), value in ("topleft", "notch", "topright"))
+        self.item("notificationFollowTaskbar").forceActiveFocus()
+        QTest.keyClick(self.window, Qt.Key_Space); QTest.qWait(130)
+        self.assertEqual(picker.property("current"), "taskbar")
+        for width in (1000, 480, 360):
+            self.window.setWidth(width); QTest.qWait(80)
+            screen = self.item("notificationScreenPreview")
+            for value in ("topleft", "notch", "topright", "bottomleft", "bottomcenter", "bottomright"):
+                button = self.item("notificationPosition-" + value)
+                self.assertGreaterEqual(button.x(), 0)
+                self.assertLessEqual(button.x()+button.width(), screen.width())
+                self.assertGreaterEqual(button.height(), 44)
+
+    def test_send_test_notification_pending_feedback_failure_and_quiet_mode(self):
+        button = self.item("sendTestNotification")
+        button.forceActiveFocus()
+        QTest.keyClick(self.window, Qt.Key_Space)
+        self.assertEqual(self.window.property("notifyBusy"), "notify-test")
+        self.assertEqual(button.property("text"), "Sending…")
+        QMetaObject.invokeMethod(button, "clicked")
+        self.assertEqual(len(self.helper.actions), 1)
+        QTest.qWait(130)
+        self.assertEqual(self.item("notificationTestMessage").property("text"), "Test notification sent")
+        self.assertEqual(self.item("notificationPlacement").property("current"), "taskbar")
+        self.helper.fail = True
+        QMetaObject.invokeMethod(button, "clicked"); QTest.qWait(130)
+        self.assertTrue(self.window.property("notifyFailed"))
+        self.assertIn("could not be sent", self.item("notificationTestMessage").property("text"))
+        self.helper.fail = False
+        self.helper.state["quiet"] = True
+        QMetaObject.invokeMethod(button, "clicked"); QTest.qWait(130)
+        self.assertFalse(self.window.property("notifyFailed"))
+        self.assertIn("Do not disturb is on", self.item("notificationTestMessage").property("text"))
+        self.assertTrue(self.helper.state["quiet"])
+
+    def test_free_placement_drags_keyboard_moves_saves_and_cancel_preserves(self):
+        QMetaObject.invokeMethod(self.item("notificationBesideNotch"), "clicked"); QTest.qWait(130)
+        self.assertEqual(self.item("notificationPlacement").property("current"), "custom")
+        QMetaObject.invokeMethod(self.item("moveNotificationPosition"), "clicked"); QTest.qWait(80)
+        overlay = self.window.findChild(QQuickWindow,"notificationPositionOverlay")
+        self.assertIsNotNone(overlay)
+        self.assertTrue(overlay.isVisible())
+        preview = overlay.findChild(QObject,"draggableNotificationPreview")
+        old_x, old_y = preview.property("x"), preview.property("y")
+        QTest.keyClick(overlay,Qt.Key_Down,Qt.ShiftModifier)
+        self.assertEqual(preview.property("y"),old_y+10)
+        start = QPoint(round(old_x+25),round(old_y+30))
+        QTest.mousePress(overlay,Qt.LeftButton,Qt.NoModifier,start)
+        QTest.mouseMove(overlay,start+QPoint(-40,40)); QTest.mouseMove(overlay,start+QPoint(-80,80))
+        QTest.mouseRelease(overlay,Qt.LeftButton,Qt.NoModifier,start+QPoint(-80,80))
+        self.assertLess(preview.property("x"),old_x)
+        QTest.keyClick(overlay,Qt.Key_Return); QTest.qWait(130)
+        self.assertFalse(overlay.isVisible())
+        saved = self.helper.state.copy()
+        self.assertGreater(saved["customY"],80)
+        QMetaObject.invokeMethod(self.item("moveNotificationPosition"), "clicked"); QTest.qWait(50)
+        QTest.keyClick(overlay,Qt.Key_Down)
+        QTest.keyClick(overlay,Qt.Key_Escape)
+        self.assertFalse(overlay.isVisible())
+        self.assertEqual(self.helper.state,saved)
 
     def test_tab_focus_reveals_controls_below_the_viewport(self):
         self.window.setHeight(540)

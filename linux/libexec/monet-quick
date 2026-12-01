@@ -130,7 +130,10 @@
     monet-quick layouts CODE[,CODE…]     the keyboard layouts, the first one first
     monet-quick notify                   Do Not Disturb's rules, popups and the apps that notify, as JSON
     monet-quick notify-rule mirrored|fullscreen|urgent on|off
-    monet-quick notify-place clock|topright|topcenter
+    monet-quick notify-place taskbar|notch|topleft|topright|bottomleft|bottomcenter|bottomright
+    monet-quick notify-test             send a temporary notification at the chosen position
+    monet-quick notify-custom X Y       save a screen-relative position (0–10000)
+    monet-quick notify-beside            place notifications beside the notch
     monet-quick notify-time 3|5|10       seconds a popup stays
     monet-quick notify-badge ID on|off   show an app’s numbered taskbar badge (hex ID)
     monet-quick notify-app ID on|off     an app's popups (ID as hex of its UTF-8)
@@ -3710,7 +3713,11 @@ def set_layouts(codes):
 # plasmanotifyrc, which Plasma's notification server watches: Do Not Disturb's rules,
 # where popups go and for how long, and each app that has sent one ([Applications]).
 
-POPUP_PLACES = {"clock": "CloseToWidget", "topright": "TopRight", "topcenter": "TopCenter"}
+# Old names remain aliases for saved scripts. Read back the descriptive names;
+# the underlying Plasma preference stays portable across desktop updates.
+POPUP_PLACES = {"taskbar": "CloseToWidget", "notch": "TopCenter", "topleft": "TopLeft", "topright": "TopRight",
+                "bottomleft": "BottomLeft", "bottomcenter": "BottomCenter", "bottomright": "BottomRight",
+                "clock": "CloseToWidget", "topcenter": "TopCenter"}
 POPUP_TIMES = (3, 5, 10)
 QUIET_RULES = {  # Monet's name: (group, key, inverted)
     "mirrored": ("DoNotDisturb", "WhenScreensMirrored", False),
@@ -3817,7 +3824,11 @@ def notify_state():
         state[name] = on != inverted
     state["mirrored"] = state["mirrored"] and kread("plasmanotifyrc", "DoNotDisturb", "WhenScreenSharing", "true") == "true"
     place = kread("plasmanotifyrc", "Notifications", "PopupPosition", "CloseToWidget")
-    state["place"] = next((k for k, v in POPUP_PLACES.items() if v == place), "clock")
+    state["place"] = next((k for k, v in POPUP_PLACES.items() if v == place), "taskbar")
+    custom = notification_coordinates(kread("plasmanotifyrc", "Notifications", "MonetPosition", ""))
+    state["customX"], state["customY"] = custom or (6000, 0)
+    if custom is not None:
+        state["place"] = "custom"
     try:
         state["time"] = round(int(kread("plasmanotifyrc", "Notifications", "PopupTimeout", "5000")) / 1000)
     except ValueError:
@@ -3840,9 +3851,49 @@ def notify_state():
     return state
 
 
+def notification_coordinates(value):
+    if re.fullmatch(r"[0-9]{1,5},[0-9]{1,5}", value):
+        point = tuple(map(int, value.split(",")))
+        if all(0 <= n <= 10000 for n in point):
+            return point
+    return None
+
+
+def notification_beside_notch():
+    # Read the actual notch panel, including its screen, width and offset.
+    # This is a one-shot placement shortcut, not an idle desktop polling loop.
+    script = '''(function(){
+for (const p of panels()) {
+ if (p.location !== "top" || !p.widgets("org.monet.notch").length) continue;
+ const s = screenGeometry(p.screen), length = p.length;
+ let left = (s.width - length) / 2 + p.offset;
+ if (p.alignment === "left") left = p.offset;
+ else if (p.alignment === "right") left = s.width - length - p.offset;
+ print(JSON.stringify({width:s.width,height:s.height,right:left+length})); return;
+}
+print("null");
+})()'''
+    result = busjson("--user", "call", "org.kde.plasmashell", "/PlasmaShell",
+                     "org.kde.PlasmaShell", "evaluateScript", "s", script)
+    try:
+        area = json.loads(result[0])
+        width, height, right = (float(area[k]) for k in ("width", "height", "right"))
+        if not (width > 0 and height > 0 and 0 <= right <= width):
+            return None
+        return (min(10000, round((right + 12) / width * 10000)), min(10000, round(8 / height * 10000)))
+    except (ValueError, TypeError, KeyError, IndexError, OverflowError):
+        return None
+
+
 def change_notifications(command, args):
     """Return verified settings, including a partial result if one write was refused."""
     writes = []
+    if command == "notify-test" and not args:
+        sent = run("notify-send", "--app-name=Monet", "--icon=monet",
+                   "--hint=string:desktop-entry:monet-settings", "--hint=boolean:transient:true",
+                   "--urgency=normal", tr("Test notification"),
+                   tr("This is where your notifications appear.")) is not None
+        return {"ok": sent, "state": notify_state()}
     if command == "quiet" and len(args) == 1:
         result = set_quiet(args[0])
         return {"ok": result["ok"], "state": notify_state()}
@@ -3854,6 +3905,13 @@ def change_notifications(command, args):
             writes.append(("DoNotDisturb", "WhenScreenSharing", value))
     elif command == "notify-place" and len(args) == 1 and args[0] in POPUP_PLACES:
         writes.append(("Notifications", "PopupPosition", POPUP_PLACES[args[0]]))
+        writes.append(("Notifications", "MonetPosition", ""))
+    elif command == "notify-custom" and len(args) == 2 and notification_coordinates(",".join(args)) is not None:
+        writes.append(("Notifications", "MonetPosition", ",".join(str(int(v)) for v in args)))
+    elif command == "notify-beside" and not args:
+        point = notification_beside_notch()
+        if point is not None:
+            writes.append(("Notifications", "MonetPosition", ",".join(map(str, point))))
     elif command == "notify-time" and len(args) == 1 and args[0].isdigit() and int(args[0]) in POPUP_TIMES:
         writes.append(("Notifications", "PopupTimeout", str(int(args[0]) * 1000)))
     elif command in ("notify-app", "notify-badge") and len(args) == 2 and re.fullmatch(r"(?:[0-9a-f]{2})+", args[0]) and args[1] in ("on", "off"):
@@ -8641,33 +8699,69 @@ def notch_package():
     return str(package)
 
 
+def notch_shortcut_catalog():
+    folder = Path(DATADIR) / "monet/utilities"
+    sys.path.insert(0, str(folder))
+    try:
+        from actions import notch_shortcuts
+        return notch_shortcuts()
+    finally:
+        sys.path.pop(0)
+
+
+def enable_notch_shortcuts(catalog, keys):
+    """An explicit new shortcut also enables its hidden tool, without resetting others."""
+    actions = {key for row in catalog if row['key'] in keys for key in row['enables']}
+    if not actions:
+        return
+    from PySide6.QtCore import QSettings
+    prefs = QSettings('Monet', 'Utilities')
+    try:
+        hidden = json.loads(prefs.value('hidden', '[]'))
+    except (ValueError, TypeError):
+        return
+    if not isinstance(hidden, list):
+        return
+    shown = [key for key in hidden if key not in actions]
+    if shown != hidden:
+        prefs.setValue('hidden', json.dumps(shown)); prefs.sync()
+        if prefs.status() != QSettings.NoError:
+            raise OSError('Could not enable the shortcut tool')
+        run('busctl', '--user', 'call', 'org.monet.Utilities', '/Utilities', 'org.monet.Utilities', 'ReloadTools')
+
+
 def panel_notch(ident, choice=None):
     modes = {None, "compact", "wide", "off", "add", "hello"}
     if not re.fullmatch(r"[0-9]{1,10}", str(ident)) or (choice not in modes and
-            not re.fullmatch(r"(levels|companion|alerts|previews|gestures|awake|countdown|hoverControls|autoHide|combined|openActivity)-(on|off)|companion-[a-z]{1,10}-[a-z]{1,12}|"
+            not re.fullmatch(r"(levels|companion|alerts|previews|notificationBadge|closedClock|headerClock|gestures|awake|countdown|hoverControls|autoHide|combined|openActivity)-(on|off)|companion-[a-z]{1,10}-[a-z]{1,12}|"
                              r"tab-(music|activity|time|calendar|notes|camera|clipboard|tools|agents|notifications)-(show|hide|earlier|later)|"
-                             r"(expandedWidth|toolHeight)-[0-9]{3}|size-[0-9]{3}-[0-9]{3}|rail-(left|right)-[a-z,]{1,64}|reopen-(sections|last)|tabs-[a-z,]{1,128}", choice)):
+                             r"page-[a-z-]{1,48}-(show|hide|earlier|later)|pages-[a-z,-]{1,1024}|"
+                             r"(expandedWidth|toolHeight)-[0-9]{3}|size-[0-9]{3}-[0-9]{3}|rail-(left|right)-[a-z,-]{1,192}|reopen-(sections|last)|tabs-[a-z,]{1,128}", choice)):
         return {"ok": False}
     try:
         script = (Path(DATADIR) / "monet/panel-notch.js").read_text(encoding="utf-8")
-    except OSError:
+        shortcuts = notch_shortcut_catalog()
+    except (OSError, ImportError):
         return {"ok": False}
     try:
         package = notch_package() if choice in ("add", "compact", "wide") else "org.monet.notch"
     except OSError:
         return {"ok": False}
     script = script.replace('MONET_NOTCH_PACKAGE', json.dumps(package))
+    script = script.replace('MONET_NOTCH_SHORTCUTS', json.dumps(shortcuts))
     script = script.replace('MONET_PANEL_ID', str(int(ident))).replace('MONET_NOTCH_CHOICE', json.dumps(choice))
     result = busjson("--user", "call", "org.kde.plasmashell", "/PlasmaShell",
                      "org.kde.PlasmaShell", "evaluateScript", "s", script)
     try:
         state = json.loads(result[0])
         if state.get("ok") and state.get("mode") in ("compact", "wide", "off"):
+            enable_notch_shortcuts(shortcuts, state.pop('addedShortcuts', []))
+            state['shortcuts'] = shortcuts
             owner = state.pop("removedWidget", None)
             if choice == "off" and type(owner) is int and 0 < owner <= 4294967295:
                 notch_focus(None, str(owner), removed=True)
             return state
-    except (AttributeError, IndexError, TypeError, ValueError):
+    except (AttributeError, IndexError, TypeError, ValueError, OSError):
         pass
     return {"ok": False}
 
@@ -11504,7 +11598,7 @@ def main(argv):
         set_layouts(args[0].split(","))
     elif cmd == "notify":
         emit(notify_state())
-    elif cmd in ("notify-rule", "notify-place", "notify-time", "notify-app", "notify-badge"):
+    elif cmd in ("notify-rule", "notify-place", "notify-time", "notify-app", "notify-badge", "notify-test", "notify-custom", "notify-beside"):
         emit(change_notifications(cmd, args))
     elif cmd == "access":
         emit(access_state())

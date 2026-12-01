@@ -21,7 +21,8 @@ class RouteCard(QPushButton):
         heading = label(title+'  ›'); font=heading.font(); font.setBold(True); heading.setFont(font)
         for child in (heading,label(detail,True)):
             child.setAttribute(Qt.WA_TransparentForMouseEvents); box.addWidget(child)
-        self.clicked.connect(callback)
+        # clicked(bool) must not replace the route captured by the callback.
+        self.clicked.connect(lambda _checked=False: callback())
 
     def sizeHint(self):return self.layout().sizeHint()
     def minimumSizeHint(self):return self.layout().minimumSize()

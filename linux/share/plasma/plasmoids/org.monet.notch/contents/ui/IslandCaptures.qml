@@ -36,7 +36,7 @@ ColumnLayout {
     }
     Loader {
         id: copies
-        active: page.showCopied; visible: active && !!item?.count
+        active: page.showCopied && page.filter !== 2; visible: active && !!item?.count
         Layout.fillWidth: true
         source: "CopiedCaptures.qml"
     }
@@ -46,7 +46,7 @@ ColumnLayout {
             model: [i18n("All"), i18n("Images"), i18n("Videos")]
             IslandButton { required property int index; required property string modelData
                 caption: true; text: modelData; checked: page.filter === index
-                visible: index === 0 || (index === 1 ? page.images : page.videos)
+                visible: index === 0 || (index === 1 ? page.images || page.showCopied : page.videos)
                 onClicked: page.filter = index }
         }
         Item { Layout.fillWidth: true }

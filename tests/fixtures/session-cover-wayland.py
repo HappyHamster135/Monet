@@ -14,7 +14,8 @@ if len(sys.argv)==3:
         directory=Path(env['HOME']).parent;kwin=directory/'kwin_wayland'
         shutil.copyfile(shutil.which('kwin_wayland'),kwin);kwin.chmod(0o700)
         env.update(QT_QPA_PLATFORM='wayland',XDG_SESSION_TYPE='wayland',XDG_CURRENT_DESKTOP='KDE',WAYLAND_DISPLAY='monet-cover-test',PLASMA_SESSION_GUI_TEST='1',PLASMA_DEFAULT_SHELL='org.kde.plasma.desktop',QT_FORCE_STDERR_LOGGING='1',QT_QPA_PLATFORMTHEME='kde',QT_LOGGING_RULES='qml.debug=true')
-        env.pop('KWIN_COMPOSE',None)
+        env.update(KWIN_COMPOSE='O2', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2')
+        env.pop('QT_QUICK_BACKEND', None)
         script=directory/'run.sh';script.write_text('#!/bin/sh\nexec '+shlex.join([sys.executable,__file__,str(binary),str(out),'child'])+'\n');script.chmod(0o700)
         with (out/'kwin.log').open('w') as log:
             p=subprocess.Popen([str(kwin),'--virtual','--width','1280','--height','800','--socket','monet-cover-test','--no-lockscreen','--no-global-shortcuts','--no-kactivities','--exit-with-session',str(script)],env=env,stdout=log,stderr=log,start_new_session=True)
@@ -34,13 +35,15 @@ else:
     mode=os.environ.get('MONET_COVER_ACTION','restart');assert mode in ['restart','shutdown']
     probe='''
  property int tick: 0
- function fixtureState() { return {leaving:handoffStarted,interactive:monetInteractionRequired,windows:windowState()} }
+ function fixtureState() { return {leaving:handoffStarted,interactive:monetInteractionRequired,blocked:needsInteraction,windows:windowState()} }
+ onNeedsInteractionChanged: console.log("COVER_STATE",JSON.stringify(fixtureState()))
  onMonetInteractionRequiredChanged: console.log("COVER_STATE",JSON.stringify(fixtureState()))
  Timer { interval:100; running:true; repeat:true; onTriggered: {
   if (page.status !== Loader.Ready || !page.item) return;
   host.tick++;
   if (host.tick === 5) console.log("COVER_READY",JSON.stringify(host.fixtureState()));
   if (host.tick === 16) page.item.leave(() => page.item.rebootRequested(), "Restarting…");
+  if (host.tick === 75 && host.needsInteraction) host.applicationReview = true;
   if (host.tick === 24) {
    console.log("COVER_LEAVING",JSON.stringify(host.fixtureState()));
    host.grabToImage(result => result.saveToFile(SNAPSHOT));
@@ -84,17 +87,19 @@ else:
             assert initial['leaving'] and not initial['interactive'] and initial['windows'],initial
             covered_pixel=screenshot('covered-desktop');assert covered_pixel!='#d700a0',covered_pixel
             prompt=window('Unsaved work prompt')
+            wait(lambda:states() and states()[-1]['blocked'])
+            assert not states()[-1]['interactive'], states()
+            assert screenshot('blocked-cover') == covered_pixel
             wait(lambda:states() and states()[-1]['interactive'])
             time.sleep(.25)
             prompt_pixel=screenshot('revealed-save-prompt');assert prompt_pixel=='#d700a0',prompt_pixel
             stop(prompt);prompt=None
-            wait(lambda:states() and not states()[-1]['interactive'])
-            time.sleep(.25)
-            restored_pixel=screenshot('restored-cover');assert restored_pixel==covered_pixel,(restored_pixel,covered_pixel)
+            wait(lambda:states() and not states()[-1]['blocked'])
+            restored_pixel=screenshot('review-desktop')
             stop(server);server=None
             assert process.wait(timeout=5)==0
             assert not any(error in logs() for error in ['TypeError:','ReferenceError:','Unable to assign','No such method']),logs()
-            result=dict(passed=True,mode=mode,native_layer_shell=True,existing_app_covered=True,new_native_prompt_revealed=True,cover_restored_after_prompt=True,cancellation_exits=True,actual_power_actions=0,rendered_pixels=dict(covered=covered_pixel,prompt=prompt_pixel,restored=restored_pixel),initial=initial,states=states())
+            result=dict(passed=True,mode=mode,native_layer_shell=True,existing_app_covered=True,browser_prompt_does_not_uncover_desktop=True,explicit_review_reveals_prompt=True,cancellation_exits=True,actual_power_actions=0,rendered_pixels=dict(covered=covered_pixel,prompt=prompt_pixel,restored=restored_pixel),initial=initial,states=states())
             (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
     finally:
         for p in [process,server,prompt,app]:

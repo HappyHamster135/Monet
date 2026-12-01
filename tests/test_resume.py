@@ -88,6 +88,21 @@ URL=file:///home/j/already-closed.txt
         saved["rect"]["x"] = float("nan")
         self.assertIsNone(r.placed_rect(saved, area))
 
+    def test_browser_frames_match_by_identity_not_creation_order(self):
+        a, b = "a" * 64, "b" * 64
+        old = [{"id": "old-a", "browserIdentity": a, "rect": {"x": 1}},
+               {"id": "old-b", "browserIdentity": b, "rect": {"x": 2}}]
+        new = [{"id": "new-b", "browserIdentity": b}, {"id": "new-a", "browserIdentity": a}]
+        self.assertEqual(r.browser_window_matches(old, new, 2), {"old-a": "new-a", "old-b": "new-b"})
+        self.assertEqual(r.browser_window_matches(old, new[:1], 1), {})
+        self.assertEqual(r.browser_window_matches(old, new, 1), {})  # A private window was also open.
+        self.assertEqual(r.browser_window_matches(old, [new[0], dict(new[1], browserIdentity=b)], 2), {})
+
+    def test_browser_snapshot_does_not_persist_tab_titles(self):
+        result = r.resolve_window_classes([{"app": r.BROWSER, "browserTitle": "An active tab — Zen"}])[0]
+        self.assertNotIn("browserTitle", result)
+        self.assertRegex(result["browserIdentity"], r"^[0-9a-f]{64}$")
+
     def test_geometry_never_applies_to_preexisting_windows(self):
         old = {"app": "a.desktop", "role": "", "rect": {}}
         current = [{"app": "a.desktop", "role": "", "id": "already-open"}]

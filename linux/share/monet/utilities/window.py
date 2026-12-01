@@ -1023,6 +1023,7 @@ class Receiver(QObject):
         super().__init__()
         self.window = window
         self.notch_tools = None
+        self.notch_preview = None
 
         self.idle = QTimer(self)
         self.idle.setSingleShot(True)
@@ -1038,6 +1039,9 @@ class Receiver(QObject):
         return self.notch_tools.handle(payload)
 
     def release_if_unused(self):
+        if self.notch_preview and self.notch_preview.session:
+            self.idle.start()
+            return
         if self.notch_tools and self.notch_tools.busy():
             self.idle.start()
             return
@@ -1138,6 +1142,14 @@ class Receiver(QObject):
         if isinstance(args, list) and len(args) <= 101 and all(isinstance(a, str) for a in args):
             self.window.Open(args)
 
+    @Slot()
+    def ReloadTools(self):
+        # A layout helper may have enabled a newly selected shortcut. Emit from
+        # the service owner so the shell receives the change without polling.
+        self.window.settings.sync()
+        self.window.favorites, self.window.hidden = preferences(self.window.settings)
+        QDBusConnection.sessionBus().send(QDBusMessage.createSignal('/Utilities', SERVICE, 'ToolVisibilityChanged'))
+
 class NotchPage(QDBusVirtualObject):
     """Private, on-demand views for the desktop shell."""
     shell = "org.kde.plasmashell"
@@ -1232,6 +1244,11 @@ def main(argv, helpers):
         window.shelfChanged.connect(shelf.changed)
         if not bus.registerVirtualObject(pads.path, pads) or not bus.registerVirtualObject(shelf.path, shelf):
             return 1
+        from notch_live_preview import NotchLivePreview
+        receiver.notch_preview = NotchLivePreview(bus,receiver)
+        if not bus.registerVirtualObject('/NotchPreview',receiver.notch_preview):
+            return 1
+        app.aboutToQuit.connect(receiver.notch_preview.stop)
         from session_feed import NotchSession
         sessions = NotchSession(bus, receiver)
         if not bus.registerVirtualObject(sessions.path, sessions):

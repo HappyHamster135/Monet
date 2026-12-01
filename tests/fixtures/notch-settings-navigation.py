@@ -15,10 +15,11 @@ sys.path.insert(0, str(ROOT))
 
 def client():
     sys.path.insert(0, str(ROOT/'linux/share/monet/utilities'))
-    from PySide6.QtCore import QEvent, QObject, QSettings, Qt
+    from PySide6.QtCore import QEvent, QObject, QPointF, QSettings, Qt
     from PySide6.QtGui import QColor, QKeySequence, QPalette
     from PySide6.QtQuick import QSGRendererInterface
     from PySide6.QtQuickWidgets import QQuickWidget
+    from PySide6.QtQml import QQmlExpression
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QToolButton
     from notch_settings import NotchSettingsWindow
@@ -47,13 +48,50 @@ def client():
         return r.kwin_script('reply(workspace.stackingOrder.filter(w=>w.caption==="Monet tab stability fixture")'
                              '.map(w=>({id:String(w.internalId),rect:rect(w.frameGeometry)})));')
 
+    from actions import notch_shortcuts
     requests = []
+    state = dict(ok=True, mode='compact', layout={}, options={}, shortcuts=notch_shortcuts(), tabs=['music','activity','time','clipboard'])
 
     def worker(args, done, *unused, **kwargs):
         requests.append(args[1:])
         assert args[1] in ('notch-screens', 'panel-notch'), args
+        if len(args) > 3 and args[3].startswith('tabs-'):
+            state['tabs'] = args[3][5:].split(',')
+        if len(args) > 3 and args[3].startswith('rail-'):
+            _, side, value = args[3].split('-', 2)
+            state['layout'][side+'Rail'] = value
         done(json.dumps([dict(id=93, screen=0)] if args[1] == 'notch-screens' else
-                        dict(ok=True, mode='compact', layout={}, options={}, tabs=[])))
+                        state))
+
+    def control(name):
+        quick = window.layout_view
+        expression = QQmlExpression(quick.rootContext(), quick.quickWindow(), '''
+            (function() {
+                const pending = [contentItem];
+                while (pending.length) {
+                    const item = pending.pop();
+                    if (item.objectName === %s) return item;
+                    for (const child of item.children) pending.push(child);
+                }
+                return null;
+            })()
+        ''' % json.dumps(name))
+        item, _ = expression.evaluate()
+        assert not expression.hasError(), expression.error().toString()
+        assert item is not None, name
+        return item
+
+    def center(name):
+        item = control(name)
+        if name.startswith('notchShortcut-'):
+            exp=QQmlExpression(window.layout_view.rootContext(),item,'(function(){let p=parent;while(p){if(p.contentY!==undefined && p.contentItem){const y=mapToItem(p.contentItem,0,0).y;p.contentY=Math.max(0,Math.min(p.contentHeight-p.height,y-p.height/2));break;}p=p.parent;}})()')
+            exp.evaluate();assert not exp.hasError(),exp.error().toString();QTest.qWait(30)
+        return item.mapToScene(QPointF(item.width()/2,item.height()/2)).toPoint()
+
+    def capture(name):
+        if folder := os.environ.get('MONET_NOTCH_SETTINGS_ARTIFACTS'):
+            path = Path(folder); path.mkdir(parents=True, exist_ok=True)
+            window.layout_view.grabFramebuffer().save(str(path/(name+'.png')))
 
     watch = SurfaceWatch()
     try:
@@ -65,6 +103,12 @@ def client():
             window.windowHandle().installEventFilter(watch)
             first = snapshot()
             assert len(first) == 1, first
+            # The first click on an Overview card must navigate without
+            # accidentally passing clicked(bool) as the destination route.
+            QTest.mouseClick(window.pages['overview'].cards[0], Qt.LeftButton)
+            QTest.qWait(250)
+            assert window.navigation.currentItem().data(Qt.UserRole) == 'layout'
+            assert snapshot() == first and watch.events == []
             for route in ('radial', 'layout', 'content', 'activity', 'behavior', 'overview', 'layout'):
                 item = next(window.navigation.item(i) for i in range(window.navigation.count())
                             if window.navigation.item(i).data(Qt.UserRole) == route)
@@ -82,6 +126,28 @@ def client():
                     assert window.bridge.page == ('layout', 'content', 'activity', 'behavior').index(route)
                     assert page.quickWindow().rendererInterface().graphicsApi() == QSGRendererInterface.OpenGL
             assert requests == [['notch-screens'], ['panel-notch', '93']], requests
+
+            window.select_route('content'); QTest.qWait(100)
+            quick = window.layout_view
+            start,end = center('notchGrip-music'),center('notchGrip-time')
+            end.setY(end.y()+8)
+            QTest.mousePress(quick,Qt.LeftButton,pos=start)
+            for step in range(1,11): QTest.mouseMove(quick,start+(end-start)*step/10,20)
+            assert control('notchPageDragArea').property('moving')
+            capture('page-drag')
+            QTest.mouseRelease(quick,Qt.LeftButton,pos=end); QTest.qWait(230)
+            assert state['tabs'] == ['activity','time','music','clipboard'], requests
+            window.select_route('layout'); QTest.qWait(100)
+            QTest.mouseClick(quick,Qt.LeftButton,pos=center('notchShortcut-0')); QTest.qWait(80)
+            control('notchShortcutCategory').setProperty('currentIndex',2); QTest.qWait(30)
+            capture('shortcut-chooser')
+            QTest.mouseClick(quick,Qt.LeftButton,pos=center('notchPickShortcut-clipboard')); QTest.qWait(80)
+            assert state['layout']['leftRail'] == 'clipboard', requests
+            assert snapshot() == first and watch.events == []
+            window.select_route('content'); QTest.qWait(100)
+            for key in ('music','clipboard','calendar','controls','captures','tool-snippets'):
+                control('notchVisualEditor').setProperty('selected',key); QTest.qWait(50)
+                capture('preview-'+key)
 
             # GPU composition must not punch transparent holes through the
             # paper between cards, including after a live appearance change.

@@ -2983,8 +2983,12 @@ class MonetSettings(unittest.TestCase):
                    for found in re.findall(r"options: (\[\[\d+, i18n.*)", qml)]
         self.assertIn(sorted(helper.BUTTON_ACTIONS), [sorted(o) for o in offered])
         self.assertIn(sorted(helper.LID_ACTIONS), [sorted(o) for o in offered])
-        places = re.search(r'options: (\[\["clock".*)', qml).group(1)
-        self.assertEqual(set(re.findall(r'\["(\w+)", i18n', places)), set(helper.POPUP_PLACES))
+        picker = (ROOT / 'linux/share/monet/settings-app/NotificationPlacement.qml').read_text()
+        places = re.search(r'model: (\["topleft".*)', picker).group(1)
+        offered_places = set(re.findall(r'"(\w+)"', places)) | {'taskbar'}
+        self.assertEqual(offered_places, set(helper.POPUP_PLACES) - {'clock', 'topcenter'})
+        self.assertEqual(helper.POPUP_PLACES['clock'], helper.POPUP_PLACES['taskbar'])
+        self.assertEqual(helper.POPUP_PLACES['topcenter'], helper.POPUP_PLACES['notch'])
         self.assertIn("[3, 5, 10].map(", qml)
         self.assertEqual(helper.POPUP_TIMES, (3, 5, 10))
 

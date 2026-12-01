@@ -1,5 +1,6 @@
 """Exercise compact secondary pages with native KDE controls and isolated data."""
 from pathlib import Path
+import os
 import tempfile
 import shutil
 import unittest
@@ -126,6 +127,54 @@ class RemainingPages(unittest.TestCase):
         QTest.qWait(100)
         self.item(root, 'notchClipboardRow-0').copy()
         self.assertTrue(root.property('hidden'))
+
+    def test_clipboard_filters_images_and_files_and_fits_three_text_cards(self):
+        view, root = self.scene('''ListModel {
+            id: fixture
+            property bool starredOnly: false
+            property string copied: ""
+            function moveToTop(uuid) { copied = uuid }
+            ListElement { uuid: "one"; display: "First copied text"; type: 2; starred: false; decoration: "" }
+            ListElement { uuid: "image"; display: "Copied picture"; type: 4; starred: false; decoration: "" }
+            ListElement { uuid: "two"; display: "Second copy with a long sentence that wraps across multiple lines."; type: 2; starred: true; decoration: "" }
+            ListElement { uuid: "files"; display: "file:///tmp/picture.png"; type: 8; starred: false; decoration: "" }
+            ListElement { uuid: "three"; display: "Third copied text"; type: 2; starred: false; decoration: "" }
+        }
+        property alias copied: fixture.copied
+        property alias total: fixture.count
+        Monet.IslandClipboardHistory { anchors.fill: parent; historyModel: fixture }
+        ''', 288)
+        entries = self.item(root,'notchClipboardEntries')
+        self.assertEqual(entries.property('count'),3)
+        self.assertEqual(root.property('total'),5, 'Filtering must not delete copied images')
+        row = self.item(root,'notchClipboardRow-2')
+        self.assertLessEqual(row.y()+row.height(), entries.height())
+        self.assertNotIn('Text', [item.property('text') for item in row.findChildren(QObject) if item.property('text')])
+        if folder := os.environ.get('MONET_NOTCH_CLIPBOARD_ARTIFACTS'):
+            path = Path(folder); path.mkdir(parents=True, exist_ok=True)
+            view.grabWindow().save(str(path/'three-text-copies.png'))
+        self.click(view, row)
+        self.assertEqual(root.property('copied'),'three')
+        self.item(root,'notchClipboardSearch').setProperty('text','picture'); QTest.qWait(50)
+        self.assertEqual(entries.property('count'),0)
+
+    def test_recent_captures_keeps_copied_images_available(self):
+        view, root = self.scene('''ListModel {
+            id: fixture
+            property string copied: ""
+            function moveToTop(uuid) { copied = uuid }
+            Component.onCompleted: {
+                append({uuid:"text",type:2,decoration:"",imageSize:Qt.size(0,0)})
+                append({uuid:"image",type:4,decoration:"",imageSize:Qt.size(32,16)})
+                append({uuid:"file",type:8,decoration:"",imageSize:Qt.size(0,0)})
+            }
+        }
+        property alias copied: fixture.copied
+        Monet.CopiedCaptures { anchors.fill: parent; historyModel: fixture }
+        ''', 288)
+        self.assertEqual(self.item(root,'notchCopiedImages').property('count'),1)
+        self.click(view,self.item(root,'notchCopiedImage-image'))
+        self.assertEqual(root.property('copied'),'image')
 
     def test_media_timeline_spans_the_narrow_panel_with_long_track_labels(self):
         view, root = self.scene('''ListModel { id: fakeSources; property int currentIndex: 0 }

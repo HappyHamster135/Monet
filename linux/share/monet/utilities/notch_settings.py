@@ -39,9 +39,14 @@ def open_settings(owner, modules, page):
 
 class LayoutBridge(QObject):
     changed=Signal()
+    previewActiveChanged=Signal()
     pageRequested=Signal(int)
     def __init__(self,owner):
-        super().__init__(owner); self.owner=owner; self._state={};self._screens=[];self._busy=False;self._problem="";self._page=0;self.selected=0
+        super().__init__(owner); self.owner=owner; self._state={};self._screens=[];self._busy=False;self._problem="";self._page=0;self.selected=0;self._previewActive=False
+    previewActive=Property(bool,lambda self:self._previewActive,notify=previewActiveChanged)
+    def set_preview_active(self,active):
+        if self._previewActive != active:
+            self._previewActive=active;self.previewActiveChanged.emit()
     state=Property('QVariantMap',lambda self:self._state,notify=changed)
     screens=Property('QVariantList',lambda self:self._screens,notify=changed)
     busy=Property(bool,lambda self:self._busy,notify=changed)
@@ -349,6 +354,11 @@ class NotchSettingsWindow(QMainWindow):
         self.layout_view=QQuickWidget(self.stack)
         self.layout_view.setResizeMode(QQuickWidget.SizeRootObjectToView)
         self.layout_view.rootContext().setContextProperty('settingsBridge',self.bridge)
+        from notch_embedded_tools import EmbeddedTools, PreviewWords
+        self.preview_words=PreviewWords(self.layout_view)
+        self.layout_view.rootContext().setContextObject(self.preview_words)
+        self.embedded_tools=EmbeddedTools(self.layout_view,owner)
+        self.layout_view.rootContext().setContextProperty('notchEmbeddedTools',self.embedded_tools)
         self.stack.addWidget(self.layout_view)
         self.navigation.currentItemChanged.connect(self.selected);self.search.textChanged.connect(self.filter)
         self.bridge.pageRequested.connect(lambda index:self.select_route(['layout','content','activity','behavior'][index]))
@@ -392,8 +402,29 @@ class NotchSettingsWindow(QMainWindow):
             self.sidebar.setFixedWidth(242 if self.width()>=860 else 208)
             self.sidebar_title.setFont(heading_font(30 if self.width()>=860 else 25))
 
+    def update_preview_activity(self):
+        if hasattr(self,'bridge') and hasattr(self,'layout_view'):
+            handle=self.windowHandle()
+            self.bridge.set_preview_active(self.isVisible() and not self.isMinimized()
+                and (not handle or handle.isExposed())
+                and self.stack.currentWidget() is self.layout_view)
+
+    def eventFilter(self,watched,event):
+        if watched is self.windowHandle() and event.type() == QEvent.Expose:
+            QTimer.singleShot(0,self.update_preview_activity)
+        return super().eventFilter(watched,event)
+
+    def showEvent(self,event):
+        super().showEvent(event)
+        if self.windowHandle():self.windowHandle().installEventFilter(self)
+        self.update_preview_activity()
+
+    def hideEvent(self,event):
+        super().hideEvent(event);self.update_preview_activity()
+
     def changeEvent(self,event):
         super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange:self.update_preview_activity()
         if event.type() == QEvent.WindowStateChange and hasattr(self,'maximize_button'):
             text=tr('Restore') if self.isMaximized() else tr('Maximize')
             self.maximize_button.setAccessibleName(text);self.maximize_button.setToolTip(text)
@@ -465,6 +496,7 @@ class NotchSettingsWindow(QMainWindow):
             else:container=page
             self.containers[storage]=container;self.stack.addWidget(container)
         self.stack.setCurrentWidget(self.containers[storage])
+        self.update_preview_activity()
         if key in layout_pages:self.bridge.show_page(layout_pages.index(key))
         else:activate_tool_page(self.pages[storage])
     def busy(self):
