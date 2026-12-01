@@ -5,7 +5,7 @@ it. Some PCs need a firmware setting enabled to trust Linux boot media; see belo
 
 These instructions are for **Monet 0.9.9**. The release page has the USB
 maker, Monet Setup, and the Fedora fallback installer.
-[Monet 0.9.9 downloads](https://github.com/HappyHamster135/Monet/releases/tag/v0.9.9)
+[Monet 0.9.9 downloads](https://github.com/JonathanWenell/Monet/releases/tag/v0.9.9)
 
 You need:
 
@@ -371,11 +371,11 @@ install it once with bootc, with the number from the beta's release page (here
 beta 1 of 0.9.8-7):
 
 ```sh
-sudo bootc switch --enforce-container-sigpolicy ghcr.io/happyhamster135/monet:0.9.8-7-beta.1
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/jonathanwenell/monet:0.9.8-7-beta.1
 ```
 
 If `sudo bootc status` shows `monet-amd` (AMD or Intel graphics, or an older
-NVIDIA card), use `ghcr.io/happyhamster135/monet-amd:0.9.8-7-beta.1` instead.
+NVIDIA card), use `ghcr.io/jonathanwenell/monet-amd:0.9.8-7-beta.1` instead.
 Restart when it's done. From then on, Settings → Updates has the switch.
 
 To install a beta from a USB stick, download its `Monet-X-Setup.iso` from the
@@ -398,14 +398,14 @@ sudo bootc status
 ```
 
 Use the same repository shown in the current image. For an image named
-`ghcr.io/happyhamster135/monet`, run:
+`ghcr.io/jonathanwenell/monet`, run:
 
 ```sh
-sudo bootc switch --enforce-container-sigpolicy ghcr.io/happyhamster135/monet:latest
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/jonathanwenell/monet:latest
 ```
 
-If your current image uses `ghcr.io/happyhamster135/monet-amd`, use
-`ghcr.io/happyhamster135/monet-amd:latest` instead. Restart after the switch
+If your current image uses `ghcr.io/jonathanwenell/monet-amd`, use
+`ghcr.io/jonathanwenell/monet-amd:latest` instead. Restart after the switch
 succeeds. The previous deployment remains available in the boot menu.
 
 ### Going back after an update
@@ -474,6 +474,6 @@ The first time Windows starts from Monet, click **Yes** once to finish.
 ## Already using Bazzite?
 
 Download **Monet-0.9.8-7-Linux.tar.gz** and run `./monet-0.9.8-7-linux/install.sh`,
-or switch the whole system: `sudo bootc switch ghcr.io/happyhamster135/monet:latest`
+or switch the whole system: `sudo bootc switch ghcr.io/jonathanwenell/monet:latest`
 with an NVIDIA GTX 16 or RTX 20 series card or newer, or `monet-amd:latest` with
 AMD or Intel graphics or an older NVIDIA card.

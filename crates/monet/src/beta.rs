@@ -11,9 +11,10 @@ use serde_json::Value;
 
 /// Monet's own images, the only ones that have betas (signed with Monet's key:
 /// image/install-update-trust.py trusts it for both repositories, whatever the tag).
-pub const REPOSITORIES: [&str; 2] = ["ghcr.io/happyhamster135/monet", "ghcr.io/happyhamster135/monet-amd"];
+pub const REPOSITORIES: [&str; 2] = ["ghcr.io/jonathanwenell/monet", "ghcr.io/jonathanwenell/monet-amd"];
+const LEGACY_REPOSITORIES: [&str; 2] = ["ghcr.io/happyhamster135/monet", "ghcr.io/happyhamster135/monet-amd"];
 /// A beta's release page: its notes, and its USB sticks.
-pub const NOTES: &str = "https://github.com/HappyHamster135/Monet/releases/tag/v";
+pub const NOTES: &str = "https://github.com/JonathanWenell/Monet/releases/tag/v";
 
 /// A release's place in line, as Monet Bridge's ReleaseOrder: 0.9.8 < 0.9.8-5 < 0.9.9.
 pub fn release_order(version: &str) -> Option<[u64; 4]> {
@@ -80,7 +81,15 @@ pub struct Image {
 
 impl Image {
     pub fn official(&self) -> bool {
-        REPOSITORIES.contains(&self.repository.as_str())
+        REPOSITORIES.contains(&self.repository.as_str()) || LEGACY_REPOSITORIES.contains(&self.repository.as_str())
+    }
+
+    /// Account renames move registry packages without retaining the old URL.
+    /// Only these two exact historical repositories are mapped to the signer’s
+    /// current namespace; unrelated images retain their own update source.
+    pub fn update_repository(&self) -> &str {
+        LEGACY_REPOSITORIES.iter().position(|old| *old == self.repository)
+            .map_or(self.repository.as_str(), |index| REPOSITORIES[index])
     }
 
     /// The beta this is, when it's one of Monet's own.
@@ -205,31 +214,31 @@ mod tests {
             assert_eq!(Beta::parse(bad), None, "{bad}");
         }
         assert_eq!(Beta::parse("0.9.8-7-beta.3").unwrap().notes(),
-                   "https://github.com/HappyHamster135/Monet/releases/tag/v0.9.8-7-beta.3");
+                   "https://github.com/JonathanWenell/Monet/releases/tag/v0.9.8-7-beta.3");
     }
 
     #[test]
     fn reads_the_image_a_pc_follows() {
         for (reference, expected) in [
-            ("ostree-image-signed:docker://ghcr.io/happyhamster135/monet:latest", Some(("ghcr.io/happyhamster135/monet", "latest"))),
-            ("ostree-image-signed:docker://ghcr.io/happyhamster135/monet-amd:0.9.8-7-beta.1",
-             Some(("ghcr.io/happyhamster135/monet-amd", "0.9.8-7-beta.1"))),
-            ("ostree-unverified-registry:ghcr.io/happyhamster135/monet:latest", Some(("ghcr.io/happyhamster135/monet", "latest"))),
+            ("ostree-image-signed:docker://ghcr.io/jonathanwenell/monet:latest", Some(("ghcr.io/jonathanwenell/monet", "latest"))),
+            ("ostree-image-signed:docker://ghcr.io/jonathanwenell/monet-amd:0.9.8-7-beta.1",
+             Some(("ghcr.io/jonathanwenell/monet-amd", "0.9.8-7-beta.1"))),
+            ("ostree-unverified-registry:ghcr.io/jonathanwenell/monet:latest", Some(("ghcr.io/jonathanwenell/monet", "latest"))),
             ("ostree-unverified-image:registry:localhost:5000/x/monet:1", Some(("localhost:5000/x/monet", "1"))),
-            ("ostree-image-signed:docker://ghcr.io/happyhamster135/monet@sha256:abc", None),
+            ("ostree-image-signed:docker://ghcr.io/jonathanwenell/monet@sha256:abc", None),
             ("ostree-image-signed:docker://localhost:5000/monet", None),
             ("oci:/var/tmp/monet", None),
         ] {
             assert_eq!(parse_reference(reference), expected.map(|(r, t)| (r.to_string(), t.to_string())), "{reference}");
         }
         let status = serde_json::json!({"deployments": [
-            {"booted": true, "version": "0.9.8-6", "container-image-reference": "ostree-image-signed:docker://ghcr.io/happyhamster135/monet:latest"},
-            {"staged": true, "booted": false, "version": "0.9.8-7", "container-image-reference": "ostree-image-signed:docker://ghcr.io/happyhamster135/monet:0.9.8-7-beta.2"},
+            {"booted": true, "version": "0.9.8-6", "container-image-reference": "ostree-image-signed:docker://ghcr.io/jonathanwenell/monet:latest"},
+            {"staged": true, "booted": false, "version": "0.9.8-7", "container-image-reference": "ostree-image-signed:docker://ghcr.io/jonathanwenell/monet:0.9.8-7-beta.2"},
         ]});
         assert_eq!(next_image(&status), Some(image("0.9.8-7-beta.2", Some("0.9.8-7"))));
         let status = serde_json::json!({"deployments": [
-            {"booted": false, "container-image-reference": "ostree-image-signed:docker://ghcr.io/happyhamster135/monet:0.9.8-7-beta.1"},
-            {"booted": true, "container-image-reference": "ostree-image-signed:docker://ghcr.io/happyhamster135/monet:latest"},
+            {"booted": false, "container-image-reference": "ostree-image-signed:docker://ghcr.io/jonathanwenell/monet:0.9.8-7-beta.1"},
+            {"booted": true, "container-image-reference": "ostree-image-signed:docker://ghcr.io/jonathanwenell/monet:latest"},
         ]});
         assert_eq!(next_image(&status), Some(image("latest", None)));
         assert_eq!(next_image(&serde_json::json!({"deployments": [{"booted": true}]})), None);
@@ -242,6 +251,13 @@ mod tests {
         let other = Image { repository: "ghcr.io/someone/monet".into(), ..image("0.9.8-7-beta.1", None) };
         assert_eq!(other.beta(), None);
         assert!(!other.official());
+        assert_eq!(other.update_repository(), other.repository);
+        for (index, repository) in LEGACY_REPOSITORIES.iter().enumerate() {
+            let old = Image { repository: (*repository).into(), ..image("0.9.9-1-beta.1", None) };
+            assert!(old.official());
+            assert!(old.beta().is_some());
+            assert_eq!(old.update_repository(), REPOSITORIES[index]);
+        }
     }
 
     #[test]

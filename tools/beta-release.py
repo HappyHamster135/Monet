@@ -5,7 +5,7 @@ Pushing to the branch named beta (git push origin HEAD:beta) builds the version 
 and publishes it as that version's next beta, signed like a release:
 
     git tag and GitHub pre-release   v0.9.8-7-beta.1, "Monet 0.9.8-7 beta 1"
-    each image's own tag             ghcr.io/happyhamster135/monet:0.9.8-7-beta.1 (and monet-amd's)
+    each image's own tag             ghcr.io/jonathanwenell/monet:0.9.8-7-beta.1 (and monet-amd's)
     the images' :beta tag            moved to it once the whole beta is out
 
 :latest and the version's own tag never move for a beta, and an installed Monet gets one only

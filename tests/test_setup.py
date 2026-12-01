@@ -466,12 +466,12 @@ class Connections(unittest.TestCase):
 
 class DownloadServer(unittest.TestCase):
     """What skopeo says when Monet's download server (the image registry) can't send it."""
-    IMAGE = "ghcr.io/happyhamster135/monet:0.9.8-7"
+    IMAGE = "ghcr.io/jonathanwenell/monet:0.9.8-7"
     DIGEST = "sha256:" + "a" * 64
     MISSING = ('time="2026-11-16T10:41:20Z" level=fatal msg="Error parsing image name '
-               '\\"docker://ghcr.io/happyhamster135/monet@sha256:aaaa\\": reading manifest '
-               'sha256:aaaa in ghcr.io/happyhamster135/monet: manifest unknown"\n')
-    REFUSED = "FATA[0001] reading manifest sha256:aaaa in ghcr.io/happyhamster135/monet: unauthorized: authentication required\n"
+               '\\"docker://ghcr.io/jonathanwenell/monet@sha256:aaaa\\": reading manifest '
+               'sha256:aaaa in ghcr.io/jonathanwenell/monet: manifest unknown"\n')
+    REFUSED = "FATA[0001] reading manifest sha256:aaaa in ghcr.io/jonathanwenell/monet: unauthorized: authentication required\n"
     CERTIFICATE = ('FATA[0000] pinging container registry ghcr.io: Get "https://ghcr.io/v2/": '
                    'tls: failed to verify certificate: x509: certificate has expired or is not yet valid\n')
     UNREACHABLE = ('FATA[0030] pinging container registry ghcr.io: Get "https://ghcr.io/v2/": '
@@ -497,7 +497,7 @@ class DownloadServer(unittest.TestCase):
                 with self.subTest(reason=reason):
                     with mock.patch.object(trust, "registry_manifest", side_effect=self.failed(complaint)):
                         with self.assertRaisesRegex(install.Stop, reason):
-                            install.image_size(f"ghcr.io/happyhamster135/monet@{self.DIGEST}")
+                            install.image_size(f"ghcr.io/jonathanwenell/monet@{self.DIGEST}")
                     with self.assertRaisesRegex(install.Stop, reason):
                         self.copy(complaint)
             # No answer yet, or an answer that might be different next time: the retries go on.
@@ -511,8 +511,8 @@ class DownloadServer(unittest.TestCase):
                 self.copy("FATA[0412] writing blob: write /mnt/monet-top/download/oci/blobs/x: no space left on device\n")
             layers = json.dumps({"schemaVersion": 2, "layers": [{"size": 3 * GB}, {"size": 2 * GB}]}).encode()
             with mock.patch.object(trust, "registry_manifest", return_value=layers) as asked:
-                self.assertEqual(install.image_size(f"ghcr.io/happyhamster135/monet@{self.DIGEST}"), 5 * GB)
-            self.assertEqual(asked.call_args.args[0], f"ghcr.io/happyhamster135/monet@{self.DIGEST}")
+                self.assertEqual(install.image_size(f"ghcr.io/jonathanwenell/monet@{self.DIGEST}"), 5 * GB)
+            self.assertEqual(asked.call_args.args[0], f"ghcr.io/jonathanwenell/monet@{self.DIGEST}")
 
     def copy(self, complaint):
         clock = types.SimpleNamespace(now=0.0)
@@ -530,7 +530,7 @@ class DownloadServer(unittest.TestCase):
                 return self.returncode
 
         with mock.patch.object(install, "received", return_value=0), redirect_stdout(io.StringIO()):
-            return install.copy_once(f"ghcr.io/happyhamster135/monet@{self.DIGEST}", 5 * GB, 0,
+            return install.copy_once(f"ghcr.io/jonathanwenell/monet@{self.DIGEST}", 5 * GB, 0,
                                      popen=Failing, clock=fake_time)
 
     def test_the_server_is_asked_before_the_drive_is_touched(self):
@@ -552,7 +552,7 @@ class DownloadServer(unittest.TestCase):
                         prepare.reset_mock()
                         with self.assertRaises(SystemExit):
                             install.main(path)
-                        self.assertEqual(asked.call_args.args[0], f"ghcr.io/happyhamster135/monet@{self.DIGEST}")
+                        self.assertEqual(asked.call_args.args[0], f"ghcr.io/jonathanwenell/monet@{self.DIGEST}")
                         self.assertEqual(prepare.called, prepared)
                         self.assertIn(("nm-online", "-s", "-q", "-t", "60"), commands)
                         if not prepared:

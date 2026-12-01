@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const REPOSITORY: &str = "ghcr.io/happyhamster135/monet";
+const REPOSITORY: &str = "ghcr.io/jonathanwenell/monet";
 
 struct Fixture(PathBuf);
 
@@ -55,7 +55,7 @@ exit 90
 printf 'skopeo %s\n' "$*" >> "$FIXTURE_LOG"
 for last; do :; done
 image=${last#docker://}
-if [ "${image%:*}" = ghcr.io/happyhamster135/monet ] && [ -f "$FIXTURE_DIR/registry/${image##*:}" ]; then
+if [ "${image%:*}" = ghcr.io/jonathanwenell/monet ] && [ -f "$FIXTURE_DIR/registry/${image##*:}" ]; then
     exec cat "$FIXTURE_DIR/registry/${image##*:}"
 fi
 printf 'reading manifest %s: manifest unknown\n' "$image" >&2
@@ -124,6 +124,22 @@ exit 0
 }
 
 #[test]
+fn an_explicit_beta_install_from_the_former_namespace_keeps_signature_enforcement() {
+    let Some(fixture) = Fixture::new() else { return };
+    fixture.on("latest", "0.9.9");
+    let status_path = fixture.0.join("status.json");
+    let status = fs::read_to_string(&status_path).unwrap().replace("jonathanwenell", "happyhamster135");
+    fs::write(status_path, status).unwrap();
+    let tag = "0.9.9-1-beta.1";
+    fixture.publish("beta", &digest('b'), "0.9.9-1", &["beta", tag]);
+    fixture.publish(tag, &digest('b'), "0.9.9-1", &["beta", tag]);
+    let out = fixture.run(&["--beta", tag]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(fixture.log().contains(&format!("bootc switch --enforce-container-sigpolicy {REPOSITORY}:{tag}\n")));
+    assert!(!fixture.log().contains("ghcr.io/happyhamster135"));
+}
+
+#[test]
 fn a_beta_is_offered_installed_only_when_chosen_and_left_for_its_release() {
     let Some(fixture) = Fixture::new() else { return };
     let tags = ["latest", "0.9.8-6", "beta", "0.9.8-7-beta.1", "0.9.8-7-beta.2", "sha256-abc.sig"];
@@ -147,7 +163,7 @@ fn a_beta_is_offered_installed_only_when_chosen_and_left_for_its_release() {
     assert_eq!(found["beta"]["tag"], "0.9.8-7-beta.1");
     assert_eq!(found["beta"]["version"], "0.9.8-7");
     assert_eq!(found["beta"]["number"], 1);
-    assert_eq!(found["beta"]["notes"], "https://github.com/HappyHamster135/Monet/releases/tag/v0.9.8-7-beta.1");
+    assert_eq!(found["beta"]["notes"], "https://github.com/JonathanWenell/Monet/releases/tag/v0.9.8-7-beta.1");
     assert!(found["betaMessage"].is_null());
 
     // The daily update never brings it.

@@ -13,7 +13,8 @@ MEDIA = Path(__file__).resolve().parent.parent
 INSTALLED_MEDIA = Path("/usr/share/monet-setup")
 PINS = "IMAGE_DIGESTS.json"
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
-RELEASE_REPOSITORIES = {"ghcr.io/happyhamster135/monet", "ghcr.io/happyhamster135/monet-amd"}
+RELEASE_REPOSITORIES = {"ghcr.io/jonathanwenell/monet", "ghcr.io/jonathanwenell/monet-amd"}
+RELEASE_REPOSITORIES.update({"ghcr.io/happyhamster135/monet", "ghcr.io/happyhamster135/monet-amd"})
 
 
 def read_pins(path):

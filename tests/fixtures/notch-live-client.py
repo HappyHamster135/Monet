@@ -13,7 +13,7 @@ from tests.test_resume import r
 app=QApplication([])
 assert QDBusConnection.sessionBus().registerService('org.monet.NotchSettings')
 private=Path(os.environ['XDG_DATA_HOME'])/'monet-desktop-preview/notch/utilities'
-sys.path.insert(0,'/usr/share/monet/utilities');sys.path.insert(0,str(private))
+sys.path.insert(0,str(Path.home()/'system-share/monet/utilities'));sys.path.insert(0,str(private))
 from window import Window
 from notch_settings import NotchSettingsWindow
 owner=Window('/usr/libexec',defer_catalog=True)

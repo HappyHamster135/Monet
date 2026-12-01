@@ -1210,7 +1210,7 @@ fn went_back_digest() -> Option<String> {
 
 /// For a PC on a beta: the release it moves to, once that's the beta's version or newer.
 fn release_after_beta(image: &beta::Image, on: &beta::Beta) -> Res<Option<beta::Inspected>> {
-    let Some(latest) = inspect(&format!("{}:latest", image.repository), false)? else {
+    let Some(latest) = inspect(&format!("{}:latest", image.update_repository()), false)? else {
         return Ok(None);
     };
     Ok(beta::leaves_beta(on, &latest, went_back_digest().as_deref()).then_some(latest))
@@ -1221,13 +1221,13 @@ fn newest_beta(image: &beta::Image) -> Res<Option<beta::Beta>> {
     if !image.official() {
         return Ok(None);
     }
-    let Some(rolling) = inspect(&format!("{}:beta", image.repository), true)? else {
+    let Some(rolling) = inspect(&format!("{}:beta", image.update_repository()), true)? else {
         return Ok(None);
     };
     // One still being published has its own tag but isn't :beta yet: the one before is.
     let newer = beta::betas(&rolling.tags).into_iter().filter(|b| image.older_than(b, monet_core::VERSION));
     for candidate in newer.take(3) {
-        let found = inspect(&format!("{}:{}", image.repository, candidate.tag()), false)?;
+        let found = inspect(&format!("{}:{}", image.update_repository(), candidate.tag()), false)?;
         if found.is_some_and(|found| found.digest == rolling.digest) {
             return Ok(Some(candidate));
         }
@@ -1262,7 +1262,7 @@ fn helper_install_beta(wanted: Option<&str>) -> Res<()> {
         return Err("The beta on offer has changed. Check for updates again.".into());
     }
     progress(&format!("Downloading Monet {} beta {}…", offered.version, offered.number));
-    let output = switch_command(has("bootc"), &format!("{}:{}", image.repository, offered.tag()))
+    let output = switch_command(has("bootc"), &format!("{}:{}", image.update_repository(), offered.tag()))
         .output().map_err(|e| e.to_string())?;
     if !output.status.success() {
         return Err(update_error("The beta didn't install.", &output));
@@ -1417,10 +1417,8 @@ fn helper_update(check: bool, json: bool, beta: bool) -> Res<()> {
     let output = match followed_beta() {
         // On a beta: its release (or a newer one) once that's out. Until then the beta
         // stays, and only Install beta brings another.
-        Some((image, on)) => match release_after_beta(&image, &on)? {
-            Some(_) => Some(switch_command(bootc, &format!("{}:latest", image.repository)).output()),
-            None => None,
-        },
+        Some((image, on)) => release_after_beta(&image, &on)?
+            .map(|_| switch_command(bootc, &format!("{}:latest", image.update_repository())).output()),
         None => Some(if bootc {
             Command::new("bootc").arg("upgrade").env("LC_ALL", "C").output()
         } else {
@@ -1615,19 +1613,19 @@ mod tests {
 
     #[test]
     fn betas_and_their_releases_are_switched_to_with_the_signature_checked() {
-        let command = switch_command(true, "ghcr.io/happyhamster135/monet:0.9.8-7-beta.1");
+        let command = switch_command(true, "ghcr.io/jonathanwenell/monet:0.9.8-7-beta.1");
         assert_eq!(command.get_program(), "bootc");
         let args: Vec<_> = command.get_args().collect();
-        assert_eq!(args, ["switch", "--enforce-container-sigpolicy", "ghcr.io/happyhamster135/monet:0.9.8-7-beta.1"]);
-        let command = switch_command(false, "ghcr.io/happyhamster135/monet-amd:latest");
+        assert_eq!(args, ["switch", "--enforce-container-sigpolicy", "ghcr.io/jonathanwenell/monet:0.9.8-7-beta.1"]);
+        let command = switch_command(false, "ghcr.io/jonathanwenell/monet-amd:latest");
         assert_eq!(command.get_program(), "rpm-ostree");
         let args: Vec<_> = command.get_args().collect();
-        assert_eq!(args, ["rebase", "ostree-image-signed:docker://ghcr.io/happyhamster135/monet-amd:latest"]);
+        assert_eq!(args, ["rebase", "ostree-image-signed:docker://ghcr.io/jonathanwenell/monet-amd:latest"]);
     }
 
     #[test]
     fn reads_bootc_update_checks() {
-        let found = "Update available for: ostree-image-signed:docker://ghcr.io/happyhamster135/monet:latest\n  Version: 0.5.2\n  Digest: sha256:abc\n";
+        let found = "Update available for: ostree-image-signed:docker://ghcr.io/jonathanwenell/monet:latest\n  Version: 0.5.2\n  Digest: sha256:abc\n";
         assert_eq!(parse_bootc_check(found), Some((true, Some("0.5.2".to_string()))));
         assert_eq!(parse_bootc_check("Update available for: docker://x\n  Digest: sha256:abc\n"), Some((true, None)));
         assert_eq!(parse_bootc_check("No changes in: ostree-image-signed:docker://x\n"), Some((false, None)));

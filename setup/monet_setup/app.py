@@ -22,7 +22,7 @@ from .qt import (Property, QFontDatabase, QGuiApplication, QLocale, QObject, QPr
                  QTimer, QUrl, Signal, Slot)
 
 HERE = Path(__file__).resolve().parent.parent
-IMAGE = os.environ.get("MONET_IMAGE", "ghcr.io/happyhamster135/monet:latest")
+IMAGE = os.environ.get("MONET_IMAGE", "ghcr.io/jonathanwenell/monet:latest")
 STATE = Path(os.environ.get("MONET_SETUP_STATE", "/run/monet-setup/state.json"))
 DEMO = os.environ.get("MONET_SETUP_DEMO", "")
 

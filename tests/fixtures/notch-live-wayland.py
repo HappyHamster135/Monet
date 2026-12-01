@@ -15,7 +15,6 @@ from tools.test import private_session, private_plasmashell, stop
 
 def run(output, width=464, scale=1, motion=True, capture=False):
     output.mkdir(parents=True, exist_ok=True)
-    installed = Path.home()/'.local/share/plasma/plasmoids/org.monet.notch'
     with private_session() as env:
         env.update(KWIN_COMPOSE='O2', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='2',
                    QSG_RHI_BACKEND='opengl', QT_FORCE_STDERR_LOGGING='1')
@@ -37,12 +36,27 @@ def run(output, width=464, scale=1, motion=True, capture=False):
                 raise AssertionError(message + '\n' + logpath.read_text()[-4000:])
 
             try:
-                if installed.is_dir():
-                    shutil.copytree(installed, Path(env['XDG_DATA_HOME'])/'plasma/plasmoids/org.monet.notch',
+                # Assemble the installed package in this private home. CI has KDE,
+                # not an installed Monet image, and host overrides must not affect
+                # which revision this integration test actually exercises.
+                system_share = Path(env['HOME'])/'system-share'
+                source_share = ROOT/'linux/share'
+                for name in ('utilities','panel','widgets','monet_runtime'):
+                    shutil.copytree(source_share/'monet'/name,system_share/'monet'/name,
                                     ignore=shutil.ignore_patterns('*.qmlc','*.jsc','__pycache__'))
-                # The production installer stages source plus the installed shared components.
+                package = system_share/'plasma/plasmoids/org.monet.notch'
+                shutil.copytree(source_share/'plasma/plasmoids/org.monet.notch',package)
+                ui = package/'contents/ui'
+                shared = 'PanelInk.qml LayoutGuard.qml LayoutMath.js NoteLogic.js PanelFit.qml ClockFormat.qml TaskManagerAction.qml GlassSettings.qml SessionActivity.qml GraphicsPolicy.qml LaunchController.qml LaunchFeedback.qml FolderOpenController.qml ScrollInput.qml Month.qml DayNotes.qml NoteStore.qml NotesPopup.qml'.split()
+                for name in shared:
+                    shutil.copyfile(source_share/'monet/widgets'/name,ui/name)
+                for name in ('MixerModel.qml','VolumeMixer.qml'):
+                    shutil.copyfile(source_share/'monet/settings-app'/name,ui/name)
+                shutil.copyfile(source_share/'monet/panel/ResizeGrip.qml',ui/'ResizeGrip.qml')
+                # Use the production preview installer over that baseline.
                 stage = ('import runpy; m=runpy.run_path(' + repr(str(ROOT/'tools/install-desktop-preview.py'))
-                         + ',run_name="fixture"); m["apply"](m["notch_plan"]())')
+                         + ',run_name="fixture"); from pathlib import Path; m["apply"](m["notch_plan"](Path('
+                         + repr(str(system_share)) + ')))')
                 subprocess.run([sys.executable, '-c', stage], env=env, check=True, stdout=log, stderr=log, timeout=30)
                 data = Path(env['XDG_DATA_HOME'])
                 helper = data/'monet-desktop-preview/notch/utilities/player.py'

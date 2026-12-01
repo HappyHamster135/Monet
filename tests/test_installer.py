@@ -295,8 +295,8 @@ class DiskPlan(unittest.TestCase):
                 test_pinned, test_channel = pinned, channel
                 test_pinned_ref, test_channel_ref = pinned_ref, channel_ref
                 if outcome == "official":
-                    test_pinned = f"ghcr.io/happyhamster135/monet-amd@sha256:{digest}"
-                    test_channel = "ghcr.io/happyhamster135/monet-amd:latest"
+                    test_pinned = f"ghcr.io/jonathanwenell/monet-amd@sha256:{digest}"
+                    test_channel = "ghcr.io/jonathanwenell/monet-amd:latest"
                     test_pinned_ref = ns["container_ref"](test_pinned)
                     test_channel_ref = ns["container_ref"](test_channel)
                 other = deployment(unsigned + "registry.invalid/another:latest")
@@ -339,7 +339,7 @@ class DiskPlan(unittest.TestCase):
         ns = {"__name__": "fixture"}
         exec(compile(code.replace('"@UPDATE_TAG@"', '"0.9.8-7-beta.2"'), "post-install", "exec"), ns)
         digest = "a" * 64
-        pinned, channel = f"ghcr.io/happyhamster135/monet@sha256:{digest}", "ghcr.io/happyhamster135/monet:0.9.8-7-beta.2"
+        pinned, channel = f"ghcr.io/jonathanwenell/monet@sha256:{digest}", "ghcr.io/jonathanwenell/monet:0.9.8-7-beta.2"
         current = Mock()
         current.get_csum.return_value = "b" * 64
         origin = current.get_origin.return_value

@@ -59,7 +59,7 @@ class UpdateFeedback(unittest.TestCase):
 class Betas(unittest.TestCase):
     """Settings' side of betas: looked for only when asked, installed only by name."""
     BETA = {"version": "0.9.8-7", "number": 2, "tag": "0.9.8-7-beta.2",
-            "notes": "https://github.com/HappyHamster135/Monet/releases/tag/v0.9.8-7-beta.2"}
+            "notes": "https://github.com/JonathanWenell/Monet/releases/tag/v0.9.8-7-beta.2"}
 
     def setUp(self):
         self.helper = quick_helper()
@@ -104,7 +104,7 @@ class Betas(unittest.TestCase):
         self.assertEqual(reply, {"ok": True, "message": "Done. Restart your PC to use the beta.", "staged": True})
 
     def test_the_running_beta_is_read_from_its_image_tag(self):
-        signed = "ostree-image-signed:docker://ghcr.io/happyhamster135/"
+        signed = "ostree-image-signed:docker://ghcr.io/jonathanwenell/"
         for deployments, number in (
             ([{"booted": True, "container-image-reference": signed + "monet:0.9.8-7-beta.2"}], 2),
             ([{"booted": True, "container-image-reference": signed + "monet-amd:0.9.9-beta.12"}], 12),
@@ -131,7 +131,7 @@ class SavedBuilds(unittest.TestCase):
     def deployment(self, beta=0, **changes):
         tag = f"0.9.8-9-beta.{beta}" if beta else "latest"
         return dict(version="0.9.8-9", timestamp=1795517237,
-                    **{"container-image-reference": "ostree-image-signed:docker://ghcr.io/happyhamster135/monet:" + tag},
+                    **{"container-image-reference": "ostree-image-signed:docker://ghcr.io/jonathanwenell/monet:" + tag},
                     **changes)
 
     def test_rollback_keeps_the_previous_beta_number_and_skips_the_staged_system(self):
@@ -163,8 +163,8 @@ class SavedBuilds(unittest.TestCase):
         self.assertFalse(result["sameVersion"])
 
     def test_foreign_images_do_not_inherit_monets_beta_label(self):
-        for reference in ("ostree-image-signed:docker://ghcr.io/happyhamster135/monet-unrelated:0.9.8-9-beta.4",
-                          "ostree-image-signed:docker://example.com/happyhamster135/monet:0.9.8-9-beta.4"):
+        for reference in ("ostree-image-signed:docker://ghcr.io/jonathanwenell/monet-unrelated:0.9.8-9-beta.4",
+                          "ostree-image-signed:docker://example.com/jonathanwenell/monet:0.9.8-9-beta.4"):
             entry = self.deployment(booted=True)
             entry["container-image-reference"] = reference
             self.assertEqual(self.helper.running_beta([entry]), 0)

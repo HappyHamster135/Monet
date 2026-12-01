@@ -6,7 +6,7 @@ On commit `4738729`, Windows setup reused its initial disk scan when it found
 no BitLocker volumes. Its median runtime fell by **0.89 s** on the Linux-only
 VM. The complete pre-login service interval improved by 0.10 s, and the
 median time to type at the login screen **increased by 1.45 s**.
-[Boot journals, guest unit commands, screenshots and timings](https://github.com/HappyHamster135/Monet/actions/runs/45367436126)
+[Boot journals, guest unit commands, screenshots and timings](https://github.com/JonathanWenell/Monet/actions/runs/45367436126)
 
 | Median across four cold boots per configuration | Previous command | New command |
 | --- | ---: | ---: |
@@ -28,7 +28,7 @@ power-on time on the ThinkPad.
 The installed-command regression check covered Linux-only disks, ordinary NTFS,
 BitLocker, failed and malformed inventories, a new mapper after a partial
 unlock, and already-staged or installed Bridge states. The desktop suite
-reported 2,446 checks, 19 skips and zero failures. [Build and test results](https://github.com/HappyHamster135/Monet/actions/runs/45367434910)
+reported 2,446 checks, 19 skips and zero failures. [Build and test results](https://github.com/JonathanWenell/Monet/actions/runs/45367434910)
 
 ## 0.9.8-9 lighting-device discovery during boot — 24 November 2026
 
@@ -38,7 +38,7 @@ median cold boot. Two independent overlays used the same installed disk at
 boot. Both used one vCPU, 8 GiB and software graphics on the same KVM runner.
 The control ran first, with uncontrolled host page cache. Each of the nine
 normal boots recorded the visible login, a masked test keystroke and an active
-login service. [Boot journals, timings and screenshots](https://github.com/HappyHamster135/Monet/actions/runs/45356899018)
+login service. [Boot journals, timings and screenshots](https://github.com/JonathanWenell/Monet/actions/runs/45356899018)
 
 | Installed disk | Median visible login (s) | Accepted key, three boots (s) | Median accepted key (s) | Median device manager CPU after keypress (s) |
 | --- | ---: | --- | ---: | ---: |
@@ -59,7 +59,7 @@ this build remains unmeasured.
 
 The longest remaining measured stage on the VM was 10.65 s between switching
 to the installed system and starting the login manager. The desktop suite
-ran 2,446 checks with 19 skips and zero failures. [Build results](https://github.com/HappyHamster135/Monet/actions/runs/45356899161)
+ran 2,446 checks with 19 skips and zero failures. [Build results](https://github.com/JonathanWenell/Monet/actions/runs/45356899161)
 
 ## 0.9.8-9 input-device discovery during boot — 24 November 2026
 
@@ -68,7 +68,7 @@ normal boot with the new input rule. Two disposable overlays used the same
 installed 0.9.8-9 disk at `4938448`. The control restored the released udev rule
 after provisioning. Both ran on the same one-vCPU KVM runner with 8 GiB RAM
 and software graphics. The control ran first and host page cache was uncontrolled.
-The table excludes each overlay's provisioning boot. [Boot journals and login screenshots](https://github.com/HappyHamster135/Monet/actions/runs/45348630847)
+The table excludes each overlay's provisioning boot. [Boot journals and login screenshots](https://github.com/JonathanWenell/Monet/actions/runs/45348630847)
 
 | Normal cold boots | Visible login, three samples (s) | Median visible (s) | Accepted key, three samples (s) | Median input (s) |
 | --- | --- | ---: | --- | ---: |
@@ -87,7 +87,7 @@ the system bus began listening. In isolated udev add-event tests using the
 ThinkPad's 18 currently attached input nodes, the new rule queued zero helpers
 with the bus absent and the original 18 commands with its socket present.
 Physical power-on timing with this build remains unmeasured. The development
-build passed with 2,442 desktop checks, 19 skips and zero failures. [Build results](https://github.com/HappyHamster135/Monet/actions/runs/45348630793)
+build passed with 2,442 desktop checks, 19 skips and zero failures. [Build results](https://github.com/JonathanWenell/Monet/actions/runs/45348630793)
 
 ## 0.9.8-9 installed-disk login recheck — 24 November 2026
 
@@ -99,7 +99,7 @@ three normal boots. The initial provisioning boot was measured separately at
 74.81 s, compared with 265.36 s on the release. Both images took longer on this
 runner than in the previous comparison below. The paired result covers all
 changes since the release. [Measured samples](benchmarks/0.9.8-9-login-recheck.json)
-and [workflow, journals and screenshots](https://github.com/HappyHamster135/Monet/actions/runs/45341036563).
+and [workflow, journals and screenshots](https://github.com/JonathanWenell/Monet/actions/runs/45341036563).
 
 | Median time per stage, in seconds | Released 0.9.8-8 | 0.9.8-9 |
 | --- | ---: | ---: |
@@ -130,7 +130,7 @@ exceeded the ten-second physical target. [Linux firmware timestamp definitions](
 The follow-up to skip an unnecessary work-area query when restoring normal
 windows runs in the signed-in session. It passed the development build and
 desktop suite, with 2,440 desktop checks, 19 skips and zero failures.
-[Build verification](https://github.com/HappyHamster135/Monet/actions/runs/45342808051).
+[Build verification](https://github.com/JonathanWenell/Monet/actions/runs/45342808051).
 
 ## 0.9.8-9 power-on to a responsive login — 24 November 2026
 
@@ -138,7 +138,7 @@ On a disposable installed disk, the 0.9.8-9 development image reached a
 keyboard-responsive login in **31.19 s** on the median normal boot. Released
 0.9.8-8 took **34.56 s** on the same runner. The first startup after installation
 improved from **174.49 s to 57.52 s**. The ten-second target remains open.
-[Paired boot run and screenshots](https://github.com/HappyHamster135/Monet/actions/runs/45326666936)
+[Paired boot run and screenshots](https://github.com/JonathanWenell/Monet/actions/runs/45326666936)
 
 | Power-on measurement in seconds | Released 0.9.8-8 | 0.9.8-9 at 084bcbe |
 | --- | ---: | ---: |
@@ -173,7 +173,7 @@ The two FACEIT shortcut lookups now share a directory walk. On a separate
 1,536-shortcut Btrfs fixture, the median scan fell from 199.6 ms to 8.5 ms over
 11 interleaved samples per version. At the same source revision, the desktop
 suite ran 2,430 checks with 19 skips and zero failures. The Rust tests and Linux
-and Windows builds passed. [Build and test run](https://github.com/HappyHamster135/Monet/actions/runs/45326666958)
+and Windows builds passed. [Build and test run](https://github.com/JonathanWenell/Monet/actions/runs/45326666958)
 
 ## 0.9.8-9 wireless startup development — 24 November 2026
 
@@ -211,7 +211,7 @@ before completing profile setup, verifying that the helper waits for the reply.
 All 44 focused wireless, login prerequisite,
 graphics and boot timing checks pass locally on one pinned CPU at low priority.
 
-The [final helper CI run](https://github.com/HappyHamster135/Monet/actions/runs/45312063129)
+The [final helper CI run](https://github.com/JonathanWenell/Monet/actions/runs/45312063129)
 passes 2,423 checks with 19 expected skips and no failures at source commit
 060d34b39e5af0d47f07e86c9887aa6eee3b2862. Its first attempt missed the native
 encrypted-archive password dialog; all 15 archive-app checks passed in the
@@ -226,7 +226,7 @@ reported four-second delay. Actual Wi-Fi association and Bluetooth mouse
 reconnection gains require hardware boot testing; virtual Ethernet and fake
 BlueZ responses cannot establish them.
 
-The [completed installed-disk comparison](https://github.com/HappyHamster135/Monet/actions/runs/45309721331)
+The [completed installed-disk comparison](https://github.com/JonathanWenell/Monet/actions/runs/45309721331)
 uses boot source ad1c1a18e3ac146ef4023ab40f996f8d011daab0. The Wi-Fi guard is
 unchanged in the final helper revision. Later helper-only event filtering and
 connection-lifetime changes are covered by native private-bus checks; the VM has
@@ -294,7 +294,7 @@ that base's kernel/native ABI to isolate the source changes. Images remain local
 to the disposable runner; no registry tag or release is published. Only bounded
 measurement artifacts are retained, and the large guest disks are removed.
 
-The [completed comparison](https://github.com/HappyHamster135/Monet/actions/runs/45299948902)
+The [completed comparison](https://github.com/JonathanWenell/Monet/actions/runs/45299948902)
 uses source commit `a9f1c21859a7216625e13274dcd53927217b916a`. All eight
 power-on sequences finish with visible login controls, an active login manager,
 a test keypress and clean shutdown. Screenshots were inspected, including the
@@ -384,7 +384,7 @@ initial helper processes start afterward. It cannot report a blank first frame
 as completion of initial page construction. This does not claim that every data
 request has completed by that time.
 
-The [full desktop CI run](https://github.com/HappyHamster135/Monet/actions/runs/45299948839)
+The [full desktop CI run](https://github.com/JonathanWenell/Monet/actions/runs/45299948839)
 passes 2,410 Python checks with 19 expected skips and no failures. An additional
 local rerun passes all 91 Store, panel, transfer and window checks that share the
 Settings item finder. The asynchronous page wait applies only to Settings.
@@ -5314,7 +5314,7 @@ found no threats in the USB executable from release run 40895588120, SHA-256
 `b13647e456facf8dcecd2489fe7a3841680b4e75a35de333580cfc1a61905fa0`.
 An antivirus scan does not validate physical USB writes or hardware reliability.
 
-Release run [40895588120](https://github.com/HappyHamster135/Monet/actions/runs/40895588120)
+Release run [40895588120](https://github.com/JonathanWenell/Monet/actions/runs/40895588120)
 completed successfully and published preview release `v0.9.4` from commit
 `9ffbf84ac36618c724c1684c46459eaa1b1ff811`. Both NVIDIA and AMD/Intel images,
 both installer ISOs, Linux/Windows packages and their checks passed. The fallback
@@ -5520,8 +5520,8 @@ the adjacent screenshot tests, while continuing to run in the configured VM.
 ### 0.9.4 replacement build verification — 2026-10-30
 
 Source `555443abe650007a1c38dc27b20fb4b8dd65bb90` passed
-[app/package CI](https://github.com/HappyHamster135/Monet/actions/runs/40955620065)
-and [both OS images, installers and the full Setup VM job](https://github.com/HappyHamster135/Monet/actions/runs/40955632028).
+[app/package CI](https://github.com/JonathanWenell/Monet/actions/runs/40955620065)
+and [both OS images, installers and the full Setup VM job](https://github.com/JonathanWenell/Monet/actions/runs/40955632028).
 The Setup image passed the signed-payload and matching optical/USB EFI checks.
 The VM used the raw read-only USB device with Secure Boot enabled, reached All set
 after about seven minutes, recovered the MOK prompt after Continue boot, enrolled
@@ -7083,7 +7083,7 @@ QEMU identity, all three disk serials, the blank target's 128 GiB size and lack
 of mounts/partitions before running bootc against `/dev/vdb`. That device is
 `vm/monet-system.qcow2`, created for this task; a separate virtual disk supports
 a later unchanged-drive check. The published baseline reference is pinned to
-`ghcr.io/happyhamster135/monet-amd@sha256:14cbe2969fe53bc35bb7c87c02cd3bd940723970d659bf0c194810c6e3abe310`.
+`ghcr.io/jonathanwenell/monet-amd@sha256:14cbe2969fe53bc35bb7c87c02cd3bd940723970d659bf0c194810c6e3abe310`.
 `vm-baseline-install.log` records installation progress. A running bootc process
 and a growing target repository are not completed installation or upgrade proof.
 

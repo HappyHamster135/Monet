@@ -7,6 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+# The desktop job requires this suite; the CLI runner has no Qt runtime.
+import importlib.util
+if importlib.util.find_spec("PySide6") is None:
+    raise unittest.SkipTest("requires the native Qt desktop runtime")
+
 from PySide6.QtCore import QObject, QTimer, Qt
 from PySide6.QtDBus import QDBusConnection
 from PySide6.QtWidgets import QApplication
@@ -99,8 +104,6 @@ class LivePreview(unittest.TestCase):
         self.assertEqual(exported,keys)
 
 class NativeLivePreview(unittest.TestCase):
-    @unittest.skipUnless(Path('/usr/share/plasma/plasmoids/org.monet.notch/metadata.json').is_file(),
-                         'installed Monet desktop required for native integration')
     def test_real_pages_updates_and_native_editor_lifecycle(self):
         import subprocess
         with tempfile.TemporaryDirectory(prefix='monet-live-results-') as output:

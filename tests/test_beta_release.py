@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("beta_release", ROOT / "tools/beta-release.py")
 betas = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(betas)
-NVIDIA, AMD = "ghcr.io/happyhamster135/monet", "ghcr.io/happyhamster135/monet-amd"
+NVIDIA, AMD = "ghcr.io/jonathanwenell/monet", "ghcr.io/jonathanwenell/monet-amd"
 HEAD = "a" * 40
 
 
@@ -317,7 +317,7 @@ class PullPolicy(unittest.TestCase):
             key.write_text("key")
             install["install"](root, key)
             docker = json.loads((root / "etc/containers/policy.json").read_text())["transports"]["docker"]
-        self.assertEqual(set(docker), {NVIDIA, AMD})
+        self.assertEqual(set(docker), {NVIDIA, AMD, "ghcr.io/happyhamster135/monet", "ghcr.io/happyhamster135/monet-amd"})
         for scope in docker:
             self.assertNotIn(":", scope.split("/")[-1])   # no tag: every tag of the repository
             self.assertEqual(docker[scope][0]["signedIdentity"], {"type": "matchRepository"})

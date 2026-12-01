@@ -5,6 +5,14 @@ published beta or a replacement for the stable update channel.
 
 ## Desktop and media refinements
 
+The release registry now uses `ghcr.io/jonathanwenell/monet` and `monet-amd`
+following the GitHub account rename. Installer defaults, release signing and
+update checks use these exact repositories. Historical deployment identities
+remain recognized, and an explicit beta installation maps the former namespace
+to the corresponding current variant with signature enforcement retained.
+Trust rules keep the same Monet signing key and require matching repository
+identities; they do not accept arbitrary renamed repositories or unsigned images.
+
 Zen's restored normal windows are matched using unique fingerprints of their
 active-tab captions, with a bounded wait for captions and geometry to settle.
 Plaintext captions are not persisted. Ambiguous or mixed private-window sessions

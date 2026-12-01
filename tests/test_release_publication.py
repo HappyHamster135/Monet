@@ -228,7 +228,7 @@ class QualifiedPublication(unittest.TestCase):
 
 class PromoteExisting(unittest.TestCase):
     def setUp(self):
-        self.repositories = {"amd": "ghcr.io/happyhamster135/monet-amd", "nvidia": "ghcr.io/happyhamster135/monet"}
+        self.repositories = {"amd": "ghcr.io/jonathanwenell/monet-amd", "nvidia": "ghcr.io/jonathanwenell/monet"}
         self.candidate = self.record("0.9.8-5", ("a", "b"))
         self.previous = self.record("0.9.8", ("c", "d"))
         self.remote = {info["image"]: info["manifest"] for info in self.candidate["images"].values()}

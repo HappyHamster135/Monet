@@ -359,7 +359,8 @@ def set_update_origin(sysroot, pinned):
     prefixes = ("ostree-unverified-registry:", "ostree-unverified-image:docker://",
                 "ostree-unverified-image:registry:", "ostree-image-signed:docker://",
                 "ostree-image-signed:registry:")
-    official = repository in ("ghcr.io/happyhamster135/monet", "ghcr.io/happyhamster135/monet-amd")
+    official = repository in ("ghcr.io/jonathanwenell/monet", "ghcr.io/jonathanwenell/monet-amd",
+                              "ghcr.io/happyhamster135/monet", "ghcr.io/happyhamster135/monet-amd")
     # The install is pinned by the trusted media. Future official updates
     # use the signature policy shipped in the installed image.
     origins = {prefix + ref: ("ostree-image-signed:docker://" if official else prefix) + channel

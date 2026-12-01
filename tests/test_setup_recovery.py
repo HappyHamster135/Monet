@@ -383,8 +383,8 @@ class DownloadCache(unittest.TestCase):
 
     def test_built_media_keeps_the_verified_source_and_tracks_the_update_channel(self):
         for repository, digest, channel, signed in (
-            ('ghcr.io/happyhamster135/monet', 'sha256:' + 'a' * 64, 'latest', True),
-            ('ghcr.io/happyhamster135/monet-amd', 'sha256:' + 'b' * 64, 'latest', True),
+            ('ghcr.io/jonathanwenell/monet', 'sha256:' + 'a' * 64, 'latest', True),
+            ('ghcr.io/jonathanwenell/monet-amd', 'sha256:' + 'b' * 64, 'latest', True),
             ('example.invalid:8443/monet', 'sha256:' + 'c' * 64, 'latest', False),
             ('example.invalid:8443/monet-dev', None, '0.9.7', False),
         ):
@@ -407,20 +407,20 @@ class DownloadCache(unittest.TestCase):
         """A release's stick follows latest; a beta's follows the beta's own tag, so the daily
         update never takes it back to an older release (tools/beta-release.py)."""
         for image, expected in (
-            ('ghcr.io/happyhamster135/monet:0.9.8-7', 'ghcr.io/happyhamster135/monet:latest'),
-            ('ghcr.io/happyhamster135/monet:0.9.8-7-beta.2', 'ghcr.io/happyhamster135/monet:0.9.8-7-beta.2'),
-            ('ghcr.io/happyhamster135/monet-amd:0.9.9-beta.10', 'ghcr.io/happyhamster135/monet-amd:0.9.9-beta.10'),
-            ('ghcr.io/happyhamster135/monet:beta', 'ghcr.io/happyhamster135/monet:latest'),
-            ('ghcr.io/happyhamster135/monet:0.9.8-7-beta.0', 'ghcr.io/happyhamster135/monet:latest'),
+            ('ghcr.io/jonathanwenell/monet:0.9.8-7', 'ghcr.io/jonathanwenell/monet:latest'),
+            ('ghcr.io/jonathanwenell/monet:0.9.8-7-beta.2', 'ghcr.io/jonathanwenell/monet:0.9.8-7-beta.2'),
+            ('ghcr.io/jonathanwenell/monet-amd:0.9.9-beta.10', 'ghcr.io/jonathanwenell/monet-amd:0.9.9-beta.10'),
+            ('ghcr.io/jonathanwenell/monet:beta', 'ghcr.io/jonathanwenell/monet:latest'),
+            ('ghcr.io/jonathanwenell/monet:0.9.8-7-beta.0', 'ghcr.io/jonathanwenell/monet:latest'),
             ('example.invalid:8443/monet:0.9.8-7-beta.1', 'example.invalid:8443/monet:0.9.8-7-beta.1'),
         ):
             with self.subTest(image=image):
                 self.assertEqual(trust.update_reference(image), expected)
-        image = 'ghcr.io/happyhamster135/monet:0.9.8-7-beta.2'
-        pins = {image: 'sha256:' + 'a' * 64, 'ghcr.io/happyhamster135/monet-amd:0.9.8-7-beta.2': 'sha256:' + 'b' * 64}
+        image = 'ghcr.io/jonathanwenell/monet:0.9.8-7-beta.2'
+        pins = {image: 'sha256:' + 'a' * 64, 'ghcr.io/jonathanwenell/monet-amd:0.9.8-7-beta.2': 'sha256:' + 'b' * 64}
         self.assertEqual(trust.render_kickstart('tag=@UPDATE_TAG@', image, pins), 'tag=0.9.8-7-beta.2')
         release = {key.replace('-beta.2', ''): value for key, value in pins.items()}
-        self.assertEqual(trust.render_kickstart('tag=@UPDATE_TAG@', 'ghcr.io/happyhamster135/monet:0.9.8-7', release),
+        self.assertEqual(trust.render_kickstart('tag=@UPDATE_TAG@', 'ghcr.io/jonathanwenell/monet:0.9.8-7', release),
                          'tag=latest')
 
     def test_built_media_requires_a_valid_digest_for_the_selected_variant(self):

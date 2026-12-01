@@ -1399,7 +1399,7 @@ def deployment_identity(deployment):
     version = deployment.get("version") or ""
     reference = deployment.get("container-image-reference") or ""
     match = re.fullmatch(r"(?:ostree-image-signed:docker://|ostree-unverified-image:docker://|"
-                         r"ostree-unverified-registry:)ghcr\.io/happyhamster135/monet(?:-amd)?:([^:@]+)",
+                         r"ostree-unverified-registry:)ghcr\.io/(?:happyhamster135|jonathanwenell)/monet(?:-amd)?:([^:@]+)",
                          reference) if isinstance(reference, str) else None
     beta = BETA_TAG.fullmatch(match[1]) if match else None
     checksum = deployment.get("checksum") or ""
@@ -1464,7 +1464,7 @@ def run_as_admin(argv, timeout):
 
 # A beta's image tag (tools/beta-release.py), and where its notes are.
 BETA_TAG = re.compile(r"(\d+\.\d+\.\d+(?:-\d+)?)-beta\.([1-9][0-9]{0,5})")
-BETA_NOTES = "https://github.com/HappyHamster135/Monet/releases/tag/v"
+BETA_NOTES = "https://github.com/JonathanWenell/Monet/releases/tag/v"
 
 
 def offered_beta(found):

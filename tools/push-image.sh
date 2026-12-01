@@ -13,7 +13,7 @@ push() {
     local tag=$1
     shift
     case "$IMAGE" in
-        ghcr.io/happyhamster135/monet|ghcr.io/happyhamster135/monet-amd)
+        ghcr.io/jonathanwenell/monet|ghcr.io/jonathanwenell/monet-amd)
             if [ -f image/monet-update.pub ]; then
                 python3 tools/sign-release-image.py "containers-storage:$IMAGE:$tag" "$IMAGE:$tag" "$@"
                 return

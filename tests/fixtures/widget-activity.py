@@ -43,6 +43,8 @@ with tempfile.TemporaryDirectory(prefix='monet-activity-widget-') as temporary:
     ui = package / 'contents/ui'
     if name in ('quick', 'sound'):
         shutil.copy2(ROOT / 'linux/share/monet/panel/PanelCustomizeAction.qml', ui / 'PanelCustomizeAction.qml')
+        for part in ('MixerModel.qml', 'VolumeMixer.qml'):
+            shutil.copy2(ROOT / 'linux/share/monet/settings-app' / part, ui / part)
     for part in (ROOT / 'linux/share/monet/widgets').iterdir():
         if part.is_file(): shutil.copy2(part, ui / part.name)
     helper = folder / 'helper'
