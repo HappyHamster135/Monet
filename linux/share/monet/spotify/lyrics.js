@@ -125,6 +125,11 @@
         let player, unsubscribe, timer = 0, popup = null, full = null, current = null, model = null;
         let generation = 0, controller = null, state = null, itemKey = null, error = false, lastRoute = '', returnRoute = '/';
         let layoutFrame = 0, resizeObserver = null, originalButton = null;
+        let fullRoute = '', closedView = null;
+        const routeKey = () => {
+            const location = adapter.history()?.location;
+            return (location?.pathname || '/') + (location?.search || '') + (location?.hash || '');
+        };
         let pendingSeek = null, seekTimeout = 0;
         const annotationCache = new Map();
         let annotationRequest = null, nativeConfig = null, breakdownIndex = null;
@@ -586,9 +591,7 @@
             const bar = el('header', 'monet-lyrics-header'); view.heading = el('span', 'monet-lyrics-eyebrow', kind === 'full' ? 'Now playing' : 'Lyrics');
             bar.append(view.heading);
             const tools = el('div', 'monet-lyrics-window-tools');
-            tools.append(button(kind === 'popup' ? 'Open full lyrics page' : 'Open lyrics popup', kind === 'popup' ? 'expand' : 'collapse', () => {
-                if (kind === 'popup') openFull(); else { openPopup(); closeFullRoute(); }
-            }, true));
+            if (kind === 'popup') tools.append(button('Open full lyrics page', 'expand', openFull, true));
             tools.append(button('Copy song link', 'share', async () => {
                 const uri = current?.uri;
                 if (!/^spotify:track:[a-zA-Z0-9]+$/.test(uri || '')) return;
@@ -827,9 +830,11 @@
         }
         const schedulePlacement = () => { if (popup && !layoutFrame) layoutFrame = requestAnimationFrame(placePopup); };
         function openPopup() {
+            if (full || adapter.history()?.location.pathname === '/lyrics') { closeFullRoute(); return; }
             if (popup) { closePopup(true); return; }
             if (!adapter.player()) return;
-            popup = makeView('popup', viewSettings(full)); popup.root.setAttribute('popover', 'manual'); popup.root.setAttribute('role', 'dialog');
+            popup = makeView('popup', closedView); closedView = null;
+            popup.root.setAttribute('popover', 'manual'); popup.root.setAttribute('role', 'dialog');
             document.body.append(popup.root); popup.root.showPopover();
             const view = popup;
             view.root.addEventListener('toggle', event => { if (event.newState === 'closed' && popup === view) closePopup(false); });
@@ -849,44 +854,78 @@
             if (focus) originalButton?.focus({preventScroll: true});
         }
         function openFull() {
-            if (full && popup) { full.carry = viewSettings(popup); renderTrack(full); }
-            const history = adapter.history();
-            if (history?.location.pathname !== '/lyrics') history?.push('/lyrics');
+            const host = document.querySelector('.main-view-container')?.parentElement;
+            if (!host || !adapter.player()) return;
+            // Cover the existing page instead of navigating away. Spotify keeps
+            // its virtualized rows, expanded releases and exact scroll position.
+            if (!full) {
+                fullRoute = routeKey();
+                full = makeView('full', viewSettings(popup));
+                mountFull(host); subscribe();
+            }
+            closePopup(false);
             sync();
-            if (full) closePopup(false);
             full?.root.querySelector('button')?.focus({preventScroll: true});
         }
+        function releaseMain() {
+            if (!full?.main) return;
+            full.main.node.inert = full.main.inert;
+            full.main = null;
+        }
+        function mountFull(host) {
+            const main = host.querySelector(':scope > .main-view-container');
+            if (main && !full.scroll && adapter.history()?.location.pathname !== '/lyrics') {
+                const viewport = main.querySelector('[data-overlayscrollbars-viewport]') || main;
+                full.scroll = {top: viewport.scrollTop, left: viewport.scrollLeft};
+            }
+            if (full.main?.node !== main) {
+                releaseMain();
+                if (main) { full.main = {node: main, inert: main.inert}; main.inert = true; }
+            }
+            full.root.parentElement?.removeAttribute('data-monet-lyrics-host');
+            host.setAttribute('data-monet-lyrics-host', ''); host.append(full.root);
+        }
+        function closeFull(restore = true) {
+            if (!full) return;
+            closedView = viewSettings(full);
+            full.root.parentElement?.removeAttribute('data-monet-lyrics-host');
+            if (restore && full.scroll && full.main?.node.isConnected) {
+                const main = full.main.node, viewport = main.querySelector('[data-overlayscrollbars-viewport]') || main;
+                viewport.scrollTop = full.scroll.top; viewport.scrollLeft = full.scroll.left;
+            }
+            releaseMain(); dispose(full); full = null; fullRoute = '';
+        }
         function closeFullRoute() {
-            if (adapter.history()?.location.pathname === '/lyrics') adapter.history().push(returnRoute === '/lyrics' ? '/' : returnRoute);
+            closeFull();
+            if (adapter.history()?.location.pathname === '/lyrics') adapter.history().push(/^\/lyrics(?:[?#]|$)/.test(returnRoute) ? '/' : returnRoute);
             sync(); originalButton?.focus({preventScroll: true});
         }
         function sync() {
             player = adapter.player(); const history = adapter.history();
             const route = history?.location.pathname || '/';
-            if (route !== lastRoute) {
-                if (route === '/lyrics') returnRoute = lastRoute || '/';
-                lastRoute = route;
+            if (routeKey() !== lastRoute) {
+                if (route === '/lyrics' && !/^\/lyrics(?:[?#]|$)/.test(lastRoute)) returnRoute = lastRoute || '/';
+                lastRoute = routeKey();
             }
             originalButton = document.querySelector('[data-testid="lyrics-button"]');
-            if (originalButton && player) {
-                if (originalButton.getAttribute('aria-haspopup') !== 'dialog') originalButton.setAttribute('aria-haspopup', 'dialog');
-                if (originalButton.getAttribute('aria-expanded') !== String(!!popup)) originalButton.setAttribute('aria-expanded', String(!!popup));
-                if (originalButton.title !== 'Lyrics') originalButton.title = 'Lyrics';
-            }
             const host = document.querySelector('.main-view-container')?.parentElement;
-            if (full && route !== '/lyrics') {
-                full.root.parentElement?.removeAttribute('data-monet-lyrics-host');
-                dispose(full); full = null;
-            }
+            if (full && routeKey() !== fullRoute) closeFull(false);
             if (route === '/lyrics' && host && player && !full) {
-                full = makeView('full', viewSettings(popup)); host.setAttribute('data-monet-lyrics-host', ''); host.append(full.root);
+                fullRoute = routeKey();
+                full = makeView('full', viewSettings(popup)); mountFull(host);
                 subscribe();
                 closePopup(false);
-            } else if (route === '/lyrics' && host && full && full.root.parentElement !== host) {
+            } else if (host && full && (full.root.parentElement !== host || full.main?.node !== host.querySelector(':scope > .main-view-container'))) {
                 // Spotify may replace the route host after history.push(). Keep
                 // our existing view and its selection rather than rebuilding it.
-                full.root.parentElement?.removeAttribute('data-monet-lyrics-host');
-                host.setAttribute('data-monet-lyrics-host', ''); host.append(full.root);
+                mountFull(host);
+            }
+            if (originalButton && player) {
+                if (originalButton.getAttribute('aria-haspopup') !== 'dialog') originalButton.setAttribute('aria-haspopup', 'dialog');
+                if (originalButton.getAttribute('aria-expanded') !== String(!!popup || !!full)) originalButton.setAttribute('aria-expanded', String(!!popup || !!full));
+                const label = full ? 'Close lyrics' : 'Lyrics';
+                if (originalButton.title !== label) originalButton.title = label;
+                if (originalButton.getAttribute('aria-label') !== label) originalButton.setAttribute('aria-label', label);
             }
         }
         document.addEventListener('click', event => {

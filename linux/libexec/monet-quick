@@ -1405,7 +1405,7 @@ def deployment_identity(deployment):
     checksum = deployment.get("checksum") or ""
     return {"version": beta[1] if beta else version, "beta": int(beta[2]) if beta else 0,
             "build": checksum[:8] if isinstance(checksum, str) and re.fullmatch(r"[0-9a-f]{64}", checksum) else "",
-            "localBuild": isinstance(reference, str) and bool(re.match(r"ostree-(?:unverified-image|image-signed):oci:", reference))}
+            "localBuild": isinstance(reference, str) and bool(re.match(r"ostree-(?:unverified-image|image-signed):oci(?:-archive)?:", reference))}
 
 
 def previous_monet(status):
@@ -1414,7 +1414,10 @@ def previous_monet(status):
     deployments = status.get("deployments", []) if isinstance(status, dict) else []
     if not isinstance(deployments, list):
         return {}
-    deployments = [d for d in deployments if isinstance(d, dict)]
+    if (not all(isinstance(d, dict) and isinstance(d.get("booted", False), bool)
+                and isinstance(d.get("staged", False), bool) for d in deployments)
+            or sum(d.get("booted", False) for d in deployments) != 1):
+        return {}
     earlier = next((d for d in deployments if not d.get("booted") and not d.get("staged")), None)
     if not earlier:
         return {}
@@ -1460,6 +1463,27 @@ def run_as_admin(argv, timeout):
             process.kill()
         raise
     return subprocess.CompletedProcess(argv, process.returncode, out, err)
+
+
+def rollback():
+    """Keep the command's error and confirm its selected deployment before offering restart."""
+    failure = tr("Couldn't choose the previous Monet. Try again.")
+    try:
+        result = run_as_admin([f"{BINDIR}/monet", "rollback"], timeout=120)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "message": tr("Choosing the previous Monet took too long. Refresh Updates before trying again.")}
+    except OSError as error:
+        return {"ok": False, "message": f"{failure} {error}"}
+    if result.returncode:
+        lines = (result.stderr or result.stdout).strip().splitlines()
+        return {"ok": False, "message": lines[-1][-2000:] if lines else failure}
+    try:
+        previous = previous_monet(json.loads(run("rpm-ostree", "status", "--json", timeout=30) or "{}"))
+    except ValueError:
+        previous = {}
+    if previous.get("pending") is not True:
+        return {"ok": False, "message": tr("Couldn't verify which Monet starts next. Refresh Updates before restarting.")}
+    return {"ok": True, "previous": previous}
 
 
 # A beta's image tag (tools/beta-release.py), and where its notes are.
@@ -2035,6 +2059,7 @@ def listening_watch(every=LISTEN_EVERY, rounds=None):
 
 
 def staged_deployment(deployments):
+    """Whether the default deployment still needs a restart, staged or finalized."""
     if not isinstance(deployments, list) or not deployments:
         return None
     if not all(isinstance(entry, dict) and isinstance(entry.get("booted", False), bool)
@@ -2042,7 +2067,11 @@ def staged_deployment(deployments):
         return None
     if sum(entry.get("booted", False) for entry in deployments) != 1:
         return None
-    return any(entry.get("staged", False) for entry in deployments)
+    # Finalization writes the boot entry and clears `staged`, but the new
+    # default still waits for a restart. Rollback deployments after the booted
+    # default must not make an already-current system look pending.
+    return (any(entry.get("staged", False) for entry in deployments)
+            or deployments[0].get("booted") is False)
 
 
 def update_waiting():
@@ -11524,7 +11553,7 @@ def main(argv):
             emit({})
     elif cmd == "rollback":
         # Monet's helper does it, as root (without a password, as for updates).
-        emit({"ok": run(f"{BINDIR}/monet", "rollback", timeout=120) is not None})
+        emit(rollback())
     elif cmd == "went-back":
         emit(went_back())
     elif cmd == "reset-state":

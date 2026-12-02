@@ -127,6 +127,17 @@ int main(int argc, char **argv) {
         QTest::keyClick(&window, Qt::Key_Space);
         require(last->property("checked").toBool(), "Keyboard could not toggle the focused widget option");
         toggle->forceActiveFocus(Qt::BacktabFocusReason); QTest::qWait(100);
+        // The preceding wheel gesture can still be decelerating. Wait for the
+        // focused checkbox's viewport position to settle before sending input.
+        auto position = toggle->mapToScene(QPointF(15,15));
+        int settled = 0;
+        for (int i = 0; i < 30 && settled < 3; ++i) {
+            QTest::qWait(50);
+            const auto next = toggle->mapToScene(QPointF(15,15));
+            settled = next == position && viewportBounds.contains(next) ? settled + 1 : 0;
+            position = next;
+        }
+        require(settled == 3, "Focused checkbox did not settle inside its viewport");
         if (qEnvironmentVariableIsSet("MONET_INLINE_SETTINGS_DEBUG")) QTest::qWait(1500);
         QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, toggle->mapToScene(QPointF(15,15)).toPoint());
         for (int i = 0; i < 50 && !first->configuration()->value("enabled").toBool(); ++i) QTest::qWait(100);

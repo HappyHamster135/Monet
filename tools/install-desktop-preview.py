@@ -712,8 +712,11 @@ def retirement_plan():
 
 
 def is_preview_launcher(path):
+    # D-Bus activation files are launchers too: leaving one behind shadows the
+    # system service and tries to execute a preview binary we just retired.
     return (any(path.is_relative_to(root) for root in
-                (DATA / 'applications', CONFIG / 'autostart', CONFIG / 'systemd/user'))
+                (DATA / 'applications', DATA / 'dbus-1/services',
+                 CONFIG / 'autostart', CONFIG / 'systemd/user'))
             or path.is_relative_to(BIN)
             or path == STATE / 'monet/desktop-preview/cli-prefix')
 

@@ -68,12 +68,18 @@ with private_session() as env, patch.dict(os.environ, env, clear=True):
         # The private bus has no speech/audio service. Orca's generated speech
         # is recorded in its debug log without playing sound on the host.
         reader = launch(['orca', '--debug-file', str(output / 'orca.log')])
+        def speech_seen(phrase):
+            path = output / 'orca.log'
+            return path.exists() and any(phrase in line and 'SPEECH OUTPUT:' in line
+                                         for line in path.read_text().splitlines())
+        wait(lambda: (output / 'orca.log').exists()
+             and 'ORCA: Starting Atspi main event loop' in (output / 'orca.log').read_text(),
+             'Orca did not start its event loop')
         launch(['/usr/libexec/kactivitymanagerd'])
         shell = launch([private_plasmashell(env), '--no-respawn'])
         ids = json.loads(wait(lambda: evaluate('print(JSON.stringify([].concat.apply([],panels().map(p=>p.widgets("org.monet.quick").map(w=>[p.id,w.id])))))'), 'No panel'))
         ids = wait(lambda: json.loads(evaluate('print(JSON.stringify([].concat.apply([],panels().map(p=>p.widgets("org.monet.quick").map(w=>[p.id,w.id])))))') or '[]'), 'No quick control')
         helper = home / '.local/libexec/monet-desktop-preview/layout-editor/monet-quick'
-        subprocess.run([str(helper), 'panel-items', str(ids[0][0]), 'edit', str(ids[0][1])], check=True, capture_output=True, timeout=15)
         import pyatspi
         desktop = pyatspi.Registry.getDesktop(0)
 
@@ -118,6 +124,12 @@ with private_session() as env, patch.dict(os.environ, env, clear=True):
             if name == 'Desktop layout' and role == 'frame':
                 return frame
             return named(frame, name, role) if frame is not None else None
+        # Scriptable applets exist before their panel view is ready. Opening
+        # configuration in that gap can be ignored by Plasma. Wait for the
+        # actual control to appear, then issue the one edit request we test.
+        wait(lambda: named(desktop, 'Quick Settings', 'button'), 'The panel control did not appear to AT-SPI')
+        subprocess.run([str(helper), 'panel-items', str(ids[0][0]), 'edit', str(ids[0][1])],
+                       check=True, capture_output=True, timeout=15)
         time.sleep(1)
         (output / 'early-tree.json').write_text(json.dumps([r for n, r in nodes()], indent=2))
         wait(lambda: find('Saved layouts'), 'Editor did not appear to AT-SPI')
@@ -143,7 +155,18 @@ with private_session() as env, patch.dict(os.environ, env, clear=True):
                 return node if node and node.getState().contains(pyatspi.STATE_ENABLED) else None
             node = wait(ready, 'Missing or disabled control: ' + name)
             assert node.queryComponent().grabFocus(), 'Could not focus ' + name
-            time.sleep(0.25)
+            wait(lambda: (focused := find(name, role)) is not None
+                 and focused.getState().contains(pyatspi.STATE_FOCUSED),
+                 'Focus did not reach ' + name)
+            # Let the real reader process the focus event before the next key
+            # replaces it. Fixed sleeps lose announcements on a busy CI host.
+            phrase = {'Sound': 'Sound page tab', 'Notch': 'Notch page tab',
+                      'Show volume percentage beside the icon': 'Show volume percentage',
+                      'Preview Accessible desktop': 'Preview Accessible desktop'}.get(name)
+            if phrase:
+                wait(lambda: speech_seen(phrase), 'Orca did not present ' + phrase)
+            else:
+                time.sleep(0.25)
             key(57)
 
         def selected(name):
@@ -167,6 +190,7 @@ with private_session() as env, patch.dict(os.environ, env, clear=True):
         wait(lambda: find('Layout name'), 'Saved layouts did not open by keyboard')
         (output / 'saved-layouts.json').write_text(json.dumps([r for n, r in nodes()], indent=2))
         find('Layout name').queryComponent().grabFocus()
+        wait(lambda: speech_seen('Layout name'), 'Orca did not present Layout name')
         find('Layout name').queryEditableText().setTextContents('Accessible desktop')
         activate('Save', 'button')
         wait(lambda: find('Preview Accessible desktop'), 'Saved layout not available')
@@ -176,7 +200,8 @@ with private_session() as env, patch.dict(os.environ, env, clear=True):
         sequence = []
         for _ in range(12):
             key(15)
-            sequence.append([r for n, r in nodes() if r['focused'] and r['focusable']])
+            sequence.append(wait(lambda: [r for n, r in nodes() if r['focused'] and r['focusable']],
+                                 'Tab did not reach an accessible control'))
         (output / 'tab-order.json').write_text(json.dumps(sequence, indent=2))
         for step in sequence:
             assert step and all((r['name'] for r in step)), 'Unnamed keyboard control'

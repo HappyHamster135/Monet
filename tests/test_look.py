@@ -955,7 +955,7 @@ class Updates(unittest.TestCase):
     def test_going_back_to_the_monet_before(self):
         rust = (ROOT / "crates/monet/src/main.rs").read_text()
         self.assertIn('["rollback"] => elevate(&["helper", "rollback"])', rust)
-        self.assertIn('Command::new("bootc").arg("rollback")', rust)
+        self.assertIn('rollback::queue(has("bootc")', rust)
         qml = settings_source()
         self.assertIn('ask("rollback"', qml)
         self.assertIn('i18n("Go back at restart")', qml)  # asked once more before it's chosen
@@ -5502,6 +5502,7 @@ class SecurityAtAGlance(unittest.TestCase):
         for cli, deployments, expected in (
             (None, [deployment(True, False), deployment(False, False)], False),
             (None, [deployment(False, True), deployment(True, False)], True),
+            (None, [deployment(False, False), deployment(True, False)], True),
             ('{"deployments":[{}]}', [deployment(True, False)], False),
             (None, [deployment(True, "false")], None),
             (None, [deployment(False, False)], None),
@@ -5517,6 +5518,19 @@ class SecurityAtAGlance(unittest.TestCase):
                               "get-property", "org.projectatomic.rpmostree1", "/org/projectatomic/rpmostree1/Sysroot",
                               "org.projectatomic.rpmostree1.Sysroot", "Deployments", timeout=5),
                 ])
+
+    def test_finalized_update_keeps_restart_prompt_until_new_default_boots(self):
+        from unittest import mock
+        quick = quick_helper()
+        old = {"booted": True, "staged": False, "version": "0.9.8-9", "pinned": True}
+        new = {"booted": False, "staged": False, "version": "0.9.9-1"}
+        with mock.patch.object(quick, "run", return_value=json.dumps({"deployments": [new, old]})), \
+                mock.patch.object(quick, "busjson") as bus:
+            self.assertTrue(quick.update_waiting())
+            bus.assert_not_called()
+        with mock.patch.object(quick, "run", return_value=json.dumps({"deployments": [
+                dict(new, booted=True), dict(old, booted=False)]})):
+            self.assertFalse(quick.update_waiting())
 
     def test_fixes_that_need_an_administrator(self):
         secure = (ROOT / "linux/libexec/monet-secure").read_text(encoding="utf-8")

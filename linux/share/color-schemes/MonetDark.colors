@@ -89,16 +89,16 @@ ForegroundPositive=88,190,130
 ForegroundVisited=168,151,224
 
 [Colors:Tooltip]
-BackgroundAlternate=243,241,236
-BackgroundNormal=243,241,236
+BackgroundAlternate=44,42,40
+BackgroundNormal=38,37,35
 DecorationFocus=53,127,114
 DecorationHover=77,180,160
 ForegroundActive=98,196,176
-ForegroundInactive=107,102,94
+ForegroundInactive=180,174,165
 ForegroundLink=98,196,176
 ForegroundNegative=236,94,82
 ForegroundNeutral=232,160,64
-ForegroundNormal=28,27,25
+ForegroundNormal=239,236,230
 ForegroundPositive=88,190,130
 ForegroundVisited=168,151,224
 

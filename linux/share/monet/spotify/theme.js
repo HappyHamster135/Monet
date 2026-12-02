@@ -255,10 +255,23 @@
     let panelRestoring = false, panelIntentUntil = 0;
     let panelContentTimer = 0;
     let panelNavigation = 0;
+    let panelPlaybackAttached = false;
     function cancelPanelNavigation() { ++panelNavigation; }
+    function attachPanelPlayback() {
+        const events = nativeAPI('PlayerAPI')?.getEvents?.();
+        if (!events?.addListener) return false;
+        const play = event => {
+            // Starting a context can reopen Now Playing without navigating.
+            // Resume, pause and automatic track changes keep the current pane.
+            if (event.data?.action === 'play') restorePanelsAfterNavigation();
+        };
+        events.addListener('action', play);
+        window.addEventListener('beforeunload', () => events.removeListener('action', play), {once: true});
+        return true;
+    }
     function restorePanelsAfterNavigation() {
         const navigation = ++panelNavigation;
-        // Native route transitions can reopen a pane after mounting the page.
+        // Native navigation and playback starts can reopen a pane afterward.
         // Bound retries to the transition, and cancel on explicit panel input.
         for (const delay of [0, 120, 400, 1000]) setTimeout(() => {
             if (navigation !== panelNavigation || panelContentTimer) return;
@@ -865,7 +878,8 @@
                     // Index once in Spotify's ranking order; rendering needn't
                     // rescan thousands of full response objects for each artist.
                     const image = personalArtwork(data);
-                    const compact = {uri: data.uri, name: data.name, duration: {totalMilliseconds: data.duration?.totalMilliseconds},
+                    const compact = {uri: data.uri, name: data.name, playcount: window.MonetPersonalCache.playCount(data),
+                        duration: {totalMilliseconds: data.duration?.totalMilliseconds},
                         albumOfTrack: {name: data.albumOfTrack?.name, coverArt: {sources:
                             image ? [{width: image.width, url: image.url}] : []}}};
                     const track = personalCache?.canonical(compact) || compact;
@@ -935,12 +949,21 @@
             // A video thumbnail is only a reason to ask Spotify for metadata;
             // merging requires its explicit audio association, never a title match.
             const maybeVideo = image?.url.includes('ab6742d3');
-            if (image && !maybeVideo || artworkRequests.has(track.uri) || artworkResults.has(track.uri)) continue;
+            if (image && !maybeVideo && window.MonetPersonalCache.playCount(track) !== null
+                || artworkRequests.has(track.uri) || artworkResults.has(track.uri)) continue;
             artworkRequests.add(track.uri);
             // Only repair metadata for the displayed top ten. Never
             // delay their text/playback or repeat the full history scan.
             Promise.resolve().then(() => loader(artworkQuery, {uri: track.uri, includeVideoAssociationItems: false})).then(async result => {
                 const data = result?.data?.trackUnion, image = personalArtwork(data);
+                const count = window.MonetPersonalCache.playCount(data);
+                if (count !== null && data?.uri === track.uri) {
+                    personalCache?.setPlayCount(track.uri, count);
+                    track.playcount = count;
+                    for (const ranked of personal.byArtist.values()) for (const item of ranked) {
+                        if (item.uri === track.uri) item.playcount = count;
+                    }
+                }
                 if (image) {
                     personalCache?.setArtwork(track.uri, image);
                     track.albumOfTrack.coverArt.sources = [image];
@@ -980,7 +1003,7 @@
         const uri = page.getAttribute('data-test-uri'), tracks = personalFor(uri);
         const complete = personalCache?.get(uri)?.fresh || personal.offset >= personal.total;
         const signature = JSON.stringify([uri, tracks.map(t => [t.uri, t.name, t.albumOfTrack?.name,
-            t.duration?.totalMilliseconds, personalArtwork(t)?.url]), personal.error, complete]);
+            t.duration?.totalMilliseconds, personalArtwork(t)?.url, window.MonetPersonalCache.playCount(t)]), personal.error, complete]);
         if (section.dataset.signature === signature) return;
         section.dataset.signature = signature;
         section.replaceChildren(element('h2', '', 'Most listened to by you'));
@@ -1016,6 +1039,11 @@
             const text = element('div', 'monet-personal-title');
             text.append(spotifyLink(track.uri, track.name), element('span', '', track.albumOfTrack?.name || ''));
             row.append(text);
+            const count = window.MonetPersonalCache.playCount(track);
+            const plays = element('span', 'monet-track-plays', count === null ? '—' : count.toLocaleString());
+            plays.title = count === null ? 'Spotify play count unavailable' : 'Total plays on Spotify';
+            plays.setAttribute('aria-label', count === null ? plays.title : count.toLocaleString() + ' total plays on Spotify');
+            row.append(plays);
             const seconds = Math.floor((track.duration?.totalMilliseconds || 0) / 1000);
             row.append(element('span', 'monet-track-duration', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')));
             list.append(row);
@@ -1333,9 +1361,31 @@
         platform: () => nativePlatform, player: () => nativeAPI('PlayerAPI'),
         history: () => nativeHistory, artistInfo
     });
+    function syncTopbar() {
+        const main = document.querySelector('.main-view-container');
+        const viewport = main?.querySelector('[data-overlayscrollbars-viewport]') || main;
+        const scrolled = viewport?.scrollTop > 48;
+        setData(root, 'monetScrolled', scrolled ? 'true' : 'false');
+        const bar = find('topbar'), content = bar && (find('topbar-content', bar)
+            || find('topbar-content-wrapper', bar));
+        if (bar) setData(bar, 'monetEmpty', content && (content.textContent.trim()
+            || content.querySelector('button,a,input,[role="button"]')) ? 'false' : 'true');
+        const edge = scrolled && viewport ? viewport.getBoundingClientRect().top
+            + (bar?.dataset.monetEmpty === 'true' ? 0 : 52) : null;
+        for (const heading of main?.querySelectorAll('[data-monet-track-heading]') || []) {
+            setData(heading, 'monetStuck', edge !== null
+                && heading.getBoundingClientRect().top <= edge + .5 ? 'true' : 'false');
+        }
+    }
+    let topbarFrame = 0;
+    document.addEventListener('scroll', event => {
+        if (event.target.closest?.('.main-view-container') && !topbarFrame)
+            topbarFrame = requestAnimationFrame(() => { topbarFrame = 0; syncTopbar(); });
+    }, {capture: true, passive: true});
     function syncLayout() {
         syncScrollers();
         historyFor(find('home-button') || document.querySelector('main'));
+        if (!panelPlaybackAttached) panelPlaybackAttached = attachPanelPlayback();
         if (!videoVolumeAttached) videoVolumeAttached = attachVideoVolume();
         if (!freshShuffleAttached) freshShuffleAttached = attachFreshShuffle();
         lyricsView?.sync();
@@ -1348,6 +1398,7 @@
             const heading = [...grid.children].find(child => child.getAttribute('role') === 'presentation' && child.querySelector('[role="columnheader"]'));
             if (heading) setData(heading, 'monetTrackHeading', '1');
         }
+        syncTopbar();
         syncCollection();
         syncArtist();
         if (expandWhenReady && librarySizeButton()) {

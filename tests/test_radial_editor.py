@@ -69,6 +69,10 @@ class Editor(fixture.Settings):
         with self.assertRaises(ValueError):save_radial_records(self.owner.settings,[{'action':'wheel'}]+[{}]*7)
 
     def test_editor_fits_large_fonts_and_small_windows_without_dropdowns(self):
+        # A modal editor is opened from the visible settings window. Keeping
+        # its parent hidden makes Qt activate windows pending deferred deletion
+        # from the previous test while constructing the native modal window.
+        self.dialog.show(); QTest.qWait(30)
         editor=RadialSlotEditor(self.dialog,0,{'action':'media-play-pause'})
         editor.setFont(QFont('Sans Serif',16));editor.resize(360,460);editor.show();QTest.qWait(180)
         self.assertFalse(editor.findChildren(QComboBox))

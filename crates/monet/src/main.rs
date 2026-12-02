@@ -12,6 +12,7 @@ macro_rules! t {
 mod beta;
 mod efivarfs;
 mod esp;
+mod rollback;
 mod trip;
 mod windows_setup;
 
@@ -1353,15 +1354,10 @@ fn helper_auto_updates(on: bool) -> Res<()> {
 fn helper_rollback() -> Res<()> {
     require_root()?;
     let _lock = update_lock()?;
-    let status = if has("bootc") {
-        Command::new("bootc").arg("rollback").status()
-    } else {
-        Command::new("rpm-ostree").arg("rollback").status()
-    }
-    .map_err(|e| e.to_string())?;
-    if !status.success() {
-        return Err("There's no earlier Monet on this PC to go back to.".into());
-    }
+    rollback::queue(has("bootc"), |program, args| {
+        Command::new(program).args(args).env("LC_ALL", "C").output()
+            .map_err(|e| format!("Couldn't choose the previous Monet: {e}"))
+    })?;
     println!("The Monet from before starts the next time you restart.");
     Ok(())
 }

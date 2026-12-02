@@ -414,6 +414,25 @@ class NativePreview(unittest.TestCase):
             p.restore(receipt)
             self.assertEqual(target.stat().st_mode & 0o777, 0o700)
 
+    def test_launcher_retirement_removes_dbus_activation_but_keeps_running_payload(self):
+        p = load('native_preview_dbus_retirement', 'install-desktop-preview.py')
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp); p.STATE = root / 'state'; p.BIN = root / 'bin'
+            p.DATA = root / 'data'; p.CONFIG = root / 'config'; p.HELPERS = root / 'helpers'
+            launcher = p.BIN / 'monet-logout'
+            service = p.DATA / 'dbus-1/services/org.kde.LogoutPrompt.service'
+            payload = p.HELPERS / 'logout/greeter'
+            personal = p.DATA / 'dbus-1/services/org.example.Personal.service'
+            p.apply({launcher: (b'preview wrapper', 0o755),
+                     service: (f'[D-BUS Service]\nName=org.kde.LogoutPrompt\nExec={launcher}\n'.encode(), 0o644),
+                     payload: (b'running native payload', 0o755)})
+            personal.write_text('personal service')
+            p.retire(True, launchers_only=True)
+            self.assertFalse(launcher.exists())
+            self.assertFalse(service.exists())
+            self.assertEqual(payload.read_bytes(), b'running native payload')
+            self.assertEqual(personal.read_text(), 'personal service')
+
     def test_retirement_unwinds_legacy_binary_but_preserves_seeded_preferences(self):
         p = load('native_preview_legacy_test', 'install-desktop-preview.py')
         with tempfile.TemporaryDirectory() as tmp:

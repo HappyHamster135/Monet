@@ -60,13 +60,13 @@ def wait(check,description):
         if value: return value
         time.sleep(.05)
     raise AssertionError(description+'\n'+str([(n.name,n.getRoleName()) for n in nodes(root) if n.name]))
-def press(name,role=None,node=None):
+def press(name,role=None,node=None,pointer=False):
     node=node or wait(lambda:find(name,role),'Missing '+name)
     actions=node.queryAction()
     names=[actions.getName(i) for i in range(actions.nActions)]
     print('PRESS',name,names,flush=True)
     index=next((i for i,n in enumerate(names) if n.lower() in ('press','click')),None)
-    if index is not None: assert actions.doAction(index), (name,names)
+    if index is not None and not pointer: assert actions.doAction(index), (name,names)
     else:
         bounds=node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
         print('POINTER',name,list(bounds),flush=True)
@@ -99,7 +99,10 @@ press('Performance','list item')
 if not find('Edit Page','button'): press('More Actions','push button menu')
 press('Edit Page')
 wait(lambda:find('Add row','button'),'Editor help actions are missing')
-press('Configure chart','button')
+# Qt can keep the synchronous accessibility action pending while opening its
+# configuration UI. Dispatch native input, then verify the visible controls;
+# the test client must remain free to interact with that configuration.
+press('Configure chart','button',pointer=True)
 press('Chart preset','combo box')
 press('Network traffic')
 press('Chart preset','combo box')

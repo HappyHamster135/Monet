@@ -23,6 +23,25 @@ function setup(saved, initialTime = 1800000000000) {
     const cache = api.create(storage, () => time);
     return {api, cache, storage, context, timers, advance: ms => time += ms, saved: () => value, writes: () => writes};
 }
+test('public play counts survive caching without changing personal rank', () => {
+    const env = setup();
+    env.cache.put(artist, [{...track('first'), playcount: '1234567890'}, {...track('second'), playcount: 0}], true);
+    env.cache.flush();
+    const saved = setup(env.saved()).cache.get(artist);
+    assert.deepEqual(Array.from(saved.tracks, t => [t.uri, t.playcount]),
+        [['spotify:track:first', 1234567890], ['spotify:track:second', 0]]);
+    for (const value of [undefined, null, '', '12 plays', -1, 1.5, Infinity, true, '999999999999999999999'])
+        assert.equal(env.api.playCount({playcount: value}), null);
+});
+test('old cached rows acquire counts without refreshing their history timestamp', () => {
+    const env = setup(); env.cache.put(artist, [track('old')], true); env.cache.flush();
+    const saved = copy(env.saved()); saved.entries[0][3][0].pop(); // v1's original five-field row
+    const restored = setup(saved); const before = restored.cache.get(artist).at;
+    assert.equal(restored.api.playCount(restored.cache.get(artist).tracks[0]), null);
+    restored.advance(1000); restored.cache.setPlayCount('spotify:track:old', '42000'); restored.cache.flush();
+    const result = setup(restored.saved()).cache.get(artist);
+    assert.equal(result.at, before); assert.equal(result.tracks[0].playcount, 42000);
+});
 test('compact results survive restart without full responses, image bytes, or ranking changes', () => {
     const env = setup();
     env.cache.put(artist, [track('b'), track('a')], true); env.cache.flush();
@@ -223,6 +242,22 @@ test('unavailable artwork does not repeatedly fetch or break cached playback', a
     env.context.repair(artist, subject.personalFor(artist)); await new Promise(setImmediate);
     assert.equal(calls, 1);
     assert.equal(subject.personalFor(artist)[0].uri, missing.uri);
+});
+test('play counts are fetched once for already illustrated cached tracks', async () => {
+    const saved = setup(); saved.cache.put(artist, [track('counted')], true); saved.cache.flush();
+    const env = setup(saved.saved()); let calls = 0;
+    const subject = loader(env, (query, variables) => {
+        assert.equal(query.name, 'getTrack'); calls++;
+        return Promise.resolve({data: {trackUnion: {...track('counted'), uri: variables.uri, playcount: '7654321'}}});
+    });
+    const start = themeSource.indexOf('    const artworkQuery =');
+    const end = themeSource.indexOf('    function renderPersonal()', start);
+    vm.runInContext(themeSource.slice(start, end) + '\nthis.repair = repairPersonalArtwork;', env.context);
+    const tracks = subject.personalFor(artist), before = env.cache.get(artist).at;
+    env.context.repair(artist, tracks); env.context.repair(artist, tracks); await new Promise(setImmediate);
+    assert.equal(calls, 1); assert.equal(subject.personalFor(artist)[0].playcount, 7654321);
+    assert.equal(env.cache.get(artist).at, before);
+    env.context.repair(artist, tracks); await new Promise(setImmediate); assert.equal(calls, 1);
 });
 test('confirmed audio/video links combine at the first ranked position and survive restart', () => {
     const env = setup(), video = track('video', 'A song (Music Video)'), audio = track('audio', 'A song');

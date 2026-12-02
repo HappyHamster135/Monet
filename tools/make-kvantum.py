@@ -82,7 +82,7 @@ SMOKE = Palette(
     button="#FFFFFF17", button_hover="#FFFFFF26", button_pressed="#FFFFFF0D",
     line="#FFFFFF1A", rim="#FFFFFF24",
     field="#00000038", card="#FFFFFF0F", hover="#FFFFFF0F",
-    menu="#262523EB", tooltip="#F3F1ECEB",
+    menu="#262523EB", tooltip="#262523F7",
     scroll="#FFFFFF47", scroll_hover="#FFFFFF80",
     track="#FFFFFF24", knob="#F3F1EC",
     window_color="#242321", base_color="#1F1E1C", alt_base_color="#252422", button_color="#33312E",
@@ -933,8 +933,10 @@ def kvconfig(p: Palette):
         button=p.button_color, text=p.text, dim=p.dim, lily=LILY,
         light="#FFFFFF" if not p.dark else "#45423E", midlight="#E6E3DD" if not p.dark else "#3B3935",
         darkc="#B9B4AB" if not p.dark else "#141312", mid="#D6D2CB" if not p.dark else "#2C2A28",
-        tooltipbase=rgba(p.tooltip)[0], tooltiptext="#F3F1EC" if not p.dark else "#1C1B19",
-        disabled="#A39D94" if not p.dark else "#6B665E", link=LILY if not p.dark else LILY_LIGHT,
+        # Quick popups and QWidget tooltips must agree on dark-mode ink.
+        # An inverted black tooltip label can otherwise meet a dark popup.
+        tooltipbase=rgba(p.tooltip)[0], tooltiptext="#F3F1EC" if not p.dark else p.text,
+        disabled="#A39D94", link=LILY if not p.dark else LILY_LIGHT,
         selection=p.selection, selection_text=p.selection_text, see_through=str(p.see_through).lower(),
         menu_shadow=MENU_SHADOW, tooltip_shadow=TOOLTIP_SHADOW,
     )

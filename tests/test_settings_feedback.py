@@ -186,6 +186,24 @@ class LookFeedback(unittest.TestCase):
         self.assertTrue(QMetaObject.invokeMethod(self.window, "loadUpdateHistory"))
         self.wait_for(lambda: not action.property("visible"))
 
+    def test_failed_restart_reports_failure_and_successful_retry_clears_it(self):
+        self.helper.replies["update-history"] = '{"ok":true,"items":[],"staged":true}'
+        self.helper.replies["restart"] = '{"ok":false}'
+        select_settings_page(self.window, "updates")
+        action = self.window.findChild(QObject, "stagedUpdateRestart")
+        feedback = self.window.findChild(QObject, "restartFeedback")
+        self.wait_for(lambda: action.property("visible"))
+        QMetaObject.invokeMethod(action, "clicked")
+        self.wait_for(lambda: bool(self.window.property("restartProblem")))
+        self.assertTrue(feedback.property("visible"))
+        self.assertEqual(feedback.property("title"), self.words.i18n("Couldn’t open the restart confirmation. Try again."))
+        self.assertTrue(self.window.property("updateStaged"))
+        self.helper.replies["restart"] = '{"ok":true}'
+        retry = next(item for item in feedback.findChildren(QObject) if item.property("text") == self.words.i18n("Try again"))
+        QMetaObject.invokeMethod(retry, "clicked")
+        self.wait_for(lambda: not self.window.property("restartProblem"))
+        self.assertEqual(self.helper.commands.count(["helper", "restart"]), 2)
+
     def test_a_status_reply_started_before_install_cannot_hide_restart(self):
         self.helper.hold_history = True
         self.helper.replies["update-check"] = '{"ok":true,"system":true,"version":"0.9.8-8"}'
@@ -380,6 +398,61 @@ class LookFeedback(unittest.TestCase):
         self.assertEqual(row.property("detail"), "Monet couldn't look for a new version.")
         self.assertFalse(self.item("betaInstall").property("visible"))
         self.window.setProperty("showBetas", False)
+
+    def test_failed_rollback_never_promises_a_restart_and_allows_retry(self):
+        saved = dict(version="0.9.8-9", date="2026-11-24", pending=False)
+        self.helper.replies["previous"] = json.dumps(saved)
+        self.helper.held_commands.add("rollback")
+        select_settings_page(self.window, "updates")
+        row, button = self.item("previousBuildRow"), self.item("rollbackPc")
+        restart = self.item("rollbackRestart")
+        self.wait_for(lambda: "0.9.8-9" in row.property("title"))
+        self.helper.held_commands.add("previous")
+        QMetaObject.invokeMethod(self.window, "loadPrevious")
+        old_read = self.helper.pending_commands.pop()
+        QMetaObject.invokeMethod(button, "clicked")
+        QMetaObject.invokeMethod(button, "clicked")
+        self.assertTrue(self.window.property("rollbackBusy"))
+        self.assertFalse(button.property("enabledPill"))
+        self.assertFalse(restart.property("visible"))
+        self.assertNotIn("next restart", row.property("title"))
+        QMetaObject.invokeMethod(self.window, "goBack")
+        self.assertEqual(self.helper.commands.count(["helper", "rollback"]), 1)
+        ticket = self.helper.pending_commands.pop()
+        self.helper.done.emit(ticket, '{"ok":false,"message":"Read-only file system"}', 0, "")
+        self.wait_for(lambda: not self.window.property("rollbackBusy"))
+        self.assertEqual(row.property("detail"), "Read-only file system")
+        self.assertTrue(button.property("enabledPill"))
+        self.assertFalse(restart.property("visible"))
+
+        # A retry changes the message only after the backend confirms the boot selection.
+        QMetaObject.invokeMethod(self.window, "goBack")
+        ticket = self.helper.pending_commands.pop()
+        self.helper.done.emit(ticket, json.dumps(dict(ok=True, previous=dict(saved, pending=True))), 0, "")
+        self.wait_for(lambda: restart.property("visible"))
+        self.assertIn("next restart", row.property("title"))
+        self.assertFalse(self.window.property("rollbackProblem"))
+        self.helper.done.emit(old_read, json.dumps(saved), 0, "")
+        QTest.qWait(20)
+        self.assertTrue(restart.property("visible"), "An older status read must not undo the confirmed rollback")
+        self.assertNotIn(["helper", "restart"], self.helper.commands)
+        QMetaObject.invokeMethod(self.window, "goBack")
+        self.assertEqual(self.helper.commands.count(["helper", "rollback"]), 2)
+
+    def test_malformed_or_failed_rollback_response_never_sets_pending(self):
+        saved = dict(version="0.9.8-9", date="2026-11-24", pending=False)
+        self.helper.replies["previous"] = json.dumps(saved)
+        self.helper.held_commands.add("rollback")
+        select_settings_page(self.window, "updates")
+        self.wait_for(lambda: self.window.property("previous").toVariant().get("version") == "0.9.8-9")
+        for response, code in (("bad", 0), ('{"ok":true}', 0),
+                               (json.dumps(dict(ok=True, previous=dict(saved, pending=True))), 1)):
+            QMetaObject.invokeMethod(self.window, "goBack")
+            ticket = self.helper.pending_commands.pop()
+            self.helper.done.emit(ticket, response, code, "")
+            self.wait_for(lambda: bool(self.window.property("rollbackProblem")))
+            self.assertFalse(self.window.property("previous").toVariant()["pending"])
+            self.assertFalse(self.item("rollbackRestart").property("visible"))
 
     def test_rollback_labels_distinguish_betas_rebuilds_and_local_test_systems(self):
         self.helper.replies["about"] = json.dumps({"monet": "0.9.8-9", "beta": 3})

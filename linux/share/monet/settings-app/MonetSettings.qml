@@ -537,6 +537,9 @@ Shared.MonetWindow {
     property var printerInfo: ({})
     // The saved system: version, beta, build, localBuild, sameVersion, date, pending.
     property var previous: ({})
+    property bool rollbackBusy: false
+    property string rollbackProblem: ""
+    property int rollbackRevision: 0
     property var profileHistory: []
     property var profileReview: null
     property bool profileLoading: false
@@ -694,6 +697,7 @@ Shared.MonetWindow {
         && betaState !== "installing" && !betaRestartReady
     property var updateFound: ({})
     property string updateMessage: ""
+    property string restartProblem: ""
     property var updateHistory: ({ ok: false, items: [], state: "unknown" })
     property bool updateHistoryBusy: false
     // Betas, for whoever turns on Show beta versions: what the last check offered ({ version,
@@ -783,6 +787,13 @@ Shared.MonetWindow {
     }
     // Arguments are fixed words, numbers, or hex; never raw text from people.
     function ask(args, then) {
+        if (args === "restart" && !then) {
+            restartProblem = ""
+            then = (out, code) => {
+                if (code !== 0 || sheet.json(out, {}).ok !== true)
+                    sheet.restartProblem = i18n("Couldn’t open the restart confirmation. Try again.")
+            }
+        }
         call(["helper"].concat(args.split(" ").filter(word => word !== "")), then)
     }
     Connections {
@@ -928,7 +939,7 @@ Shared.MonetWindow {
         if (page === "recovery") loadProfileHistory()
         if (page === "updates") {
             loadUpdateHistory()
-            ask("previous", out => sheet.previous = sheet.json(out, {}))
+            loadPrevious()
             ask("whats-new", out => sheet.whatsNew = sheet.json(out, {}))
             ask("went-back", out => sheet.wentBack = sheet.json(out, {}))
             ask("reset-state", out => sheet.resetState = sheet.json(out, {}))
@@ -1351,9 +1362,28 @@ Shared.MonetWindow {
         })
     }
 
+    function loadPrevious() {
+        if (rollbackBusy) return
+        const revision = rollbackRevision
+        ask("previous", out => {
+            if (!sheet.rollbackBusy && revision === sheet.rollbackRevision)
+                sheet.previous = sheet.json(out, {})
+        })
+    }
     function goBack() {
-        previous = changed(previous, ["pending"], true)
-        ask("rollback", () => ask("previous", out => sheet.previous = sheet.json(out, {})))
+        if (rollbackBusy || previous.pending === true) return
+        rollbackRevision += 1
+        rollbackBusy = true
+        rollbackProblem = ""
+        ask("rollback", (out, code) => {
+            const result = sheet.json(out, {})
+            sheet.rollbackBusy = false
+            if (code === 0 && result.ok === true && result.previous && result.previous.pending === true) {
+                sheet.previous = result.previous
+            } else {
+                sheet.rollbackProblem = result.message || i18n("Couldn't choose the previous Monet. Try again.")
+            }
+        })
     }
     function previousName() {
         if (!previous.version) return i18n("the Monet from before")

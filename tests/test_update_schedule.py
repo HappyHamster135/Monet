@@ -162,6 +162,11 @@ class SavedBuilds(unittest.TestCase):
         result = self.helper.previous_monet({"deployments": [self.deployment(booted=True), self.deployment(2)]})
         self.assertFalse(result["sameVersion"])
 
+    def test_local_oci_archives_are_labeled_as_local_builds(self):
+        entry = self.deployment(booted=True)
+        entry["container-image-reference"] = "ostree-unverified-image:oci-archive:/var/tmp/candidate.oci.tar"
+        self.assertTrue(self.helper.deployment_identity(entry)["localBuild"])
+
     def test_foreign_images_do_not_inherit_monets_beta_label(self):
         for reference in ("ostree-image-signed:docker://ghcr.io/jonathanwenell/monet-unrelated:0.9.8-9-beta.4",
                           "ostree-image-signed:docker://example.com/jonathanwenell/monet:0.9.8-9-beta.4"):
@@ -170,8 +175,48 @@ class SavedBuilds(unittest.TestCase):
             self.assertEqual(self.helper.running_beta([entry]), 0)
 
     def test_missing_or_invalid_deployments_have_no_rollback_offer(self):
-        for status in (None, [], {"deployments": None}, {"deployments": [None, self.deployment(booted=True)]}):
+        for status in (None, [], {"deployments": None}, {"deployments": [None, self.deployment(booted=True)]},
+                       {"deployments": [self.deployment()]},
+                       {"deployments": [self.deployment(booted="true"), self.deployment()]},
+                       {"deployments": [self.deployment(booted=True), self.deployment(staged="false")]},
+                       {"deployments": [self.deployment(booted=True), self.deployment(booted=True), self.deployment()]}):
             self.assertEqual(self.helper.previous_monet(status), {})
+
+
+class RollbackFeedback(unittest.TestCase):
+    def setUp(self):
+        self.helper = quick_helper()
+
+    def test_command_failure_keeps_the_reason_and_does_not_offer_restart(self):
+        for code, stderr, reason in ((1, "progress\nRead-only file system\n", "Read-only file system"),
+                                     (126, "", "Couldn't choose")):
+            with self.subTest(code=code), patch.object(self.helper, "run_as_admin", return_value=
+                    subprocess.CompletedProcess([], code, "", stderr)), patch.object(self.helper, "run") as read:
+                result = self.helper.rollback()
+            self.assertFalse(result["ok"])
+            self.assertIn(reason, result["message"])
+            read.assert_not_called()
+
+    def test_unavailable_or_timed_out_command_is_retryable(self):
+        for error in (OSError("helper unavailable"), subprocess.TimeoutExpired("rollback", 120)):
+            with patch.object(self.helper, "run_as_admin", side_effect=error):
+                self.assertFalse(self.helper.rollback()["ok"])
+
+    def test_success_requires_readback_of_the_next_boot(self):
+        current = {"booted": True, "version": "0.9.9-1"}
+        old = {"booted": False, "version": "0.9.8-9", "timestamp": 1795517237}
+        with patch.object(self.helper, "run_as_admin", return_value=
+                subprocess.CompletedProcess([], 0, "Done", "")) as command:
+            for value in (None, "not json", "{}", json.dumps({"deployments": [current, old]}),
+                          json.dumps({"deployments": [dict(old, staged=True), current]})):
+                with patch.object(self.helper, "run", return_value=value):
+                    self.assertFalse(self.helper.rollback()["ok"], value)
+            with patch.object(self.helper, "run", return_value=json.dumps({"deployments": [old, current]})):
+                reply = self.helper.rollback()
+            self.assertTrue(reply["ok"])
+            self.assertTrue(reply["previous"]["pending"])
+            self.assertEqual(reply["previous"]["version"], "0.9.8-9")
+            self.assertEqual(command.call_args.args[0], [f"{self.helper.BINDIR}/monet", "rollback"])
 
 
 class UpdateHistory(unittest.TestCase):

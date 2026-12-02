@@ -1,5 +1,87 @@
 # Testing Monet on real hardware
 
+## 0.9.9-1 beta release refresh — 2 December 2026
+
+The release refresh includes the current rollback, Spotify, dark tooltip and
+preview-retirement changes, plus their regression tests and generated catalogs.
+It keeps VERSION at 0.9.9-1; the beta workflow assigns the next beta number and
+publishes both signed graphics variants and installers after its required checks.
+
+Local image qualification is recorded in
+`target/beta0991-recovery-spotify/final-verification.json`. Both variants booted
+twice and returned to the exact saved stable deployment through the installed
+rollback helper. Secure Boot, SELinux enforcing and the preservation fixtures
+passed. A separate direct Settings flow verified authorization, busy feedback,
+the restart prompt and the resulting stable boot. The original full desktop
+receipt and corrected fixture reruns are retained separately in that directory.
+
+The subsequent Spotify playback fix restores a closed sidebar when another
+playlist starts without route navigation. Its regression fails against the old
+theme and passes with the fix. All 53 Spotify Node checks passed. The follow-up
+NVIDIA image verified 84 installed files, rebuilt the prepared theme from its
+packaged source and passed 122 Chromium renderer checks without JavaScript
+console errors. Evidence is in `target/beta0991-spotify-playback/`; this theme-only
+follow-up was not booted in another VM and did not use live account playback.
+
+These local receipts do not certify a newly rebuilt registry image. The beta
+publication workflow runs general, desktop and native Windows checks for the
+release commit and qualifies the new installer images before opening the
+prerelease. Physical GPU, printer/scanner and live Spotify account coverage
+remain subject to the limitations described in the existing receipts.
+
+## 0.9.9-1 beta rollback follow-up — 2 December 2026
+
+The report was clarified to concern ChatGPT, whose original profile had recovered,
+and a rollback that still booted the same system. The inspected host had a signed
+0.9.9-1 beta 1 and a retained local 0.9.8-9 with layered VPN packages. Its boot
+selection and application data were not changed during this audit. The original
+backend error is not available, so the exact cause of that failed transaction
+cannot be established retrospectively.
+
+The source did contain a definite false-success path: Settings immediately marked
+rollback pending and discarded the helper response. The helper also hid every
+backend error behind a missing-previous-system message. The correction waits for
+the result, preserves the real error, selects the backend from the deployment
+state, verifies the exact saved deployment, and keeps repeat requests idempotent.
+When rpm-ostree must handle a pending update, only that pending update is cleared;
+the target is checked again before the rollback.
+
+Verification on the working tree based on `54984507`:
+
+| Check | Result |
+| --- | --- |
+| Required desktop suite, 260 Python modules | 3,171 checks; 19 expected environment/opt-in skips; one accessibility fixture error, corrected and rerun below |
+| Corrected native editor accessibility and update scheduling | 31 checks; 5 user-manager checks deferred to the VM; all executed checks passed |
+| Focused rollback, update recovery, Settings feedback and preview coverage | 119 checks; the same 5 user-manager skips; all executed checks passed |
+| Rust 1.97.0 workspace and Clippy | 150 tests passed; all-target lint passed with warnings denied |
+| JavaScript and pinned browser extension | 47 Node tests and 11 password-form checks passed |
+| Real isolated device/account services | All 9 VPN, IPP printing, SANE scanning and fresh-account restore scenarios passed |
+| Native update retry and boot mount fixtures | All 5 transient user-service tests passed in the VM; private boot-mount check passed |
+| Generated catalogs and syntax | Catalog check passed; 717 Python and 55 shell files parsed successfully |
+
+The accessibility failure was a fixture startup race: Plasma exposed a scriptable
+applet before its actual control was ready. The fixture now waits for the AT-SPI
+control before opening its editor, and for Orca's event loop and required speech
+events before moving focus. The complete three-test native module passed after
+those changes. The first full-run receipt is retained as a failed run; the passing
+targeted receipt records its resolution rather than replacing that evidence.
+
+An isolated KVM overlay then used the compiled helper against existing installed
+images. It queued the local 0.9.9-1 deployment twice, rebooted into its exact
+identity, queued 0.9.9 twice, and rebooted back into its exact identity. Neither
+repeated request reversed the selection. A separate staged-update test confirmed
+that the pending update was removed, the correct retained deployment was selected,
+and both existing deployments remained. Secure Boot stayed enabled and SELinux
+stayed enforcing. A test document and SQLite records/integrity survived both
+reboots. The original VM disk was mounted read-only beneath the disposable overlay.
+
+Logs, per-module results, image identities, source hashes and the consolidated
+report are in `target/beta-recovery-audit/`. This is source and helper verification
+against older VM images, not qualification of a new complete OS image. The changed
+source still needs both packaged image variants and their install/update/rollback
+checks before publication. Native Windows and real hardware coverage were not
+rerun here; the existing physical-device limitations still apply.
+
 ## 0.9.8-9 Windows disk discovery before login — 24 November 2026
 
 On commit `4738729`, Windows setup reused its initial disk scan when it found

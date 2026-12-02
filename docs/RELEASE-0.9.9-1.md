@@ -1,7 +1,31 @@
 # Monet 0.9.9-1 beta development
 
-This branch follows the 0.9.9 release source. It is development work, not a
-published beta or a replacement for the stable update channel.
+This branch follows the 0.9.9 release source. New changes need their own beta
+image and qualification; existing beta receipts apply only to their recorded
+source. The stable update channel remains separate.
+
+## Rollback reliability
+
+Settings waits for Go back to finish before offering a restart. A failed or
+unconfirmed request keeps the saved-system card available and shows the actual
+error, instead of briefly claiming that the earlier system will start. Duplicate
+clicks are disabled while the request runs, and an older status reply cannot
+overwrite a confirmed result.
+
+The privileged helper reads the saved deployment identities before changing the
+boot order and verifies the exact selected identity afterward. Repeating an
+already queued request leaves it queued. Local OCI imports and deployments with
+rpm-ostree customizations use rpm-ostree; ordinary image deployments keep bootc.
+When a customized system has a pending update, the helper cancels that pending
+update and rechecks the saved systems before selecting the rollback. Retained
+systems stay available. Errors from either backend remain visible. Local OCI
+archives also receive the local-build label in Settings.
+
+The 2 December report concerned a recovered ChatGPT profile and an unsuccessful
+rollback, not a confirmed failure of several applications. These changes do not
+reset application profiles or change database permissions. Source and isolated
+VM verification are recorded in `docs/TESTING.md`; they do not qualify a newly
+packaged beta image by themselves.
 
 ## Desktop and media refinements
 
@@ -32,14 +56,33 @@ Monet clock/painting column and rounded password card on wide displays, and a
 compact centered layout on smaller ones. Native rendering and authentication
 retry fixtures cover both arrangements.
 
-Spotify preserves panel visibility and widths across route changes, without
-overriding deliberate Connect, queue or panel clicks. Shuffled playlist context
+Spotify preserves panel visibility and widths across route changes and playback
+context starts, without overriding deliberate Connect, queue or panel clicks.
+Starting another playlist can reopen Now Playing without changing routes, so
+the native play action also restores the saved panel preference. The bounded
+restoration is cancelled by explicit panel input; pause, resume and automatic
+track changes do not trigger it. Shuffled playlist context
 starts receive fresh native session IDs; explicit track choices and resume are
 unchanged. Duplicate-release matching uses normalized title and a conservative
 duration tolerance after video-to-audio matching, retaining extended/live/remix
 labels. Cached results are repaired without extending their freshness. The
 search popup constrains its scroll host to its glass surface. Unit tests and the
 installed Spotify renderer check navigation, layout and the native shuffle path.
+
+Artist photography has a taller responsive cover. Most listened to by you keeps
+the personal ranking and shows Spotify's total play count for each track, as in
+Popular; unavailable counts remain explicitly unavailable. Older cached rankings
+can acquire these counts without changing their order or freshness. Scrolling
+reduces the header to a compact bar and removes empty header backgrounds.
+Playlist column labels stay directly below that compact bar. Their opaque
+background spans the pane while pinned, avoiding a cut-off strip beside the
+track column without covering the artwork before scrolling.
+
+Expanding lyrics closes the small popup and keeps the underlying page mounted.
+The microphone, close button and Escape leave full lyrics at the same scroll
+position, with expanded releases preserved. Full lyrics cannot open a second
+popup. A later microphone click can reopen the small view with the saved reading
+settings. Deliberate navigation dismisses full lyrics normally.
 
 Quick Settings uses the shared per-app mixer without a master slider. Private
 PipeWire tests verify grouped streams, independent application volume and an

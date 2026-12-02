@@ -101,6 +101,23 @@ ColumnLayout {
         }
     }
     SettingsControls.Card {
+        visible: sheet.restartProblem !== ""
+        tone: look
+        SettingsControls.SettingRow {
+            tone: look
+            divider: false
+            title: sheet.restartProblem
+            objectName: "restartFeedback"
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: title
+            SettingsControls.Pill {
+                tone: look
+                text: i18n("Try again")
+                onClicked: sheet.ask("restart")
+            }
+        }
+    }
+    SettingsControls.Card {
         visible: sheet.updateStaged && !sheet.updateRestartReady && !sheet.betaRestartReady
         tone: look
         SettingsControls.SettingRow {
@@ -341,14 +358,15 @@ ColumnLayout {
             divider: false
             title: sheet.previous.pending === true ? i18n("%1 starts at your next restart", sheet.previousName())
                 : i18n("Go back to %1", sheet.previousName())
-            detail: sheet.previous.pending === true ? i18n("The one you're using now stays too, to come back to.")
+            detail: sheet.rollbackBusy ? i18n("Choosing the previous Monet…")
+                : sheet.rollbackProblem || (sheet.previous.pending === true ? i18n("The one you're using now stays too, to come back to.")
                 : backRow.asking ? i18n("It starts the next time you restart. Your files and apps stay as they are.")
-                : sheet.previousDetail()
+                : sheet.previousDetail())
             Row {
                 spacing: 8
                 SettingsControls.Pill {
                     tone: look
-                    visible: backRow.asking
+                    visible: backRow.asking && !sheet.rollbackBusy
                     text: i18n("Stay")
                     onClicked: backRow.asking = false
                 }
@@ -357,6 +375,7 @@ ColumnLayout {
                     visible: sheet.previous.pending !== true
                     text: backRow.asking ? i18n("Go back at restart") : i18n("Go back")
                     objectName: "rollbackPc"
+                    enabledPill: !sheet.rollbackBusy
                     onClicked: {
                         if (backRow.asking) {
                             backRow.asking = false
@@ -369,6 +388,7 @@ ColumnLayout {
                 SettingsControls.Pill {
                     tone: look
                     visible: sheet.previous.pending === true
+                    objectName: "rollbackRestart"
                     kind: "lily"
                     text: i18n("Restart now")
                     onClicked: sheet.ask("restart")

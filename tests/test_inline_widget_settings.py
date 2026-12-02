@@ -17,9 +17,9 @@ class InlineWidgetSettings(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='monet-editor-accessibility-') as output:
             try:
                 subprocess.run([sys.executable, str(ROOT/'tests/fixtures/editor-accessibility.py'), output],
-                               check=True, timeout=120)
+                               check=True, timeout=180)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-                for name in ('failure-tree.json', 'session.log'):
+                for name in ('failure-tree.json', 'session.log', 'speech.txt', 'orca.log'):
                     path = Path(output)/name
                     if path.exists():
                         print(path.read_text()[-6000:], file=sys.stderr)

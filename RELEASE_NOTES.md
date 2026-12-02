@@ -4,9 +4,12 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 
 ### New in 0.9.9-1: Recovery and everyday controls
 
+- **Go back with confirmation.** Settings confirms that the saved system is selected before offering a restart, keeps failures visible and prevents duplicate rollback requests. Local image installs and customized systems can return to their saved deployment too.
+- **Clearer Spotify pages and lyrics.** Artist covers are taller, Most listened shows each track's total play count, and scrolling uses a compact header with a background that spans the playlist. Expanding lyrics closes the small popup; the microphone closes full lyrics and returns you to the same place in the page.
+- **Readable dark popups.** Dark tooltips and disabled controls use consistent, legible colors across Monet's glass, matte and solid styles.
 - **A calmer restart.** Browser close-tab confirmations keep Monet's shutdown screen visible. Cancel to return to your apps, or explicitly choose Restart anyway or Shut down anyway after the unsaved-work warning. Zen's restored windows are matched to their saved positions rather than their launch order.
 - **A more personal lock screen.** The Monet clock, painting and password card share a clearer layout, with a compact arrangement for smaller screens.
-- **Spotify remembers your layout.** Hidden sidebars stay hidden between pages, shuffled playlist starts get a fresh session, and Most listened combines duplicate releases of the same recording while keeping extended and other distinct versions. Search results stay inside their scrolling glass panel.
+- **Spotify remembers your layout.** Hidden sidebars stay hidden between pages and when another playlist starts. Deliberately opening a panel still takes priority. Shuffled playlist starts get a fresh session, and Most listened combines duplicate releases of the same recording while keeping extended and other distinct versions. Search results stay inside their scrolling glass panel.
 - **Control each app's sound.** Quick Settings now shows app volume controls without changing the master output volume.
 - **Time on your notch.** Activity settings offers separate clocks for the closed notch and inside the open notch, following your time format.
 

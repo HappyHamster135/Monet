@@ -51,10 +51,13 @@
     check('unmatched and instrumental lines have no invented breakdown', !matchingReferents(refs, 'Different song words').length && !matchingReferents(refs, '♪').length);
     check('line matching handles split Genius lines', matchingReferents({referents:[{fragment:'We are walking in the rain'}]}, 'We are walking')[0]?.fragment === 'We are walking in the rain');
 
-    const frame = document.createElement('iframe'); frame.hidden = true; document.body.append(frame);
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;left:-10000px;width:900px;height:700px'; document.body.append(frame);
     try {
         const source = await fetch('/monet-lyrics.js').then(response => response.text());
         const win = frame.contentWindow, doc = win.document;
+        doc.documentElement.dataset.monetSpotify = '1';
+        const style = doc.createElement('style'); style.textContent = await fetch('/monet.css').then(r => r.text()); doc.head.append(style);
         const storage = new Map();
         Object.defineProperty(win, 'localStorage', {value: {getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value)}});
         doc.body.innerHTML = '<div><div class="main-view-container"></div></div><button data-testid="lyrics-button"></button>';
@@ -156,6 +159,12 @@
         check('popup uses manual dismissal with no close shortcut', doc.querySelector('.monet-lyrics-popup')?.getAttribute('popover') === 'manual' && !doc.querySelector('.monet-lyrics-popup [aria-label="Close lyrics"]'));
         history.push('/artist/example'); view.sync();
         check('navigation preserves the open popup', !!doc.querySelector('.monet-lyrics-popup:popover-open'));
+        const main = doc.querySelector('.main-view-container');
+        main.style.cssText = 'height:400px;width:700px;overflow:auto';
+        main.innerHTML = '<div style="height:3000px">Playlist rows</div>';
+        main.scrollTop = 1370;
+        const oldScroll = main.scrollTop;
+
         doc.querySelector('[aria-label="Translate"]').click();
         const size = doc.querySelector('[aria-label="Lyrics font size"]'); size.value = '34'; size.dispatchEvent(new win.Event('input')); size.dispatchEvent(new win.Event('change'));
         doc.querySelector('[aria-label="Synced"]').click();
@@ -163,21 +172,28 @@
         const inflight = noteRequests.at(-1), countBeforeExpand = noteRequests.length, lyricsBeforeExpand = pending.length;
         doc.querySelector('[aria-label="Open full lyrics page"]').click(); await settle();
         check('expanding transfers Genius, pinned line and reading settings', !doc.querySelector('.monet-lyrics-popup') && doc.querySelector('.monet-lyrics-full [aria-label="Notes"]').getAttribute('aria-pressed') === 'true' && doc.querySelector('.monet-lyrics-note-selection').textContent === 'First test line' && doc.querySelector('.monet-lyrics-note-follow').textContent.includes('Pinned') && doc.querySelector('[aria-label="Lyrics font size"]').value === '34' && doc.querySelector('[aria-label="Translate"]').getAttribute('aria-expanded') === 'true' && doc.querySelector('[aria-label="Synced"]').getAttribute('aria-pressed') === 'false');
+        check('full lyrics retains the original route and mounted scroll container', history.location.pathname === '/artist/example' && main.isConnected && main.inert && main.scrollTop === oldScroll);
+        check('full lyrics cannot open a second popup', !doc.querySelector('.monet-lyrics-full [aria-label="Open lyrics popup"]') && !doc.querySelector('.monet-lyrics-popup'));
         check('expanding reuses the player and pending lookups', subscriptions === 1 && !inflight.signal.aborted && noteRequests.length === countBeforeExpand && pending.length === lyricsBeforeExpand);
         inflight.resolve({status:'ok',referents:[{fragment:'First test line',annotations:[annotation]}]}); await settle();
         check('an in-flight annotation renders in the expanded view', !!doc.querySelector('.monet-lyrics-full .monet-lyrics-annotation'));
         const kept = doc.querySelector('.monet-lyrics-full'), oldHost = kept.parentElement, newHost = doc.createElement('div');
         newHost.append(oldHost.querySelector('.main-view-container')); oldHost.replaceWith(newHost); view.sync();
         check('route host replacement preserves the same lyrics view', doc.querySelector('.monet-lyrics-full') === kept && kept.parentElement === newHost && !!kept.querySelector('.monet-lyrics-annotation'));
-        doc.querySelector('[aria-label="Open lyrics popup"]').click(); await settle();
-        check('collapsing keeps the pin, translation and font size', !!doc.querySelector('.monet-lyrics-popup:popover-open') && !doc.querySelector('.monet-lyrics-full') && doc.querySelector('.monet-lyrics-note-selection').textContent === 'First test line' && doc.querySelector('[aria-label="Lyrics font size"]').value === '34' && doc.querySelector('[aria-label="Translate"]').getAttribute('aria-expanded') === 'true');
+        doc.querySelector('[data-testid="lyrics-button"]').click(); await settle();
+        check('microphone exits full lyrics without opening a popup', !doc.querySelector('.monet-lyrics-full,.monet-lyrics-popup'));
+        doc.querySelector('[data-testid="lyrics-button"]').click(); await settle();
+        check('closing restores the previous scroll position and interactivity', main.scrollTop === oldScroll && !main.inert && history.location.pathname === '/artist/example');
+        check('reopening keeps the pin, translation and font size', !!doc.querySelector('.monet-lyrics-popup:popover-open') && !doc.querySelector('.monet-lyrics-full') && doc.querySelector('.monet-lyrics-note-selection').textContent === 'First test line' && doc.querySelector('[aria-label="Lyrics font size"]').value === '34' && doc.querySelector('[aria-label="Translate"]').getAttribute('aria-expanded') === 'true');
         doc.querySelector('[aria-label="Follow current lyric"]').click(); await settle();
         check('Genius can follow while lyrics scrolling is static', doc.querySelector('.monet-lyrics-note-selection').textContent === 'Second test line' && doc.querySelector('.monet-lyrics-note-follow').textContent === 'Following current lyric');
         doc.querySelector('[aria-label="Close notes"]').click();
         doc.querySelector('[aria-label="Open full lyrics page"]').click(); await settle();
         check('expanding keeps a dismissed card hidden and its markers enabled', doc.querySelector('.monet-lyrics-notes').hidden && doc.querySelector('.monet-lyrics-full').dataset.breakdowns === 'true');
         doc.querySelector('[aria-label="Notes"]').click();
-        doc.querySelector('[aria-label="Open lyrics popup"]').click(); await settle();
+        doc.querySelector('[data-testid="lyrics-button"]').click(); await settle();
+        check('microphone exits full lyrics without opening a popup', !doc.querySelector('.monet-lyrics-full,.monet-lyrics-popup'));
+        doc.querySelector('[data-testid="lyrics-button"]').click(); await settle();
         check('disabled Genius remains disabled when switching views', doc.querySelector('.monet-lyrics-notes').hidden && doc.querySelector('[aria-label="Notes"]').getAttribute('aria-pressed') === 'false');
         const saved = JSON.parse(storage.get('monet.spotify.lyrics.v1'));
         check('chosen reading settings persist without saving song content', saved.size === 34 && saved.translation && !saved.sync && !saved.breakdowns && !('noteAnchor' in saved));
@@ -198,9 +214,28 @@
         await new Promise(resolve => setTimeout(resolve, 250));
         check('manual selection remains pinned while the playback clock advances', doc.querySelector('.monet-lyrics-note-selection').textContent === 'First test line');
         stateNow.isPaused = true; listener();
-        doc.querySelector('[aria-label="Open lyrics popup"]').click(); await settle();
+        doc.querySelector('[data-testid="lyrics-button"]').click(); await settle();
+        check('microphone exits full lyrics without opening a popup', !doc.querySelector('.monet-lyrics-full,.monet-lyrics-popup'));
+        doc.querySelector('[data-testid="lyrics-button"]').click(); await settle();
         doc.querySelector('[data-testid="lyrics-button"]').click(); await settle();
         check('lyrics icon closes the popup and unsubscribes', !doc.querySelector('.monet-lyrics-popup') && subscriptions === 0);
+        for (const [position, close] of [[0, 'button'], [1370, 'escape'], [main.scrollHeight, 'microphone']]) {
+            main.scrollTop = position; const savedTop = main.scrollTop;
+            const route = history.location.pathname;
+            doc.querySelector('[data-testid="lyrics-button"]').click(); await settle();
+            doc.querySelector('[aria-label="Open full lyrics page"]').click(); await settle();
+            if (close === 'button') doc.querySelector('.monet-lyrics-full [aria-label="Close lyrics"]').click();
+            else if (close === 'escape') doc.querySelector('.monet-lyrics-full').dispatchEvent(new win.KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+            else doc.querySelector('[data-testid="lyrics-button"]').click();
+            await settle();
+            check('returns to exact scroll position using ' + close, main.scrollTop === savedTop && !main.inert
+                && history.location.pathname === route && !doc.querySelector('.monet-lyrics-full,.monet-lyrics-popup'));
+        }
+        doc.querySelector('[data-testid="lyrics-button"]').click(); await settle();
+        doc.querySelector('[aria-label="Open full lyrics page"]').click(); await settle();
+        history.push('/album/another'); view.sync();
+        check('deliberate navigation dismisses full lyrics and restores interaction', !doc.querySelector('.monet-lyrics-full') && !main.inert);
+
     } finally { frame.remove(); }
     return {passed: passed.length, checks: passed};
 })();

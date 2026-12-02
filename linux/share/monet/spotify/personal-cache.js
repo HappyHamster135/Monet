@@ -6,6 +6,12 @@
     const artistURI = /^spotify:artist:[a-zA-Z0-9]+$/, trackURI = /^spotify:track:[a-zA-Z0-9]+$/;
     const imageURL = /^(https:\/\/i\.scdn\.co\/image\/[a-zA-Z0-9]+|spotify:image:[a-zA-Z0-9]+)$/;
     const title = value => typeof value === 'string' ? value.slice(0, 512) : '';
+    function playCount(track) {
+        const value = track?.playcount;
+        if (typeof value !== 'number' && !(typeof value === 'string' && /^\d{1,15}$/.test(value))) return null;
+        const count = Number(value);
+        return Number.isSafeInteger(count) && count >= 0 ? count : null;
+    }
     function artwork(track) {
         const sources = track?.albumOfTrack?.coverArt?.sources;
         if (!Array.isArray(sources)) return null;
@@ -22,15 +28,16 @@
         const image = artwork(track)?.url;
         return [track.uri, title(track.name), title(track.albumOfTrack?.name),
             Math.max(0, Math.min(Number(track.duration?.totalMilliseconds) || 0, 24 * 60 * 60 * 1000)),
-            imageURL.test(image || '') && image.length <= 256 ? image : ''];
+            imageURL.test(image || '') && image.length <= 256 ? image : '', playCount(track)];
     }
     function unpack(row) {
-        if (!Array.isArray(row) || row.length !== 5 || !trackURI.test(row[0])
+        if (!Array.isArray(row) || ![5, 6].includes(row.length) || !trackURI.test(row[0])
             || typeof row[1] !== 'string' || !row[1] || row[1].length > 512
             || typeof row[2] !== 'string' || row[2].length > 512
             || !Number.isFinite(row[3]) || row[3] < 0 || row[3] > 86400000
-            || typeof row[4] !== 'string' || row[4].length > 256 || row[4] && !imageURL.test(row[4])) return null;
-        return {uri: row[0], name: row[1], duration: {totalMilliseconds: row[3]},
+            || typeof row[4] !== 'string' || row[4].length > 256 || row[4] && !imageURL.test(row[4])
+            || row.length === 6 && row[5] !== null && playCount({playcount: row[5]}) === null) return null;
+        return {uri: row[0], name: row[1], duration: {totalMilliseconds: row[3]}, playcount: row[5] ?? null,
             albumOfTrack: {name: row[2], coverArt: {sources: row[4] ? [{width: 64, url: row[4]}] : []}}};
     }
     // Compare within one artist's ranking. Album/reissue names do not identify a
@@ -142,6 +149,17 @@
             // timestamp, changing order, or fetching listening history again.
             if (updated) changed();
         }
+        function setPlayCount(uri, count) {
+            count = playCount({playcount: count});
+            if (!trackURI.test(uri) || count === null) return;
+            let updated = false;
+            for (const track of [...entries.values()].flatMap(entry => entry.tracks)
+                .concat([...versions.values()].map(version => version.audio))) {
+                if (track.uri === uri && track.playcount !== count) { track.playcount = count; updated = true; }
+            }
+            // Metadata repair must not make an old listening ranking fresh.
+            if (updated) changed();
+        }
         function put(uri, tracks, complete, at = clock()) {
             if (!artistURI.test(uri) || !validTime(at)) return;
             const compact = combine(tracks).slice(0, 10).map(pack).filter(Boolean).map(unpack);
@@ -162,7 +180,7 @@
                 if (!entries.has(uri)) put(uri, tracks, true, at);
             }
         }
-        return {get, put, seed, flush, setArtwork, canonical, combine, findTrack, setVersion};
+        return {get, put, seed, flush, setArtwork, setPlayCount, canonical, combine, findTrack, setVersion};
     }
-    globalThis.MonetPersonalCache = {create, artwork, sameRecording, key, freshFor, maxArtists, maxBytes};
+    globalThis.MonetPersonalCache = {create, artwork, playCount, sameRecording, key, freshFor, maxArtists, maxBytes};
 })();
