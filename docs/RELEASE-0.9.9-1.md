@@ -29,6 +29,13 @@ packaged beta image by themselves.
 
 ## Desktop and media refinements
 
+Embedded widget settings keep pending edits separate from background configuration
+refreshes. A reload during the autosave delay no longer resets the edited control
+or stops its save; unrelated refreshed settings are preserved. History requests
+already flush pending edits before undo or restore. The native regression changes
+another configuration key during a pointer edit and checks both saved values and
+the displayed control, alongside the existing switch, restore and live editor checks.
+
 The release registry now uses `ghcr.io/jonathanwenell/monet` and `monet-amd`
 following the GitHub account rename. Installer defaults, release signing and
 update checks use these exact repositories. Historical deployment identities

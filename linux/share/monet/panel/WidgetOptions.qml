@@ -15,6 +15,7 @@ ColumnLayout {
     property var pageWrapper: null
     property int selectedCategory: -1
     property bool applying: false
+    property var pendingKeys: ({})
     property var categories: []
     readonly property var configuration: Plasmoid.configuration
     function applicationWindow() { return applicationHost }
@@ -40,25 +41,35 @@ ColumnLayout {
             if (typeof page.saveConfig === "function") page.saveConfig()
             configuration.keys().forEach(key => {
                 const property = "cfg_" + key
-                if (property in page) configuration[key] = page[property]
+                if (pendingKeys[key] && property in page) configuration[key] = page[property]
             })
             configuration.writeConfig()
+            pendingKeys = ({})
             monetWidgetSettings.saved()
         } finally { applying = false }
     }
-    function changed() { if (!applying) saveTimer.restart() }
+    function changed(key) {
+        if (applying) return
+        if (key) pendingKeys[key] = true
+        else configuration.keys().forEach(name => {
+            if ("cfg_" + name in page) pendingKeys[name] = true
+        })
+        saveTimer.restart()
+    }
     function refresh() {
         if (applying || !page) return
-        saveTimer.stop()
         applying = true
         configuration.keys().forEach(key => {
             const property = "cfg_" + key
-            if (property in page) page[property] = configuration[key]
+            // A delayed config reload must not discard an edit waiting for
+            // the save timer. Other keys still follow external changes.
+            if (!pendingKeys[key] && property in page) page[property] = configuration[key]
         })
         applying = false
     }
     function open(index) {
         flush()
+        pendingKeys = ({})
         if (page) { monetWidgetSettings.removePage(page); page = null }
         applicationHost.pageStack.clear()
         if (pageWrapper) { pageWrapper.destroy(); pageWrapper = null }
@@ -81,14 +92,14 @@ ColumnLayout {
         }
         if (page) configuration.keys().forEach(key => {
             const notify = page["cfg_" + key + "Changed"]
-            if (notify && typeof notify.connect === "function") notify.connect(changed)
+            if (notify && typeof notify.connect === "function") notify.connect(() => changed(key))
         })
         // Use direct connections like the cfg_ notifications above. Retargeting
         // a Connections object to compiled pages crashed Qt 6.11 in live Plasma
         // even though those same pages passed the standalone widget fixture.
         if (page) ["configurationChanged", "settingValueChanged"].forEach(name => {
             const notify = page[name]
-            if (notify && typeof notify.connect === "function") notify.connect(changed)
+            if (notify && typeof notify.connect === "function") notify.connect(() => changed())
         })
         applying = false
     }

@@ -2,6 +2,23 @@
 
 ## 0.9.9-1 beta release refresh — 2 December 2026
 
+The first publication attempt on `730c71eb` passed general, Linux and Windows
+jobs, but its required desktop suite reported one failing module out of 3,171
+checks (19 expected skips): the native widget-settings click did not persist.
+That failure prevented beta reservation and publication. Isolated reproduction
+showed that the click and its change signal arrived, then a delayed configuration
+refresh reset the value and cancelled its pending autosave.
+
+The correction tracks edited keys until the save completes, writes those keys
+and lets unrelated controls continue following external updates. The native
+regression explicitly reloads a changed caption while a checkbox edit awaits
+autosave. It fails on the previous QML and passes in three independent private
+display runs with the correction. Evidence is retained in
+`target/beta0991-release2/inline-race-checks.json`. The complete three-test native
+widget-settings module then passed, with no skips, including live Plasma,
+keyboard and Orca coverage (`inline-settings-fixed.json`). The release pipeline is rerun
+for the corrected source rather than treating the earlier run as successful.
+
 The release refresh includes the current rollback, Spotify, dark tooltip and
 preview-retirement changes, plus their regression tests and generated catalogs.
 It keeps VERSION at 0.9.9-1; the beta workflow assigns the next beta number and

@@ -140,8 +140,19 @@ int main(int argc, char **argv) {
         require(settled == 3, "Focused checkbox did not settle inside its viewport");
         if (qEnvironmentVariableIsSet("MONET_INLINE_SETTINGS_DEBUG")) QTest::qWait(1500);
         QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, toggle->mapToScene(QPointF(15,15)).toPoint());
+        require(toggle->property("checked").toBool(), "Pointer did not toggle the widget option");
+        // Reload an unrelated setting while this edit awaits its save timer.
+        // KConfig also notifies the old enabled value; it must not erase the
+        // pending click or have its new caption overwritten by that save.
+        auto *firstScheme = first->configScheme();
+        firstScheme->findItemByName("caption")->setProperty(QStringLiteral("Externally refreshed caption"));
+        firstScheme->blockSignals(true); firstScheme->save(); firstScheme->read(); firstScheme->blockSignals(false);
+        firstScheme->configChanged();
+        first->configChanged();
         for (int i = 0; i < 50 && !first->configuration()->value("enabled").toBool(); ++i) QTest::qWait(100);
         require(first->configuration()->value("enabled").toBool(), "Click was not saved to its widget");
+        require(first->configuration()->value("caption").toString() == "Externally refreshed caption", "Pending click overwrote an unrelated external setting");
+        require(page->property("cfg_caption").toString() == "Externally refreshed caption", "External setting did not refresh its visible control");
         page->setProperty("cfg_caption", QStringLiteral("Saved before switching"));
         host->setProperty("applet", QVariant::fromValue<QObject *>(second)); QTest::qWait(200);
         require(first->configuration()->value("caption").toString() == "Saved before switching", "Switch lost pending text");
