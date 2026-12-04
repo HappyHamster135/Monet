@@ -12,6 +12,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.test import private_session, private_plasmashell, stop
+from tests.notch_fixture import system_share
 from wayland_pointer import Pointer
 
 
@@ -65,7 +66,10 @@ def run(output, scale, installed=False, height=25, hover=False, overlap=False, q
                 return json.loads(subprocess.check_output([sys.executable,'-c','import json;from tests.test_resume import r;print(json.dumps(r.kwin_script('+repr(script)+')))'],cwd=ROOT,env=env,text=True,timeout=10))
 
             try:
-                stage = 'import runpy; m=runpy.run_path('+repr(str(ROOT/'tools/install-desktop-preview.py'))+',run_name="fixture");m["apply"](m["notch_plan"]())'
+                share = Path('/usr/share') if installed else system_share(Path(env['HOME']) / 'system-share')
+                stage = ('import runpy; from pathlib import Path; m=runpy.run_path('
+                         + repr(str(ROOT/'tools/install-desktop-preview.py'))
+                         + ',run_name="fixture");m["apply"](m["notch_plan"](Path('+repr(str(share))+')))')
                 subprocess.run([sys.executable, '-c', stage], env=env, check=True, stdout=log, stderr=log, timeout=30)
                 data = Path(env['XDG_DATA_HOME'])
                 if installed:

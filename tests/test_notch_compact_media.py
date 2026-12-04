@@ -10,11 +10,10 @@ import unittest
 from tools.test import private_session, stop
 
 ROOT = Path(__file__).resolve().parents[1]
-NATIVE = importlib.util.find_spec('PySide6') and Path(
-    '/usr/share/plasma/plasmoids/org.monet.notch/metadata.json').is_file()
+NATIVE = importlib.util.find_spec('PySide6') and importlib.util.find_spec('dbus')
 
 
-@unittest.skipUnless(NATIVE, 'requires the installed Monet Qt desktop')
+@unittest.skipUnless(NATIVE, 'requires the native Qt/D-Bus test runtime')
 class CompactMedia(unittest.TestCase):
     def test_transport_hover_geometry_and_settings(self):
         with private_session() as env:
@@ -32,12 +31,14 @@ def fixture():
     from PySide6.QtQuick import QQuickItem, QQuickView
     from PySide6.QtTest import QTest
 
-    # Match the installed package's shared QML types, but use current source.
+    # Build the installed package layout without depending on the host's Monet.
+    from tests.notch_fixture import system_share
+    share = system_share(Path.home() / 'system-share')
     spec = importlib.util.spec_from_file_location('desktop_preview', ROOT / 'tools/install-desktop-preview.py')
     preview = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(preview)
     ui = Path.home() / 'ui'
-    for path, (data, _) in preview.notch_plan().items():
+    for path, (data, _) in preview.notch_plan(share).items():
         marker = '/org.monet.notch/contents/ui/'
         if marker in str(path):
             target = ui / str(path).split(marker, 1)[1]

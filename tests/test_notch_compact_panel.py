@@ -9,11 +9,11 @@ import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
-NATIVE=(Path('/usr/share/plasma/plasmoids/org.monet.notch/metadata.json').is_file()
-        and shutil.which('kwin_wayland') and importlib.util.find_spec('PySide6'))
+NATIVE=(shutil.which('kwin_wayland') and shutil.which('plasmashell')
+        and importlib.util.find_spec('PySide6'))
 
 
-@unittest.skipUnless(NATIVE, 'requires the installed Monet/Plasma desktop')
+@unittest.skipUnless(NATIVE, 'requires the native Qt/Plasma test runtime')
 class CompactPanel(unittest.TestCase):
     def exercise(self, scale, height, hover, overlap=False, quick=False):
         with tempfile.TemporaryDirectory(prefix='monet-compact-panel-') as folder:
