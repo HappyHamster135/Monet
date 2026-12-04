@@ -117,6 +117,10 @@ C.ScrollView {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
                     diameter: 40; text: modelData.label; icon.name: modelData.icon
                     symbol: modelData.key
+                    checked: modelData.checked === true
+                    enabled: modelData.enabled !== false
+                    Accessible.checkable: modelData.checked !== undefined
+                    Accessible.checked: checked
                     onClicked: controls.selected(modelData.key)
                 }
             }

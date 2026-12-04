@@ -1,5 +1,44 @@
 # Monet: Project Plan
 
+## Active polish continuation — 3 December 2026
+
+The user requested continued OS polish and feature implementation, prioritizing
+updates, recovery and reliability. Published `v0.9.9-1-beta.2` remains the release
+baseline; this continuation is local work.
+
+- Implemented: explicit running/next system identities; confirmed automatic-update
+  settings; honest beta-check failures and retry; stale-response and duplicate-action
+  guards; failure-aware saved-system checks and diagnostics; read-only service fallback
+  for rollback readback; and verified app focus in the optional release desktop tour.
+- Verification: 241 checks, five expected opt-in skips, no failures; native KWin focus
+  observer validation; light/dark and Swedish 150% Settings renders; matching CLI and
+  read-only service results on this PC. Five additional checks pass for the final
+  narrow-window layout, followed by offscreen and private Wayland captures. Details and limits are recorded in
+  [the current development notes](docs/RELEASE-0.9.9-1.md).
+- Installed locally on request: a complete 0.9.9-1 NVIDIA image contains the current
+  runtime source, passes its packaged checks, and is selected for the next restart.
+  Live application succeeded; 90 installed files match, and Settings, Plasma and
+  Spotify have reloaded. Recovery deployments and automatic updates off are retained.
+  Evidence: `target/local-install-20261203/verification.json`.
+- Spotify follow-up installed: a faded photograph behind personal artist tracks,
+  a divider spanning the full sticky playlist strip, and explicit sidebar close
+  controls in place of the first-button shortcut that could open the song menu.
+  The new pending image supersedes the earlier local image; its installed files
+  and real Spotify controls were verified. See the current development notes.
+- Before another release: rerun the installed-image/Setup VM qualification. The new
+  VM observer has component validation, not a new complete installation-tour receipt.
+  This local installation has not been rebooted, and no new release was published.
+- Backup reliability follow-up, 4 December: failed or incomplete copies retain
+  their previous success date and recovery files; failed hourly snapshots stop
+  before retention; progress records publish atomically. Scheduled backups are
+  included in Recovery. All 92 focused cases pass, including the five native
+  systemd cases run separately, plus 29 packaged checks and three real Btrfs
+  scenarios. Local image `cbebfd2e4e8c` is staged and live-applied, with 142 file
+  hashes verified and pinned recovery systems retained. The earlier Spotify,
+  notch and window fixes are preserved; no reboot or publication occurred.
+- Keep local test/build concurrency limited. Do not equate source tests with a new
+  installed OS image or mutate the owner's automatic-update preference during tests.
+
 ## 0.9.4 replacement build — published — 2026-10-30
 
 At the user's request, the existing [0.9.4 release](https://github.com/HappyHamster135/Monet/releases/tag/v0.9.4)

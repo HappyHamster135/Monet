@@ -66,6 +66,7 @@ var paths = {
     usb: 'M12 21V3m-3 3 3-3 3 3M12 14l6-4V7M12 17l-6-4v-3M16 4h4v3h-4ZM8 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
     bluetooth: 'm7 6 10 12-5 4V2l5 4L7 18',
     wheel: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 3v6m0 6v6M3 12h6m6 0h6M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+    settings: 'M10 2h4l.6 2.6 2.1 1.2 2.6-.8 2 3.5-2 1.8v3.4l2 1.8-2 3.5-2.6-.8-2.1 1.2L14 22h-4l-.6-2.6-2.1-1.2-2.6.8-2-3.5 2-1.8v-3.4l-2-1.8 2-3.5 2.6.8 2.1-1.2ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
     timer: 'M15 2H9m3 0v3m7 1 2 2M21 14a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 8v6l3 2',
     calendar: 'M3 5h18v17H3ZM3 10h18M8 2v6m8-6v6M7 14h1m3 0h1m3 0h1M7 18h1m3 0h1m3 0h1',
     image: 'M3 3h18v18H3Zm0 14 6-6 5 5 3-3 4 4M16 7h.1',
@@ -97,7 +98,7 @@ var aliases = {
     media:'music', notifications:'bell', theme:'sun', agents:'terminal', 'process-control':'activity',
     ports:'network', processes:'activity', 'monitor-alerts':'bell', fans:'fan', devices:'usb',
     'quick-panel':'grid', 'wheel-settings':'wheel', 'keyboard-light':'keyboard', 'empty-trash':'trash',
-    'notch-settings':'wheel', 'text-tools':'text', 'color-tools':'pipette',
+    'notch-settings':'settings', 'text-tools':'text', 'color-tools':'pipette',
     'switch-appearance':'sun', 'automatic-appearance':'moon', 'command-bar':'search',
     time:'timer', calendars:'calendar', 'tool-screenshot':'camera', 'tool-record':'record'
 }

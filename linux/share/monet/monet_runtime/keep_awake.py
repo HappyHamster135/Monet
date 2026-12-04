@@ -19,6 +19,7 @@ XML = '''<node><interface name="org.monet.KeepAwake">
 <signal name="StatusChanged"><arg type="s"/></signal>
 <method name="GetStatus"><arg type="s" direction="out"/></method>
 <method name="SetDuration"><arg type="i" direction="in"/><arg type="s" direction="out"/></method>
+<method name="SetEnabled"><arg type="b" direction="in"/><arg type="s" direction="out"/></method>
 <method name="ReloadRules"><arg type="s" direction="out"/></method>
 <method name="WindowsChanged"><arg type="s" direction="in"/></method>
 </interface></node>'''
@@ -38,13 +39,15 @@ class Controller:
         self.reasons = []
         self.watching = False
         self.rule_display = self.holding_display = False
+        self.rules_paused = False
 
     def status(self):
         remaining = max(0, math.ceil(self.end-self.clock())) if self.end else 0
         return dict(active=self.cookies is not None, duration=self.duration, end=self.end,
                     remaining=remaining, indefinite=self.duration == -1,
-                    pending=bool((self.duration or self.reasons) and self.cookies is None), error=self.error,
-                    reasons=self.reasons, display=self.holding_display, watching=self.watching)
+                    pending=bool((self.duration or self.reasons and not self.rules_paused) and self.cookies is None), error=self.error,
+                    reasons=self.reasons, display=self.holding_display, watching=self.watching,
+                    rulesPaused=self.rules_paused)
 
     def set_duration(self, seconds):
         if type(seconds) is not int or seconds not in (-1, 0) and not 1 <= seconds <= 86400:
@@ -58,7 +61,22 @@ class Controller:
         self.apply_manual(seconds, end)
         return dict(ok=not self.error, state=self.status(), error=self.error)
 
+    def set_enabled(self, enabled):
+        if type(enabled) is not bool:
+            return dict(ok=False, state=self.status(), error='request')
+        previous = self.rules_paused
+        # Turning off must release even an automatic hold. Pause that active
+        # set of rules until it clears, without changing saved preferences.
+        self.rules_paused = bool(not enabled and self.reasons)
+        result = self.set_duration(-1 if enabled else 0)
+        if result.get('error') == 'timer-storage':
+            self.rules_paused = previous
+            result['state'] = self.status()
+        return result
+
     def apply_manual(self, duration, end):
+        if duration:
+            self.rules_paused = False
         self.duration, self.end = duration, end
         self.acquire()
         self.changed()
@@ -67,11 +85,13 @@ class Controller:
         if reasons == self.reasons and display == self.rule_display and not self.error:
             return
         self.reasons, self.rule_display = reasons, display
+        if not reasons:
+            self.rules_paused = False
         self.acquire()
         self.changed()
 
     def acquire(self):
-        if not (self.duration or self.reasons):
+        if not (self.duration or self.reasons and not self.rules_paused):
             self.release()
             self.error = ''
             return
@@ -117,6 +137,7 @@ class Controller:
         self.release()
         self.duration, self.end, self.error = 0, 0., ''
         self.reasons = []
+        self.rules_paused = False
 
 
 class DesktopBackend:
@@ -222,8 +243,8 @@ def main():
             monitor.reload()
             result = controller.status()
             GLib.idle_add(quit_if_idle)
-        elif method == 'SetDuration':
-            result = controller.set_duration(args.unpack()[0])
+        elif method in ('SetDuration', 'SetEnabled'):
+            result = (controller.set_duration if method == 'SetDuration' else controller.set_enabled)(args.unpack()[0])
             arm_expiry()
             if not controller.duration:
                 GLib.idle_add(quit_if_idle)

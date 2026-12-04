@@ -131,9 +131,11 @@ function isSnapPreview(w) {
     return w.pid === -1 && !w.resourceClass && w.captionNormal === "Monet snap preview"
 }
 
-// Something already where the bar would go, which it mustn't cover: a window above this one (a
-// menu, a notification, another app), or a panel along that edge, even while it's hidden away
-// (pointing at the edge brings the panel back there instead). ignore: the bar's own window.
+// Panels, menus, modal dialogs and notifications keep their own input area.
+// A normal app may overlap the controls: aimedAt has already picked the window
+// at the exposed edge under the pointer. Its title can overlay that other app
+// without raising or focusing either window just because the pointer arrived.
+// Hidden edge panels still take priority. ignore: the bar's own window.
 function covered(w, bar, stacking, desktop, ignore) {
     var at = stacking.indexOf(w)
     for (var i = 0; i < stacking.length; i++) {
@@ -148,6 +150,9 @@ function covered(w, bar, stacking, desktop, ignore) {
         if (i < at || o.minimized || o.hidden)
             continue
         if (desktop && !o.onAllDesktops && o.desktops && o.desktops.indexOf(desktop) < 0)
+            continue
+        if (o.managed && o.normalWindow && !o.specialWindow && !o.popupWindow
+                && !o.transient && !o.modal && !o.fullScreen)
             continue
         if (overlaps(o.frameGeometry, bar))
             return true

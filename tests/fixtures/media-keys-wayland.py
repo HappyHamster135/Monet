@@ -31,6 +31,7 @@ def player(name):
             f.write(f"{name} {action}\n")
     class Service(dbus.service.Object):
         track_id = "/sample"
+        title = "Fixture"
         state = "Playing" if name in ("Video", "Monitor") else "Paused"
 
         @dbus.service.method("org.freedesktop.DBus.Properties", in_signature="s", out_signature="a{sv}")
@@ -42,7 +43,7 @@ def player(name):
             return {"PlaybackStatus": self.state, "CanControl": name != "Monitor", "CanPlay": name != "Monitor", "CanPause": name != "Monitor",
                     "CanSeek": True, "CanGoNext": True, "CanGoPrevious": True, "Volume": .5, "Rate": 1.,
                     "MinimumRate": 1., "MaximumRate": 1., "Position": dbus.Int64(0),
-                    "Metadata": dbus.Dictionary({"xesam:title": "Fixture", "mpris:trackid": dbus.ObjectPath(self.track_id),
+                    "Metadata": dbus.Dictionary({"xesam:title": self.title, "mpris:trackid": dbus.ObjectPath(self.track_id),
                                                  "mpris:length": dbus.Int64(120_000_000)}, signature="sv")}
 
         @dbus.service.method("org.freedesktop.DBus.Properties", in_signature="ss", out_signature="v")
@@ -52,6 +53,11 @@ def player(name):
         @dbus.service.signal("org.freedesktop.DBus.Properties", signature="sa{sv}as")
         def PropertiesChanged(self, interface, props, invalid):
             pass
+
+        @dbus.service.method("org.monet.TestPlayer", in_signature="s")
+        def SetTitle(self, title):
+            self.title = str(title)
+            self.PropertiesChanged(PLAYER, {"Metadata": self.GetAll(PLAYER)["Metadata"]}, [])
 
         def change(self, action, state):
             record(action)

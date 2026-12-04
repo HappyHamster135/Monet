@@ -121,7 +121,11 @@ Item {
         onTriggered: root.now = Date.now()
     }
     onClockVisibleChanged: if (clockVisible) root.now = Date.now()
-    readonly property int restWidth: (root.configuration.wide ? 244 : 178) + (configuration.closedClock ? clockWidth + 8 : 0)
+    readonly property int compactHeight: 32
+    readonly property int restWidth: islandOpen && compactRepresentationItem?.closedWidth
+        ? compactRepresentationItem.closedWidth : Math.ceil(Math.min(Math.max(1, (root.Screen.width || 640) - 24),
+        root.compactRepresentationItem?.interactionWidth ||
+        Math.max(root.configuration.wide ? 244 : 178, root.compactRepresentationItem?.naturalWidth || 0)))
     readonly property var panelSurface: pages
     Binding {
         target: root.containment
@@ -248,7 +252,8 @@ Item {
             if (!item) return rows.find(row => row.key === key)
             if (item.action && tools.hidden.includes(item.action)) return null
             if (["controls","captures","system"].includes(key) && !rows.some(row => row.key === key)) return null
-            return Object.assign({}, item, {color:rows.find(row => row.key === key)?.color || "#8ed1c3"})
+            return Object.assign({}, item, {color:rows.find(row => row.key === key)?.color || "#8ed1c3"},
+                key === "awake" ? {checked:!!awakeModel.item?.active,enabled:!!awakeModel.item && !awakeModel.item.busy} : {})
         }).filter(Boolean)
         // The optional combined activity appears only while a timer and music
         // are active; editing ordinary pages must not disable that preference.
@@ -258,7 +263,7 @@ Item {
     onSectionsChanged: if (utilityPage && !availableRoute(utilityPage)) {
         utilityPage = ""; overview = true
     }
-    readonly property string pageTitle: overview ? i18n("Sections") : utilityPage === "controls" ? i18n("Controls")
+    readonly property string pageTitle: overview ? i18n("Home") : utilityPage === "controls" ? i18n("Controls")
         : utilityPage.startsWith("agent-") ? (utilityPage === "agent-claude" ? "Claude Code" : utilityPage === "agent-codex" ? "Codex" : i18n("Session file"))
         : utilityPage.startsWith("tool-") ? (toolRows.find(entry => entry.key === utilityPage.slice(5))?.label || (utilityPage === "tool-calendars" ? i18n("Link a calendar…") : utilityPage === "tool-downloads" ? i18n("Watch downloads") : i18n("Tools")))
         : utilityPage === "captures" ? i18n("Recent captures") : utilityPage === "system" ? i18n("System") : utilityPage === "together" ? i18n("Music and timer") : displayShelf ? i18n("File shelf") : showingWatch ? i18n("Watch")
@@ -279,20 +284,21 @@ Item {
     readonly property bool offerShelf: tools.offers("shelf")
     readonly property bool offerDownloads: tools.offers("downloads")
     readonly property bool offerAgents: tools.offers("agents")
-    readonly property bool offerAwake: tools.offers("awake") && visibleTabs.includes(2)
+    readonly property bool offerAwake: tools.offers("awake")
     property bool viewingAwake: false
     readonly property bool timerStrip: visibleTabs.includes(2) && (!!countdown.completion || countdown.waiting
         || (root.configuration.countdown && countdown.active))
     readonly property bool timePageVisible: islandOpen && !overview && !utilityPage && !searching && !displayShelf && !showingWatch && !viewingAwake && tab === 2
     readonly property bool awakeStrip: !!(root.configuration.awake && awakeModel.item?.active
-        && !timerStrip && !watch.registered && (awakeModel.item.state.duration || !playing))
+        && !timerStrip && !watch.registered && (awakeModel.item.sessionState.duration || !playing))
     onCombinedChanged: if (!combined && utilityPage === "together") { utilityPage = ""; overview = true }
     onOfferAwakeChanged: if (!offerAwake) viewingAwake = false
     Loader {
         id: awakeModel
-        active: root.offerAwake && power.active && (root.configuration.awake || root.viewingAwake)
+        active: root.offerAwake && power.active
         source: "NotchAwake.qml"
     }
+    function toggleAwake() { if (root.offerAwake && awakeModel.item) awakeModel.item.toggle() }
     readonly property bool offerWatch: tools.offers("watch")
     onOfferShelfChanged: if (!offerShelf) viewingShelf = false
     onOfferDownloadsChanged: {
@@ -370,7 +376,7 @@ Item {
     NotchShortcuts {
         id: shortcuts
         sections: root.sections; hidden: tools.hidden; available: root.availableRoute
-        onRouteRequested: key => navigation.openTab(key)
+        onRouteRequested: key => { if (key === "awake") root.toggleAwake(); else navigation.openTab(key) }
         onToolRequested: key => root.selectTool(key)
         onApplicationRequested: key => {
             // Full applications keep their normal windows; choosing a shortcut
@@ -402,7 +408,8 @@ Item {
     Connections { target: root; function onIslandOpenChanged() { if (root.islandOpen) { tools.reload(); shortcutCatalog.read() } } }
     function railEntries(side) {
         const saved = side === "left" ? root.configuration.leftRail : root.configuration.rightRail
-        return shortcuts.entries(saved || (side === "left" ? "time" : "controls,mixer,files"))
+        return shortcuts.entries(saved || (side === "left" ? "time" : "controls,mixer,files")).map(row =>
+            row.key === "awake" ? Object.assign({},row,{checked:!!awakeModel.item?.active,enabled:!!awakeModel.item && !awakeModel.item.busy}) : row)
     }
     function openPill() {
         if (hoverPreview.previewing) { hoverPreview.adopt(); return }
@@ -413,17 +420,16 @@ Item {
     function showPill() {
         rememberRoute = !hoverPreview.previewing
         const notice = root.noticeSummary?.noticeId || 0
-        const toAwake = awakeStrip
-        if (!(root.configuration.openActivity ?? true)) {
-            navigation.openTab(root.configuration.reopen === "last" && availableRoute(lastRoute) ? lastRoute : "sections")
+        const destination = root.configuration.reopen === "last" && lastRoute !== "awake" && availableRoute(lastRoute) ? lastRoute : "sections"
+        if (!(root.configuration.openActivity ?? false)) {
+            navigation.openTab(destination)
         }
         else if (notice) { navigation.openTab(visibleTabs.includes(9) ? "notifications" : "activity"); requestedNotice = notice }
         else if (combined) navigation.openTab("together")
         else if (timerStrip) navigation.openTab("time")
         else if (watch.registered) navigation.openTab("watch")
-        else if (toAwake) navigation.openTab("awake")
         else if (media && visibleTabs.includes(0)) navigation.openTab("music")
-        else navigation.openTab(root.configuration.reopen === "last" && availableRoute(lastRoute) ? lastRoute : "sections")
+        else navigation.openTab(destination)
         islandOpen = true
     }
     property bool padsOpened: false
@@ -597,11 +603,12 @@ Item {
         if (!["mic","output","keyboard-light","automatic-appearance","switch-appearance","clean","plain"].includes(key)) collapse()
     }
     function selectTool(key) {
+        if (key === "awake") { root.toggleAwake(); return }
         if (!tools.offers(key)) return
         if (key === "wheel") { openRadialMenu(); return }
         if (key === "notch-settings") { openNotchSettings(); return }
         const route = ({shelf:"files", notes:"notes", downloads:"downloads", calendars:"agenda", agents:"agents",
-            media:"queue", mixer:"mixer", camera:"camera",watch:"watch", clipboard:"clipboard", awake:"awake"})[key]
+            media:"queue", mixer:"mixer", camera:"camera",watch:"watch", clipboard:"clipboard"})[key]
         if (route && availableRoute(route)) { navigation.openDetail(route); return }
         if (key === "command-bar" && offerSearch) { searching = true; return }
         if (toolRows.find(item => item.key === key)?.immediate) {
@@ -735,7 +742,26 @@ Item {
     C.AbstractButton {
         id: pill
         readonly property alias edgeAnchor: edge
-        readonly property bool hoveredForPreview: conceal.hovered
+        // Transport controls stay usable without opening the large surface.
+        readonly property bool hoveredForPreview: conceal.hovered && !pointerOver(quickButtons) && !pointerOver(compactTimer)
+        readonly property real naturalWidth: compactRow.implicitWidth + leftPadding + rightPadding + 10
+        readonly property real faceWidth: compactSurface.width
+        property real closedWidth: 0
+        // Opening hides compact controls. Keep the actual panel width until
+        // the popup closes, rather than relaying out underneath its reveal.
+        Binding {
+            target: pill; property: "closedWidth"
+            value: pill.width; when: !root.islandOpen
+            restoreMode: Binding.RestoreNone
+        }
+        property real pointerWidth: 0
+        // Incoming song titles may resize the notch after the pointer leaves.
+        readonly property real interactionWidth: !root.embedded && conceal.hovered && !root.islandOpen && !root.editing && !root.editPreview ? pointerWidth : 0
+        function pointerOver(item) {
+            if (!item.visible || !conceal.hovered) return false
+            const point = item.mapFromItem(conceal, conceal.pointerPosition)
+            return point.x >= 0 && point.x <= item.width && point.y >= 0 && point.y <= item.height
+        }
         readonly property bool railHovered: leftRail.hovered || rightRail.hovered
         readonly property bool revealed: conceal.shown
         property real faceOpacity: conceal.shown ? 1 : 0
@@ -750,6 +776,7 @@ Item {
             automatic: root.configuration.autoHide
             occupied: root.editPreview || root.islandOpen || root.editing || pill.visualFocus || shelfDrop.containsDrag || !!preview.item?.noticeId
             onHoveredChanged: {
+                pill.pointerWidth = hovered ? root.restWidth : 0
                 if (hovered && !root.editing) {
                     root.prepareSections = true
                     if (companionLoader.item?.visits && !companionLoader.item.moment) companionLoader.item.greet()
@@ -826,10 +853,11 @@ Item {
         readonly property real covered: root.islandOpen && root.ownEdge ? Math.min(1, pages.revealProgress * 4) : 0
         readonly property bool glance: (conceal.hovered || leavePill.running || visualFocus) && !root.editing && !sharedOpen && covered < 1
         readonly property bool activeStrip: shelfDrop.containsDrag || root.noticeSummary?.noticeId > 0 || root.timerStrip || watch.registered || root.awakeStrip || !!root.media
-        readonly property bool titleVisible: sharedOpen || glance || !!root.noticeSummary?.noticeId || root.timerStrip || watch.registered || root.awakeStrip || shelfDrop.containsDrag || (root.configuration.wide && !!root.media)
-        readonly property real stripWidth: glance ? root.restWidth : root.restWidth - 10
+        readonly property real stripWidth: root.islandOpen ? pages.closedWidth : glance ? root.restWidth : root.restWidth - 10
         // A stationary panel keeps the compact controls under the pointer throughout the reveal.
         Layout.minimumWidth: root.restWidth
+        Layout.minimumHeight: root.compactHeight
+        Layout.preferredHeight: root.compactHeight
         Layout.maximumWidth: Layout.minimumWidth
         Layout.preferredWidth: Layout.minimumWidth
         readonly property Item compactHost: {
@@ -845,23 +873,21 @@ Item {
             restoreMode: Binding.RestoreBindingOrValue
         }
         hoverEnabled: true
-        leftPadding: 13; rightPadding: glance && quickButtons.visible ? 5 : 13; topPadding: 0; bottomPadding: 0
+        leftPadding: 13; rightPadding: quickButtons.visible ? 8 : 13; topPadding: 0; bottomPadding: 0
         Accessible.name: i18n("Monet Notch") + ". " + root.accessibleStatus
         Accessible.description: companionLoader.item?.showing ? i18n("Notch companion") : ""
         onClicked: root.openPill()
         background: Item {
             opacity: pill.faceOpacity
             IslandSurface {
+                id: compactSurface
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: pill.stripWidth
                 Behavior on width { enabled: root.motion; NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
                 // The panel theme may inset its applets even on a non-floating panel.
                 readonly property real panelHeight: pill.Window.window?.height ?? parent.height
-                height: root.ownEdge ? Math.min(panelHeight, 25) : parent.height
+                height: root.ownEdge ? Math.min(panelHeight, root.compactHeight) : parent.height
                 y: root.ownEdge ? (parent.height - panelHeight) / 2 : 0
-                transformOrigin: Item.Top
-                scale: pill.down && !root.islandOpen && root.motion ? 0.965 : 1
-                Behavior on scale { enabled: root.motion; NumberAnimation { duration: Kirigami.Units.veryShortDuration; easing.type: Easing.OutCubic } }
                 shoulder: root.ownEdge ? 5 : 0
                 chin: 8
                 topColor: "#050506"
@@ -877,26 +903,30 @@ Item {
             }
         }
         contentItem: RowLayout {
+            id: compactRow
             opacity: (1 - pill.covered) * pill.faceOpacity
-            transform: Translate { y: root.ownEdge ? (Math.min(25, pill.Window.window?.height ?? pill.height) - (pill.Window.window?.height ?? pill.height)) / 2 : 0 }
+            transform: Translate { y: root.ownEdge ? (Math.min(root.compactHeight, pill.Window.window?.height ?? pill.height) - (pill.Window.window?.height ?? pill.height)) / 2 : 0 }
             spacing: 5
-            Image {
-                id: compactCover
-                visible: status === Image.Ready && !pill.sharedOpen && !!root.media && (!root.timerStrip || root.combined) && !root.awakeStrip && !watch.registered && !root.noticeSummary?.noticeId && !shelfDrop.containsDrag
+            Item {
+                objectName: "notchCompactArtwork"
+                visible: (root.configuration.compactArtwork ?? true) && !pill.sharedOpen && !!root.media && !root.noticeSummary?.noticeId && !shelfDrop.containsDrag
                 Layout.preferredWidth: 20; Layout.preferredHeight: 20
-                source: root.media?.artUrl || ""; sourceSize: Qt.size(40, 40)
-                asynchronous: true; fillMode: Image.PreserveAspectCrop
-                layer.enabled: status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
-                layer.effect: MultiEffect { maskEnabled: true; maskSource: compactCoverMask }
-                Rectangle { id: compactCoverMask; anchors.fill: parent; radius: 4; visible: false; layer.enabled: compactCover.layer.enabled }
+                Image {
+                    id: compactCover; anchors.fill: parent
+                    source: root.media?.artUrl || ""; sourceSize: Qt.size(40, 40)
+                    asynchronous: true; fillMode: Image.PreserveAspectCrop
+                    layer.enabled: status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+                    layer.effect: MultiEffect { maskEnabled: true; maskSource: compactCoverMask }
+                    Rectangle { id: compactCoverMask; anchors.fill: parent; radius: 4; visible: false; layer.enabled: compactCover.layer.enabled }
+                }
+                IslandGlyph { anchors.fill: parent; source: "audio-x-generic"; color: "#d8d8df"; visible: compactCover.status !== Image.Ready }
             }
             Kirigami.Icon {
-                visible: !companionLoader.item?.showing && (pill.titleVisible || pill.activeStrip) && (pill.sharedOpen || !root.media?.artUrl || !pill.activeStrip || root.timerStrip || root.awakeStrip || watch.registered || !!root.noticeSummary?.noticeId || shelfDrop.containsDrag)
+                visible: pill.sharedOpen || watch.registered || !!root.noticeSummary?.noticeId || shelfDrop.containsDrag
                 Layout.preferredHeight: 17; Layout.preferredWidth: 17
                 source: pill.sharedOpen ? "view-grid" : shelfDrop.containsDrag ? "folder-add" : root.noticeSummary?.noticeId ? (root.noticeSummary.appIcon || "notifications")
-                    : root.timerStrip ? (countdown.paused ? "media-playback-pause" : "chronometer") : watch.registered ? "view-visible"
-                    : root.awakeStrip ? "system-suspend-inhibited" : root.media ? "audio-x-generic" : "applications-utilities"
-                color: root.timerStrip ? "#ffad54" : "#d8d8df"; isMask: !root.noticeSummary?.noticeId
+                    : watch.registered ? "view-visible" : "applications-utilities"
+                color: "#d8d8df"; isMask: !root.noticeSummary?.noticeId
             }
             Item {
                 id: leftCompanion
@@ -904,12 +934,17 @@ Item {
                 Layout.preferredWidth: 22; Layout.preferredHeight: 24
             }
             C.Label {
-                Layout.fillWidth: true; color: "#f6f3e9"; textFormat: Text.PlainText; elide: Text.ElideRight
-                opacity: pill.titleVisible ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
-                text: pill.glance && quickButtons.visible && root.media && !root.configuration.wide && !root.timerStrip ? "" : pill.sharedOpen ? root.pageTitle : shelfDrop.containsDrag ? i18n("Shelf") : root.noticeSummary?.title || (root.timerStrip ? (countdown.completion && !root.configuration.wide ? i18n("Done") : root.timerSummary)
-                    : watch.registered ? i18n("Watching") : root.awakeStrip ? awakeModel.item.compactText : root.media?.track || i18n("Monet Notch"))
+                id: compactTitle; objectName: "notchCompactTitle"
+                Layout.fillWidth: true; Layout.minimumWidth: 0
+                Layout.preferredWidth: Math.min(titleMetrics.advanceWidth(text), root.configuration.wide ? 240 : 180)
+                Layout.maximumWidth: Layout.preferredWidth
+                color: "#f6f3e9"; textFormat: Text.PlainText; elide: Text.ElideRight
+                font.pixelSize: 12; visible: !!text
+                text: pill.sharedOpen ? root.pageTitle : shelfDrop.containsDrag ? i18n("Shelf") : root.noticeSummary?.title ||
+                    (watch.registered ? i18n("Watching") : (root.configuration.compactTitle ?? true) && root.media ? root.media.track || root.media.identity : "")
+                FontMetrics { id: titleMetrics; font: compactTitle.font }
             }
+            Item { Layout.fillWidth: true; Layout.preferredWidth: 0; Layout.minimumWidth: 0 }
             C.Label {
                 objectName: "notchClosedClock"
                 visible: root.configuration.closedClock && !pill.sharedOpen
@@ -922,8 +957,8 @@ Item {
                 objectName: "notchCompactWave"
                 Layout.preferredWidth: active ? 35 : 0; Layout.preferredHeight: 16
                 visible: active
-                active: conceal.shown && !!root.media && power.active && !root.islandOpen && !pill.sharedOpen &&
-                    !root.timerStrip && !root.awakeStrip && !watch.registered && !root.noticeSummary?.noticeId && !shelfDrop.containsDrag
+                active: conceal.shown && !!root.media && power.active && pill.covered < 1 && !pill.sharedOpen &&
+                    root.configuration.levels && !root.noticeSummary?.noticeId && !shelfDrop.containsDrag
                 source: "MusicLevel.qml"
                 onLoaded: {
                     item.sources = players
@@ -934,35 +969,50 @@ Item {
                 }
             }
             RowLayout {
-                id: quickButtons
-                visible: pill.glance && root.configuration.hoverControls
-                enabled: !root.islandOpen
+                id: compactTimer; objectName: "notchCompactTimer"
+                visible: root.timerStrip && !pill.sharedOpen
                 spacing: 3
-                IslandButton {
-                    id: playQuick
-                    visible: !!root.media
-                    implicitWidth: 24; implicitHeight: 24
-                    text: root.playing ? i18n("Pause") : i18n("Play"); icon.name: root.playing ? "media-playback-pause" : "media-playback-start"
-                    enabled: root.playing ? !!root.media?.canPause : !!root.media?.canPlay
-                    onClicked: root.playing ? root.media.Pause() : root.media.Play()
+                C.Label {
+                    id: compactTimerLabel
+                    text: root.timerSummary; color: "#ffb35b"; textFormat: Text.PlainText
+                    font.pixelSize: 12; font.features: ({"tnum":1})
+                    Layout.preferredWidth: Math.max(timerMetrics.advanceWidth(text), timerMetrics.advanceWidth("00:00"))
+                    FontMetrics { id: timerMetrics; font: compactTimerLabel.font }
                 }
-                IslandButton {
-                    id: nextQuick
-                    visible: !!root.media?.canGoNext && !root.timerStrip
-                    implicitWidth: 24; implicitHeight: 24; text: i18n("Next track"); icon.name: "media-skip-forward"
-                    onClicked: root.media.Next()
+                NotchCompactButton {
+                    objectName: "notchCompactTimerAction"
+                    text: countdown.active ? (countdown.paused ? i18n("Resume timer") : i18n("Pause timer")) : i18n("Timer finished")
+                    icon.name: countdown.active ? (countdown.paused ? "media-playback-start" : "media-playback-pause") : "chronometer"
+                    tint: "#ffb35b"
+                    onClicked: {
+                        if (!countdown.active) { root.islandOpen = true; navigation.openTab("time") }
+                        else if (countdown.paused) countdown.resume(Date.now())
+                        else countdown.pause(Date.now())
+                    }
                 }
-                IslandButton {
-                    id: timerQuick
-                    visible: root.timerStrip && countdown.active
-                    implicitWidth: 24; implicitHeight: 24; text: countdown.paused ? i18n("Resume timer") : i18n("Pause timer")
-                    icon.name: countdown.paused ? "media-playback-start" : "media-playback-pause"; tint: "#ffb35b"
-                    onClicked: countdown.paused ? countdown.resume(Date.now()) : countdown.pause(Date.now())
+            }
+            RowLayout {
+                id: quickButtons
+                visible: !pill.sharedOpen && pill.covered < 1 && !root.editing && ((!!root.media && (root.configuration.compactControls ?? true)) ||
+                    (root.configuration.awake && root.offerAwake) || (!root.media && !root.timerStrip && root.offerSearch && pill.glance && root.configuration.hoverControls))
+                enabled: !root.islandOpen
+                spacing: 0
+                NotchCompactMedia {
+                    id: compactMedia
+                    visible: !!root.media && (root.configuration.compactControls ?? true)
+                    player: root.media
+                    playing: root.playing
                 }
-                IslandButton {
+                NotchAwakeButton {
+                    id: compactAwake
+                    visible: root.configuration.awake && root.offerAwake
+                    awake: awakeModel.item
+                    pointerInside: pill.pointerOver(compactAwake)
+                }
+                NotchCompactButton {
                     id: searchQuick
-                    visible: !root.media && !root.timerStrip && root.offerSearch
-                    implicitWidth: 24; implicitHeight: 24; text: i18n("Command Bar"); icon.name: "system-search"
+                    visible: !root.media && !root.timerStrip && root.offerSearch && pill.glance && root.configuration.hoverControls
+                    text: i18n("Command Bar"); icon.name: "system-search"
                     onClicked: { root.openPill(); root.searching = true }
                 }
             }
@@ -1170,8 +1220,15 @@ Item {
                 onNudged: (dx,dy) => { root.editSize(pages.visualWidth+dx,pages.contentHeight+dy); livePreview.saveSize(root.editWidth,root.editHeight) }
             }
         }
-        readonly property real closedHeight: root.ownEdge ? 25 : 1
-        readonly property real drawnWidth: root.restWidth - 10 + (visualWidth - root.restWidth + 10) * revealProgress
+        readonly property real closedHeight: root.ownEdge ? root.compactHeight : 1
+        property real closedWidth: 0
+        Binding {
+            target: pages; property: "closedWidth"
+            value: root.compactRepresentationItem?.faceWidth || root.restWidth - 10
+            when: !root.islandOpen
+            restoreMode: Binding.RestoreNone
+        }
+        readonly property real drawnWidth: closedWidth + (visualWidth - closedWidth) * revealProgress
         readonly property real drawnHeight: closedHeight + (contentHeight - closedHeight) * revealProgress
         // Only the open/close reveal scales the outline. Page resizing keeps
         // its corners at their natural radius and follows the actual content.
@@ -1249,7 +1306,7 @@ Item {
                             IslandButton { id: searchButton; plain: true; visible: root.offerSearch; icon.name: "system-search"; text: i18n("Command Bar"); onClicked: root.searching = true }
                             IslandButton { plain: true; icon.name: "pin-symbolic"; visible: !root.editPreview; text: root.pinned ? i18n("Unpin") : i18n("Keep open"); checked: root.pinned; onClicked: root.pinned = !root.pinned }
                             IslandButton { plain: true; icon.name: "application-menu"; text: i18n("Tools"); visible: root.visibleTabs.includes(7); onClicked: navigation.openTab("tools") }
-                            IslandButton { plain: true; icon.name: "configure"; text: i18n("Notch settings"); visible: root.overview; onClicked: root.openNotchSettings() }
+                            NotchSettingsButton { showLabel: root.surfaceWidth >= 440; visible: root.overview; onClicked: root.openNotchSettings() }
                             IslandButton { plain: true; visible: root.overview && navigation.canGoBack
                                 icon.name: "window-close"; text: i18n("Close"); onClicked: root.collapse() }
                         }
@@ -1371,7 +1428,7 @@ Item {
                 if (key === "calendar") return Qt.formatDate(root.agendaDay, "ddd d MMM")
                 return ""
             }
-            onSelected: key => { hoverPreview.adopt(); navigation.openTab(key) }
+            onSelected: key => { hoverPreview.adopt(); if (key === "awake") root.toggleAwake(); else navigation.openTab(key) }
             onPreviewRequested: key => root.preparePage(key)
         }
     }
@@ -1391,12 +1448,14 @@ Item {
         IslandControls {
             soundAvailable: tools.offers("sound"); brightnessAvailable: tools.offers("display")
             shortcuts: root.sections.filter(item => ["time", "calendar", "notes", "mixer"].includes(item.key)).concat(
-                root.offerAwake ? [{key: "awake", label: i18n("Keep awake"), icon: "system-suspend-inhibited", color: "#ffd477"}] : [],
+                root.offerAwake ? [{key: "awake", label: i18n("Keep awake"), icon: "preferences-system-power-management", color: "#ffd477",
+                    checked:!!awakeModel.item?.active,enabled:!!awakeModel.item && !awakeModel.item.busy}] : [],
                 tools.offers("screenshot") ? [{key: "tool-screenshot", label: i18n("Screenshot"), icon: "spectacle", color: "#a1d9ff"}] : [],
                 tools.offers("record") ? [{key: "tool-record", label: i18n("Record screen"), icon: "media-record", color: "#ff8797"}] : [])
             onSelected: key => {
                 // These two actions also work before the Tools catalogue has loaded.
-                if (key === "tool-screenshot" || key === "tool-record") root.selectTool(key.slice(5))
+                if (key === "awake") root.toggleAwake()
+                else if (key === "tool-screenshot" || key === "tool-record") root.selectTool(key.slice(5))
                 else navigation.openDetail(key)
             }
         }
@@ -1684,7 +1743,9 @@ Item {
         TimePage {
             timer: countdown; now: root.now; message: root.message; formatDuration: root.duration
             offerAwake: root.offerAwake
-            onAwakeRequested: navigation.openDetail("awake")
+            awakeActive: !!awakeModel.item?.active
+            awakeBusy: !awakeModel.item || awakeModel.item.busy
+            onAwakeRequested: root.toggleAwake()
         }
     }
     Component {

@@ -12,6 +12,56 @@ def patch(source):
         if text.count(old) != 1:
             raise ValueError('Task Manager source changed: review sidebar anchor ' + old[:80])
         text = text.replace(old, new)
+    replace('import QtQuick.Controls\n', 'import QtQuick.Controls\nimport QtQuick.Templates as T\n')
+    replace('    id: app\n', '''    id: app
+
+    // Let native controls receive their original press. Only unused surfaces
+    // start a system move; KWin handles snapping and maximized windows.
+    component WindowDragSurface: MouseArea {
+        id: windowDrag
+        objectName: "monetWindowBackgroundDrag"
+        anchors.fill: parent
+        z: 1000
+        acceptedButtons: Qt.LeftButton
+        preventStealing: true
+        enabled: app.visibility !== Window.FullScreen && !app.pageStack.currentItem?.edit
+        property point origin
+        property bool requested: false
+        function occupied(item, point) {
+            if (item.objectName === "monetWindowBackgroundDrag" || !item.visible || !item.enabled) return false;
+            const p = item.mapFromItem(windowDrag, point.x, point.y);
+            if (!item.contains(p)) return false;
+            if (item instanceof T.AbstractButton || item instanceof TextInput || item instanceof TextEdit
+                    || item instanceof T.Slider || item instanceof T.RangeSlider || item instanceof T.ScrollBar
+                    || item instanceof T.ComboBox || item instanceof T.SpinBox || item instanceof T.Dial) return true;
+            if (item instanceof TableView) {
+                const cell = item.cellAtPosition(Qt.point(p.x + item.contentX, p.y + item.contentY), false);
+                return cell.x >= 0 && cell.y >= 0;
+            }
+            if (item instanceof ListView && item.indexAt(p.x + item.contentX, p.y + item.contentY) >= 0) return true;
+            // ScrollView's content-wide focus area is empty space; its
+            // children below still get checked for actual controls.
+            if (item instanceof MouseArea && (item.acceptedButtons & Qt.LeftButton)
+                    && !(item.parent?.parent instanceof Flickable
+                        && item.parent === item.parent.parent.contentItem)) return true;
+            return Array.from(item.children).some(child => occupied(child, point));
+        }
+        onPressed: mouse => {
+            origin = Qt.point(mouse.x, mouse.y);
+            requested = false;
+            if (mouse.modifiers !== Qt.NoModifier || occupied(parent, origin)) mouse.accepted = false;
+        }
+        onPositionChanged: mouse => {
+            if (pressed && !requested && Math.abs(mouse.x - origin.x) + Math.abs(mouse.y - origin.y)
+                    >= Qt.styleHints.startDragDistance) {
+                requested = true;
+                app.startSystemMove();
+            }
+        }
+    }
+    WindowDragSurface { parent: app.contentItem }
+    WindowDragSurface { parent: globalDrawer.contentItem }
+''')
     replace('                actions: [\n', '''                actions: [collapseAction, toolsAction]
                 display: ToolButton.IconOnly
                 property list<QtObject> menuActions: [

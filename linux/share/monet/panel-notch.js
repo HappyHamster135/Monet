@@ -14,7 +14,7 @@
     var removedWidget = 0;
     var defaultTabs = ["music", "activity", "time", "calendar", "notes", "clipboard", "tools", "agents", "notifications"];
     var names = defaultTabs.concat("camera");
-    var defaults = {hoverControls:true, autoHide:false, combined:true, levels:false, companion:false, alerts:true, previews:false, notificationBadge:true, closedClock:false, headerClock:true, gestures:true, awake:true, countdown:true, openActivity:true};
+    var defaults = {hoverControls:true, autoHide:false, combined:true, levels:false, companion:false, alerts:true, previews:false, notificationBadge:true, closedClock:false, headerClock:true, gestures:true, awake:true, countdown:true, openActivity:false, compactControls:true, compactTitle:true, compactArtwork:true};
     var companionFields = {style:["soft","robot"], shape:["round","egg","square","pill"],
         color:["mint","pearl","lemon","peach","rose","lilac","sky"], side:["left","right"],
         visits:["normal","rare","frequent","off"], reactions:["on","off"], rest:["show","hide"]};
@@ -99,7 +99,7 @@
         if (host) host.currentConfigGroup = ["MonetNotchPreferences"];
         return host;
     }
-    var setting = /^(levels|companion|alerts|previews|notificationBadge|closedClock|headerClock|gestures|awake|countdown|hoverControls|autoHide|combined|openActivity)-(on|off)$/.exec(choice || "");
+    var setting = /^(levels|companion|alerts|previews|notificationBadge|closedClock|headerClock|gestures|awake|countdown|hoverControls|autoHide|combined|openActivity|compactControls|compactTitle|compactArtwork)-(on|off)$/.exec(choice || "");
     var tab = /^tab-(music|activity|time|calendar|notes|camera|clipboard|tools|agents|notifications)-(show|hide|earlier|later)$/.exec(choice || "");
     var companion = /^companion-([a-z]+)-([a-z]+)$/.exec(choice || "");
     if (companion && (!Object.prototype.hasOwnProperty.call(companionFields, companion[1]) ||

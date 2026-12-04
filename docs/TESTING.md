@@ -1,5 +1,74 @@
 # Testing Monet on real hardware
 
+## Update and rollback consistency — 4 December 2026
+
+Regression coverage now includes a single shared deployment read, stale reads
+during installation, delayed post-install confirmation, automatic/manual action
+exclusion, retry after partial installation, and a rollback that later update
+attempts cannot replace. Verification passes 57 Rust unit/CLI cases, 62 Python
+backend checks with native systemd fixtures enabled, all 76 Settings cases and
+30 checks loading the actual packaged Settings QML. The candidate verifies 145
+installed-file hashes, including its static helper and matching Qt caches.
+Builds and qualification use two CPU threads.
+
+A disposable QEMU/KVM overlay also passes a real upgrade from 0.9.9 to the exact
+new local image and a reboot back to the original 0.9.9 digest. The test queues
+another update first, invokes rollback through the original user's Settings
+helper and authorization dialog, then repeats rollback through the privileged
+CLI. The pending update is removed and both requests select the same saved
+deployment. Automatic and manual update attempts are refused while that rollback
+waits for restart, and Settings reports the same next system.
+
+Both desktops boot with Secure Boot enabled and SELinux enforcing. Documents,
+Flatpak permissions, saved layouts, restored files, printer and VPN settings
+survive the roundtrip. The NVIDIA image's CDI services cannot initialize in a VM
+without an NVIDIA device; these two expected failures are recorded separately.
+This verifies the local image's update/rollback path, not a fresh Setup install
+or a new qualification of both graphics variants. Evidence is retained in
+`target/update-consistency-20261204`.
+
+## Backup reliability — 4 December 2026
+
+The focused backup, restoration, maintenance and update checks cover incomplete
+rsync transfers, retry after an unreadable file, atomic progress records, failed
+snapshot creation and pruning, and scheduled backup diagnostics. The 92-check
+suite includes five opt-in systemd retry fixtures, exercised separately in
+temporary user services. A disposable native Btrfs fixture confirms that failed
+creation keeps the existing snapshot, a successful replacement is read-only,
+and failed pruning preserves both recovery copies. Personal backup data is not
+used by these fixtures. Build and verification work is limited to two CPU threads.
+
+This is focused local qualification, not a new complete installation or reboot
+test. The published beta and its receipts remain unchanged.
+
+## Update and recovery polish — 3 December 2026
+
+The local continuation after `v0.9.9-1-beta.2` passes 241 focused checks with five
+expected opt-in transient user-service skips and no failures. Coverage includes
+confirmed update preferences, running/next build identities, failed and stale beta
+lookups, saved-system availability and read-only D-Bus fallback, rollback feedback,
+recovery reports, keyboard navigation and the Setup VM harness. Light/dark Settings
+renders at normal and narrow sizes and Swedish at 150% scaling have no QML warnings.
+The final narrow-layout adjustment also passes five focused checks without skips;
+the update action moves below readable text instead of squeezing it. Final visual
+evidence includes 24 offscreen captures and 12 private Wayland captures. The catalog
+freshness/placeholder check and `git diff --check` pass.
+
+The VM tour now records `desktop-tour.json` separately from installation success.
+An injected VM-only observer identifies the active app through KWin; typing is
+guarded and app captures require matching foreground identities before and after.
+Real private KWin/Qt app fixtures verify that Steam is rejected as Settings. This
+is component evidence, not a fresh complete installation-tour result. No updated
+OS image was installed or published during this pass. Receipts and exact source
+hashes: `target/updates-reliability-20261203/verification.json`.
+
+The previous refresh **did publish beta 2** from `2a7afb66` in workflow
+`46987322185`, with both signed graphics images, six release assets, verified
+checksums and a matching beta channel. Setup installation, Secure Boot recovery,
+desktop boot and lock/unlock passed. Its optional Settings tour was not qualified:
+Steam had keyboard focus, so `39-settings.png` is not proof of Settings opening.
+That limitation is retained rather than being inferred away from the green job.
+
 ## 0.9.9-1 beta release refresh — 2 December 2026
 
 The first publication attempt on `730c71eb` passed general, Linux and Windows
@@ -8430,3 +8499,24 @@ preferences are unchanged, and the desktop shell was refreshed successfully.
 `search-cover-preview-installed.json` and `search-cover-local-validation.json`
 record installation and native/private-session evidence. Undo this receipt
 before older account receipts using TESTING-AND-UNDO.txt.
+
+Spotify responsiveness follow-up: run `tests/spotify_about.test.js` in the prepared
+client's DevTools context to hold artist requests pending and check rendered
+loading/failure/retry/stale-response behavior. `tests/spotify_artist_cache.test.cjs`
+checks shared prefetch requests and retry after rejected, synchronous, or empty
+responses. `tests/spotify_home.test.js` verifies that the complete native feed is
+prepared without scrolling, preserves the scroll position, handles fast scrolling,
+and cancels work when switching filters. Compare actual scrolling with the pointer
+inside the native viewport, confirm scroll movement, and keep profiler overhead
+separate from any frame-rate claim.
+
+Adaptive Spotify Home: `tests/spotify_performance.test.cjs` covers hardware hints,
+sustained-pressure thresholds, invalid/short samples, recovery hysteresis, idle
+monitor suspension and listener disposal. Run `tests/spotify_home.test.js` once
+with normal hardware and again with core/memory hints overridden to 4 before
+startup. The full feed must remain reachable by scrolling in either mode, filters
+must cancel stale work, and background warming must preserve position. Reduced
+mode should stop warming after its one spare shelf. `spotify_layout_watch.test.js`
+checks that nested cards keep play controls but share their shelf's visibility
+boundary, retained offscreen content is deferred, and removed shelves release observers.
+`spotify_layout.test.js` also checks adaptive decoration and visible controls.

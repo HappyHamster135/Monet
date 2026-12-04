@@ -113,12 +113,13 @@ def thin(names, now):
 def snapshots():
     try:
         return sorted(p.name for p in SNAPSHOTS.iterdir() if p.is_dir())
-    except OSError:
+    except FileNotFoundError:
         return []
 
 
 def delete(name):
-    run("btrfs", "subvolume", "delete", SNAPSHOTS / name)
+    if not run("btrfs", "subvolume", "delete", SNAPSHOTS / name):
+        raise RuntimeError("An earlier version could not be removed. The remaining versions have been kept.")
 
 
 def snap(now=None):
@@ -130,7 +131,10 @@ def snap(now=None):
     SNAPSHOTS.chmod(0o755)
     target = SNAPSHOTS / now.strftime(STAMP)
     if not target.exists():
-        run("btrfs", "subvolume", "snapshot", "-r", HOME, target)
+        if not run("btrfs", "subvolume", "snapshot", "-r", HOME, target):
+            # A full disk or a failed snapshot must never age out the only
+            # working copies. Let systemd and Recovery report this failure.
+            raise RuntimeError("The new earlier version could not be saved. Existing versions have been kept.")
     for name in thin(snapshots(), now):
         delete(name)
     left = snapshots()
@@ -162,4 +166,8 @@ def main(args):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, RuntimeError) as error:
+        print(str(error), file=sys.stderr)
+        sys.exit(1)

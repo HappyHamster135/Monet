@@ -29,21 +29,32 @@ ColumnLayout {
         entry: sheet.entry("updates")
         art: sheet.art
         text: i18n("Updates")
-        detail: sheet.pc.autoUpdates === false ? i18n("Only when you ask.")
-            : i18n("Monet and your apps keep themselves up to date.")
+        detail: sheet.autoUpdatesState === "off" ? i18n("Only when you ask.")
+            : sheet.autoUpdatesState === "on" ? i18n("Monet and your apps keep themselves up to date.")
+            : i18n("Choose when Monet and your apps update.")
     }
     SettingsControls.Card {
         tone: look
-        RowLayout {
+        GridLayout {
+            id: updateSummary
+            objectName: "updateSummary"
+            readonly property bool compact: width < 56 + 36 + updateAction.implicitWidth + 230
+            columns: compact ? 2 : 3
             Layout.fillWidth: true
             Layout.margins: 20
-            spacing: 18
+            columnSpacing: 18
+            rowSpacing: 12
             Kirigami.Icon {
+                Layout.row: 0
+                Layout.column: 0
                 Layout.preferredWidth: 56
                 Layout.preferredHeight: 56
                 source: "monet"
             }
             ColumnLayout {
+                objectName: "updateDescription"
+                Layout.row: 0
+                Layout.column: 1
                 Layout.fillWidth: true
                 spacing: 3
                 Text {
@@ -70,24 +81,27 @@ ColumnLayout {
                     active: sheet.pollingActive
                     Layout.fillWidth: true
                     Layout.topMargin: 6
-                    visible: sheet.updateState === "checking" || sheet.updateState === "installing"
+                    visible: sheet.updateState === "checking" || sheet.updateState === "installing" || sheet.updateHistory.state === "running"
                     indeterminate: true
                 }
             }
             SettingsControls.Pill {
+                id: updateAction
+                Layout.row: updateSummary.compact ? 1 : 0
+                Layout.column: updateSummary.compact ? 1 : 2
+                Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
                 tone: look
                 objectName: "updateAction"
                 readonly property bool restartReady: sheet.updateRestartReady
                 kind: sheet.updateState === "available" || restartReady ? "lily" : "plain"
                 visible: sheet.updateState !== "done" || restartReady
                 text: sheet.updateState === "checking" ? i18n("Checking…")
-                    : sheet.updateState === "installing" ? i18n("Installing…")
+                    : sheet.updateState === "installing" || sheet.updateHistory.state === "running" ? i18n("Installing…")
                     : sheet.updateState === "available" ? i18n("Install")
                     : restartReady ? i18n("Restart now")
                     : sheet.updateState === "failed" ? i18n("Try again")
                     : i18n("Check for updates")
-                enabledPill: sheet.updateState !== "checking" && sheet.updateState !== "installing"
-                    && sheet.betaState !== "installing"
+                enabledPill: sheet.updateState !== "checking" && !sheet.systemChangeBusy
                 onClicked: {
                     if (sheet.updateState === "available") {
                         sheet.installUpdates()
@@ -118,7 +132,7 @@ ColumnLayout {
         }
     }
     SettingsControls.Card {
-        visible: sheet.updateStaged && !sheet.updateRestartReady && !sheet.betaRestartReady
+        visible: sheet.updateStaged && !sheet.updateRestartReady && !sheet.betaRestartReady && sheet.previous.pending !== true
         tone: look
         SettingsControls.SettingRow {
             tone: look
@@ -130,25 +144,70 @@ ColumnLayout {
                 objectName: "stagedUpdateRestart"
                 kind: "lily"
                 text: i18n("Restart now")
-                enabledPill: sheet.updateState !== "installing" && sheet.betaState !== "installing"
+                enabledPill: !sheet.systemChangeBusy && sheet.previousCheckState === "ready"
                 onClicked: sheet.ask("restart")
             }
         }
     }
     SettingsControls.Card {
         tone: look
+        objectName: "systemBuildsCard"
         SettingsControls.SettingRow {
             tone: look
-            divider: false
-            tappable: true
-            title: i18n("Update automatically")
-            detail: sheet.pc.autoUpdates === false
-                ? i18n("Monet and your apps update only when you choose Check for updates")
-                : i18n("Once a day, in the background: your apps right away, Monet at your next restart")
-            onTapped: sheet.flipAutoUpdates()
-            SettingsControls.Switch {
+            objectName: "runningBuildRow"
+            title: i18n("Running now")
+            detail: sheet.updateBuilds.ok ? [sheet.buildName(sheet.updateBuilds.current),
+                sheet.buildDetail(sheet.updateBuilds.current)].filter(Boolean).join(" · ")
+                : sheet.updateHistoryBusy ? i18n("Checking the installed system…")
+                : i18n("Couldn't read the installed system. Refresh its status and try again.")
+            SettingsControls.Pill {
                 tone: look
-                active: sheet.pc.autoUpdates !== false
+                objectName: "refreshSystemBuilds"
+                text: sheet.updateHistoryBusy ? i18n("Loading…") : i18n("Refresh")
+                enabledPill: !sheet.updateHistoryBusy && !sheet.systemChangeBusy
+                onClicked: sheet.loadUpdateHistory()
+            }
+        }
+        SettingsControls.SettingRow {
+            tone: look
+            objectName: "nextBuildRow"
+            visible: sheet.updateBuilds.ok === true
+            divider: false
+            title: i18n("After restart")
+            detail: sheet.updateBuilds.next ? [sheet.buildName(sheet.updateBuilds.next),
+                sheet.buildDetail(sheet.updateBuilds.next)].filter(Boolean).join(" · ")
+                : i18n("The current system will keep running.")
+        }
+    }
+    SettingsControls.Card {
+        tone: look
+        SettingsControls.SettingRow {
+            tone: look
+            objectName: "autoUpdatesRow"
+            divider: false
+            tappable: !sheet.autoUpdatesBusy && ["on", "off"].includes(sheet.autoUpdatesState)
+            checkable: true
+            checked: sheet.autoUpdatesState === "on"
+            title: i18n("Update automatically")
+            detail: sheet.automaticUpdatesDetail()
+            onTapped: sheet.flipAutoUpdates()
+            Row {
+                spacing: 12
+                SettingsControls.Switch {
+                    tone: look
+                    objectName: "autoUpdatesSwitch"
+                    active: sheet.autoUpdatesState === "on"
+                    visible: ["on", "off"].includes(sheet.autoUpdatesState)
+                    opacity: sheet.autoUpdatesBusy ? 0.5 : 1
+                }
+                SettingsControls.Pill {
+                    tone: look
+                    objectName: "refreshAutoUpdates"
+                    text: i18n("Refresh")
+                    visible: sheet.autoUpdatesProblem !== "" || !["on", "off"].includes(sheet.autoUpdatesState)
+                    enabledPill: !sheet.autoUpdatesBusy && !sheet.updateHistoryBusy
+                    onClicked: sheet.loadUpdateHistory()
+                }
             }
         }
     }
@@ -161,7 +220,7 @@ ColumnLayout {
             tone: look
             objectName: "betaSwitch"
             divider: false
-            tappable: true
+            tappable: !sheet.systemChangeBusy
             checkable: true
             checked: sheet.showBetas
             title: i18n("Show beta versions")
@@ -177,9 +236,13 @@ ColumnLayout {
             readonly property var beta: sheet.betaFound
             tone: look
             objectName: "betaRow"
-            visible: sheet.showBetas && (sheet.betaChecked || sheet.betaState !== "")
-            title: beta ? i18n("Monet %1", i18n("%1 beta %2", beta.version, beta.number)) : i18n("No newer beta right now")
-            detail: sheet.betaState === "installing" ? i18n("Downloading and installing. You can keep using your PC.")
+            visible: sheet.showBetas && (sheet.betaChecked || sheet.betaState !== "" || sheet.betaCheckState !== "")
+            title: sheet.betaCheckState === "checking" ? i18n("Checking beta versions…")
+                : sheet.betaCheckState === "failed" ? i18n("Couldn't check beta versions")
+                : beta ? i18n("Monet %1", i18n("%1 beta %2", beta.version, beta.number)) : i18n("No newer beta right now")
+            detail: sheet.betaCheckState === "failed" ? sheet.betaCheckProblem
+                : sheet.betaCheckState === "checking" ? i18n("Looking for updates…")
+                : sheet.betaState === "installing" ? i18n("Downloading and installing. You can keep using your PC.")
                 : sheet.betaState === "done" ? i18n("The beta starts the next time you restart.")
                 : sheet.betaState === "failed" ? (sheet.betaMessage || i18n("Monet couldn't finish the update. Try again."))
                 : sheet.betaMessage !== "" ? sheet.betaMessage
@@ -187,6 +250,14 @@ ColumnLayout {
                 : i18n("When there's one, it shows here.")
             Row {
                 spacing: 8
+                SettingsControls.Pill {
+                    tone: look
+                    objectName: "betaCheckRetry"
+                    visible: sheet.betaCheckState === "failed"
+                    text: i18n("Try again")
+                    enabledPill: !sheet.systemChangeBusy && sheet.updateState !== "checking"
+                    onClicked: sheet.checkUpdates()
+                }
                 SettingsControls.Pill {
                     tone: look
                     objectName: "betaNotes"
@@ -201,8 +272,7 @@ ColumnLayout {
                     kind: "lily"
                     text: sheet.betaState === "installing" ? i18n("Installing…")
                         : sheet.betaState === "failed" ? i18n("Try again") : i18n("Install beta")
-                    enabledPill: sheet.betaState !== "installing" && sheet.updateState !== "checking"
-                        && sheet.updateState !== "installing"
+                    enabledPill: !sheet.systemChangeBusy && sheet.updateState !== "checking"
                     onClicked: sheet.installBeta()
                 }
                 SettingsControls.Pill {
@@ -348,6 +418,26 @@ ColumnLayout {
     // just didn't start).
     SettingsControls.Card {
         tone: look
+        visible: sheet.previousCheckState !== "ready" || sheet.previous.date === undefined
+        SettingsControls.SettingRow {
+            objectName: "previousStatusRow"
+            tone: look
+            divider: false
+            title: i18n("Saved system")
+            detail: sheet.previousCheckState === "loading" ? i18n("Checking saved systems…")
+                : sheet.previousCheckState === "ready" ? i18n("There is no previous system saved on this PC.")
+                : i18n("Couldn't check the saved system. Refresh to try again.")
+            SettingsControls.Pill {
+                objectName: "previousRefresh"
+                tone: look
+                text: i18n("Refresh")
+                enabledPill: !sheet.systemChangeBusy && sheet.previousCheckState !== "loading"
+                onClicked: sheet.loadPrevious()
+            }
+        }
+    }
+    SettingsControls.Card {
+        tone: look
         visible: sheet.previous.date !== undefined
             && !(sheet.wentBack.version && sheet.wentBack.version === sheet.previous.version)
         SettingsControls.SettingRow {
@@ -375,7 +465,8 @@ ColumnLayout {
                     visible: sheet.previous.pending !== true
                     text: backRow.asking ? i18n("Go back at restart") : i18n("Go back")
                     objectName: "rollbackPc"
-                    enabledPill: !sheet.rollbackBusy
+                    enabledPill: !sheet.systemChangeBusy && sheet.updateState !== "checking"
+                        && sheet.previousCheckState === "ready"
                     onClicked: {
                         if (backRow.asking) {
                             backRow.asking = false
@@ -391,6 +482,7 @@ ColumnLayout {
                     objectName: "rollbackRestart"
                     kind: "lily"
                     text: i18n("Restart now")
+                    enabledPill: !sheet.systemChangeBusy && sheet.previousCheckState === "ready"
                     onClicked: sheet.ask("restart")
                 }
             }

@@ -904,8 +904,8 @@ class Updates(unittest.TestCase):
         self.assertIn('const AUTO_UPDATES_OFF: &str = "auto-updates-off";', rust)
         self.assertIn('["auto-updates", which @ ("on" | "off")] => elevate(&["helper", "auto-updates", *which])', rust)
         quick = (ROOT / "linux/libexec/monet-quick").read_text()
-        self.assertIn('"autoUpdates": not Path("/var/lib/monet/auto-updates-off").exists()', quick)
-        self.assertIn('ok(f"{BINDIR}/monet", "auto-updates", args[0], timeout=120)', quick)
+        self.assertIn('"autoUpdates": {"on": True, "off": False}.get(automatic)', quick)
+        self.assertIn('emit(set_automatic_updates(args[0] == "on"))', quick)
         qml = settings_source()
         self.assertIn('title: i18n("Update automatically")', qml)
         self.assertIn('ask("auto-updates " + (on ? "on" : "off")', qml)
@@ -4908,6 +4908,15 @@ class GoingBackByItself(unittest.TestCase):
         self.assertEqual(self.boot.may_update(bootc(OLD, offered="sha256:ccc"), refresh=False), 0)
         update = (ROOT / "linux/systemd/monet-update.service").read_text()
         self.assertIn("ExecCondition=@LIBEXECDIR@/monet-boot may-update", update)
+
+    def test_daily_updates_preserve_queued_rollback_and_fail_closed_on_unknown_selection(self):
+        for status in ({}, None, [], dict(bootc(NEW, rollback=OLD), rollbackQueued=True)):
+            self.ran.clear()
+            self.assertEqual(self.boot.may_update(status, refresh=False), 1)
+            self.assertFalse(any(args[:2] == ['bootc', 'upgrade'] for args in self.ran))
+        self.boot.WENT_BACK.write_text(json.dumps({'digest': NEW[0]}))
+        self.boot.bootc_status = lambda: {}
+        self.assertEqual(self.boot.may_update(bootc(OLD), refresh=True), 1)
 
     def test_it_runs_at_shutdown_and_after_the_sign_in_screen(self):
         arm = (ROOT / "linux/systemd/monet-boot-arm.service").read_text()

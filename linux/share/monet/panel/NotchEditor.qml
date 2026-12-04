@@ -553,17 +553,20 @@ ColumnLayout {
         visible: editor.enabledNotch && editor.page === 2
         contentItem: ColumnLayout {
             spacing: 14
-            Title { text: qsTr("Live activity") }
+            Title { text: qsTr("On the small notch") }
             Help { text: qsTr("Choose what stays visible when your notch is closed.") }
             GridLayout {
                 Layout.fillWidth: true; columns: editor.width >= 480 ? 3 : 2; columnSpacing: 10; rowSpacing: 10
                 Repeater {
-                    model: [{key:"closedClock",title:qsTr("Clock on the notch"),icon:"clock"},
+                    model: [{key:"compactControls",title:qsTr("Playback buttons"),icon:"media-playback-start"},
+                        {key:"compactTitle",title:qsTr("Song title"),icon:"audio-x-generic"},
+                        {key:"compactArtwork",title:qsTr("Cover artwork"),icon:"view-preview"},
+                        {key:"closedClock",title:qsTr("Clock on the notch"),icon:"clock"},
                         {key:"headerClock",title:qsTr("Clock inside the notch"),icon:"clock"},
                         {key:"levels",title:qsTr("Music levels"),icon:"audio-volume-high"},
                         {key:"combined",title:qsTr("Music + timer"),icon:"media-playback-start"},
                         {key:"countdown",title:qsTr("Running timers"),icon:"chronometer"},
-                        {key:"awake",title:qsTr("Keep awake"),icon:"weather-clear"},
+                        {key:"awake",title:qsTr("Keep awake button"),icon:"weather-clear"},
                         {key:"notificationBadge",title:qsTr("Notification app icon"),icon:"preferences-desktop-notification-bell"},
                         {key:"previews",title:qsTr("Notification text"),icon:"notifications"},
                         {key:"alerts",title:qsTr("Battery alerts"),icon:"battery"}]
@@ -578,7 +581,7 @@ ColumnLayout {
                     }
                 }
             }
-            Help { text: qsTr("The app icon appears beside the notch. Notification text is optional. Battery alerts appear when an accessory is running low.") }
+            Help { text: qsTr("The notch grows to fit your choices. Keep awake switches on or off directly. Long song titles shorten when space runs out.") }
         }
     }
     Card {
@@ -631,9 +634,9 @@ ColumnLayout {
             Title { text: qsTr("Navigation") }
             Toggle { option: "gestures"; text: qsTr("Notch gestures"); detail: qsTr("Scroll to open or close. Swipe over music to change tracks.") }
             Toggle { option: "openActivity"; text: qsTr("Open the visible activity"); detail: qsTr("Go straight to the music, timer, or activity shown in the closed notch.") }
-            Title { text: qsTr("Otherwise, reopen to") }
+            Title { text: qsTr("Default page") }
             RowLayout {
-                Tile { objectName: "notchReopenSections"; text: qsTr("All sections"); symbol: "view-grid"; checked: editor.choices.reopen !== "last"; enabled: !editor.busy; onClicked: editor.requested("reopen-sections") }
+                Tile { objectName: "notchReopenSections"; text: qsTr("Home"); symbol: "view-grid"; checked: editor.choices.reopen !== "last"; enabled: !editor.busy; onClicked: editor.requested("reopen-sections") }
                 Tile { objectName: "notchReopenLast"; text: qsTr("Last page"); symbol: "view-history"; checked: editor.choices.reopen === "last"; enabled: !editor.busy; onClicked: editor.requested("reopen-last") }
             }
         }

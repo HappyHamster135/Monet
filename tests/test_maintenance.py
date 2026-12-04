@@ -218,10 +218,42 @@ class Retained(unittest.TestCase):
 
 
 class Diagnostics(unittest.TestCase):
+    def test_scheduled_backup_failure_is_reported_without_missing_transient_warning(self):
+        q = quick_helper()
+        def run(*args, **kwargs):
+            if args[0] == 'bootc': return json.dumps(dict(status=dict(rollback=None)))
+            if 'monet-backup-now.service' in args: return 'LoadState=not-found\nActiveState=inactive\n'
+            if 'monet-backup.service' in args: return 'LoadState=loaded\nActiveState=failed\nResult=exit-code\n'
+            return 'LoadState=loaded\nActiveState=inactive\nResult=success\n'
+        with patch.object(q, 'storage_capacity', return_value=dict(total=100, free=50)), \
+                patch.object(q, 'update_history', return_value=dict(ok=True, items=[])), \
+                patch.object(q, 'snapshot_names', return_value=[]), patch.object(q, 'run', side_effect=run):
+            result = q.troubleshooting()
+        self.assertEqual({s['id']: s['state'] for s in result['services']}, {
+            'monet-update.service': 'ready', 'monet-keep.service': 'ready', 'monet-backup.service': 'failed'})
+
+    def test_bad_boot_status_and_incomplete_service_status_never_look_healthy(self):
+        q = quick_helper()
+        typed = [{"booted": {"type": "b", "data": True}},
+                 {"booted": {"type": "b", "data": False}}]
+        for saved in ("false", False, [], {}):
+            def run(*args, **kwargs):
+                if args[0] == 'bootc': return json.dumps(dict(status=dict(rollback=saved)))
+                if args[0] == 'systemctl': return 'LoadState=loaded\n'
+                return None
+            with self.subTest(saved=saved), patch.object(q, 'run', side_effect=run), \
+                    patch.object(q, 'busjson', return_value=typed), \
+                    patch.object(q, 'storage_capacity', return_value=dict(total=100, free=50)), \
+                    patch.object(q, 'update_history', return_value=dict(ok=False, items=[])), \
+                    patch.object(q, 'snapshot_names', return_value=[]):
+                result = q.troubleshooting()
+                self.assertIs(result['rollback'], True)
+                self.assertEqual({s['state'] for s in result['services']}, {'unavailable'})
+
     def test_unprivileged_rollback_query_uses_read_only_deployment_service(self):
         q = quick_helper()
         for deployments, expected in (([dict(booted=True), dict(booted=False)], True),
-                                      ([dict(booted=True), dict(booted=False, staged=True)], False),
+                                      ([dict(booted=False, staged=True), dict(booted=True)], False),
                                       ([dict(booted=True)], False), ([], None), ([{}], None),
                                       ([dict(booted='false')], None), (None, None)):
             def run(*args, **kwargs):
@@ -229,7 +261,7 @@ class Diagnostics(unittest.TestCase):
             with self.subTest(deployments=deployments), patch.object(q, 'run', side_effect=run), \
                     patch.object(q, 'storage_capacity', return_value=dict(total=100, free=50)), \
                     patch.object(q, 'update_history', return_value=dict(ok=False, items=[])), \
-                    patch.object(q, 'snapshot_names', return_value=[]):
+                    patch.object(q, 'snapshot_names', return_value=[]), patch.object(q, 'busjson', return_value=None):
                 self.assertIs(q.troubleshooting()['rollback'], expected)
 
     def test_report_is_allowlisted_and_failure_states_have_next_actions(self):
@@ -249,7 +281,7 @@ class Diagnostics(unittest.TestCase):
         q = quick_helper()
         with patch.object(q, 'storage_capacity', return_value=dict(total=100, free=50)), \
                 patch.object(q, 'update_history', return_value=dict(ok=False, items=[])), \
-                patch.object(q, 'snapshot_names', return_value=[]), patch.object(q, 'run', return_value=None):
+                patch.object(q, 'snapshot_names', return_value=[]), patch.object(q, 'run', return_value=None), patch.object(q, 'busjson', return_value=None):
             result = q.troubleshooting()
         self.assertIsNone(result['rollback'])
         self.assertEqual({s['state'] for s in result['services']}, {'unavailable'})

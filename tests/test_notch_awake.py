@@ -80,6 +80,11 @@ Item {
 
         QTest.qWait(140)
         assert not bus.name_has_owner(name)
+        one.toggle()
+        wait(lambda: one.property("active") and two.property("active") and not one.property("busy"))
+        assert state()["indefinite"]
+        two.toggle()
+        wait(lambda: not bus.name_has_owner(name) and not one.property("active") and not two.property("busy"))
         one.setDuration(1800)
         wait(lambda: one.property("active") and state().get("duration") == 1800)
         assert two.property("compactText") == "30 min"

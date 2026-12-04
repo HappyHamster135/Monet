@@ -8,6 +8,7 @@ Item {
     property bool automatic: false
     property bool occupied: false
     readonly property bool hovered: pointer.hovered
+    readonly property point pointerPosition: pointer.point.position
     readonly property bool shown: !automatic || occupied || hovered || leaveDelay.running
     HoverHandler { id: pointer; blocking: false }
 

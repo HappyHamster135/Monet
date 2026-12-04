@@ -16,7 +16,7 @@ back when you're done.
 
 ## Get it
 
-1. On Windows, download **Make-USB-Stick.exe** from the [latest release](https://github.com/HappyHamster135/Monet/releases) and open it.
+1. On Windows, download **Make-USB-Stick.exe** from the [latest release](https://github.com/JonathanWenell/Monet/releases/latest) and open it.
 2. Choose a USB stick of 2 GB or more: it downloads Monet and writes the stick.
 3. Restart from the stick and follow Monet Setup.
 

@@ -39,6 +39,7 @@ def worker(output):
     records = []
     closes = []
     body_clicks = []
+    overlaps = []
     click_log = output/'clicks.jsonl'
 
     def click_count(title):
@@ -89,6 +90,24 @@ def worker(output):
                 until(lambda: window('Monet title bar').get('rect') == dict(x=round(bounds['x']), y=round(bounds['y']),
                        width=round(bounds['width']), height=40), 'Reveal target bar')
                 return bounds['x']+200, bounds['y']+15
+
+            # The right-hand controls can lie behind another normal app even
+            # though the target's left/top edge is still clearly exposed.
+            for command,dx in (('minimize',-110),('maximize',-66),('close',-22)):
+                action(title, 'w.minimized=false; w.setMaximize(false,false); w.frameGeometry={x:180,y:150,width:680,height:480};')
+                action(other, 'w.frameGeometry={x:700,y:100,width:360,height:400}; workspace.activeWindow=w;')
+                pointer.point(40,740);time.sleep(.35)
+                x,y=reveal()
+                assert not window(title)['active'] and window(other)['active'], 'Hover raised the obscured app'
+                bar_bounds=window('Monet title bar')['rect']
+                pointer.point(bar_bounds['x']+bar_bounds['width']+dx,bar_bounds['y']+20)
+                time.sleep(.15);pointer.click()
+                until(lambda: (not window(title) if command=='close' else window(title).get('minimized') if command=='minimize' else window(title).get('mode')==3), 'Overlapping window blocked '+command)
+                assert window(other) and not window(other)['minimized'] and window(other)['mode']==0, 'Control changed the covering app'
+                overlaps.append(dict(platform=platform,command=command,inactive=True))
+            open_client(title,platform)
+            action(other, 'w.frameGeometry={x:950,y:550,width:260,height:210};')
+            time.sleep(.35)
 
             for iteration in range(6):
                 print('DRAG',platform,iteration,flush=True)
@@ -169,7 +188,7 @@ def worker(output):
                 assert window(other), 'Close affected the wrong window'
             action(other, 'w.closeWindow();')
             until(lambda: not window(other), 'Close other client')
-        result = dict(ok=True, drags=records, closes=closes, body_clicks=body_clicks, quick_release=True, restored_and_snapped=True,
+        result = dict(ok=True, drags=records, closes=closes, body_clicks=body_clicks, overlaps=overlaps, quick_release=True, restored_and_snapped=True,
                       scope='Private virtual KWin, CPU rendering, Wayland and XWayland clients; no host session or input')
         (output/'result.json').write_text(json.dumps(result,indent=2)+'\n')
         print(json.dumps(result),flush=True)
@@ -191,10 +210,10 @@ def parent(output):
             '[org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\ntheme=__aurorae__svg__MonetBare\n')
         shutil.copytree(ROOT/'linux/share/aurorae/themes/MonetBare',data/'aurorae/themes/MonetBare')
         path = data/'kwin/scripts/monet-titles'
-        shutil.copytree(ROOT/'linux/share/kwin/scripts/monet-titles',path)
+        shutil.copytree('/usr/share/kwin/scripts/monet-titles' if os.environ.get('MONET_TITLE_TEST_INSTALLED') else ROOT/'linux/share/kwin/scripts/monet-titles',path)
         qml = path/'contents/ui/TitleBar.qml'
         source = qml.read_text().replace('@DATADIR@',str(ROOT/'linux/share'))
-        qml.write_text(source)
+        if not os.environ.get('MONET_TITLE_TEST_INSTALLED'): qml.write_text(source)
         # Optional override is only for checking a just-built candidate plugin locally.
         if os.environ.get('MONET_TITLE_TEST_PLUGIN'):
             plugins = Path(env['HOME'])/'plugins/kwin/plugins'
@@ -203,7 +222,7 @@ def parent(output):
             env['QT_PLUGIN_PATH'] = str(plugins.parents[1])
         binary = Path(env['HOME'])/'kwin_wayland'
         shutil.copyfile(shutil.which('kwin_wayland'),binary); binary.chmod(0o700)
-        env.update(KWIN_COMPOSE='O2',LIBGL_ALWAYS_SOFTWARE='1',QT_FORCE_STDERR_LOGGING='1',
+        env.update(KWIN_COMPOSE='O2',LIBGL_ALWAYS_SOFTWARE='1',LP_NUM_THREADS='2',QT_FORCE_STDERR_LOGGING='1',
                    WAYLAND_DISPLAY='monet-placement-fixture')
         script = Path(env['HOME'])/'session.sh'
         script.write_text('#!/bin/sh\nexec '+shlex.join([sys.executable,__file__,'worker',str(output)])+'\n')
@@ -213,7 +232,7 @@ def parent(output):
                 '--xwayland','--no-lockscreen','--no-global-shortcuts','--no-kactivities',
                 '--socket','monet-placement-fixture','--exit-with-session',str(script)],
                 env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
-            try: code = server.wait(timeout=100)
+            try: code = server.wait(timeout=125)
             finally: stop(server)
         assert code == 0, 'Private title-drag session failed: '+str(code)
         assert json.loads((output/'result.json').read_text())['ok']

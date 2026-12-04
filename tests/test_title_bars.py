@@ -198,6 +198,17 @@ class Arithmetic(unittest.TestCase):
         self.assertTrue(covered(f"[w, {preview.replace('Monet snap preview', '')}]"))
         self.assertFalse(self.run_js(f"covered(w, {bar}, [w, other(100, 100, 800, 40)], 'one', o => true)"))
 
+    def test_overlapping_apps_leave_controls_reachable_but_modal_surfaces_do_not(self):
+        self.js.evaluate("var w={}; var other={managed:true,normalWindow:true,frameGeometry:rect(700,80,400,400)};")
+        covered=lambda: self.run_js("covered(w,rect(100,100,800,40),[w,other],'one',null)")
+        self.assertFalse(covered())
+        for kind in ('popupWindow','specialWindow','transient','modal','fullScreen'):
+            self.js.evaluate('other.'+kind+'=true')
+            self.assertTrue(covered(),kind)
+            self.js.evaluate('other.'+kind+'=false')
+        self.js.evaluate('other.managed=false')
+        self.assertTrue(covered())
+
     def test_buttons_are_the_frames_own(self):
         art = lambda *a: self.run_js("art('file:///s/', " + ", ".join(json.dumps(x) for x in a) + ")")
         self.assertEqual(art(False, "close", False, False, True), "file:///s/Monet-close-active.svg")
@@ -565,7 +576,23 @@ class Behaviour(unittest.TestCase):
         self.assertTrue(self.bar.property("dragHeld"))
         QTest.mouseRelease(self.bar, Qt.LeftButton, Qt.NoModifier, QPoint(12, 18))
 
-    def test_never_over_a_menu_or_another_window(self):
+    def test_exposed_top_reveals_controls_over_another_app_without_focus_change(self):
+        self.js("scene.gtk.frameGeometry=Qt.rect(700,80,600,400)")
+        self.stack('app','gtk')
+        self.js('Workspace.activeWindow=scene.gtk')
+        # Pointing through the covering window must not expose the app beneath.
+        self.point(750,102,400)
+        self.assertIsNone(self.shown_for())
+        self.point(150,102,400)
+        self.assertEqual(self.shown_for(),'Files')
+        self.assertEqual(self.js('Workspace.activeWindow.caption'),'GTK app')
+        self.point(850,120,500)
+        self.assertEqual(self.shown_for(),'Files')
+        self.click('titleClose')
+        self.assertEqual(self.js('scene.app.log'),['close'])
+        self.assertEqual(self.js('scene.gtk.log'),[])
+
+    def test_never_over_a_menu(self):
         self.stack("app", "popup")
         self.point(500, 102, 400)
         self.assertIsNone(self.shown_for())

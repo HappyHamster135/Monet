@@ -24,6 +24,7 @@ REBUILD_FILES = (
     'linux/share/monet/spotify/theme.css.in',
     'linux/share/monet/spotify/theme.js',
     'linux/share/monet/spotify/home.js',
+    'linux/share/monet/spotify/performance.js',
     'linux/share/monet/spotify/personal-cache.js',
     'linux/share/monet/spotify/lyrics.js',
     'linux/share/monet/spotify/notch-media.js',
@@ -162,10 +163,11 @@ def prepare(output, installation):
             if index.count('</head>') != 1:
                 raise ValueError('Spotify entry point changed: ' + name)
             (page / 'index.html').write_text(index.replace('</head>',
-                '<link rel="stylesheet" href="/monet.css"><script src="/monet-home.js"></script><script src="/monet-personal-cache.js"></script><script src="/monet-lyrics.js"></script><script src="/monet-notch-media.js"></script><script src="/monet-theme.js"></script></head>'))
+                '<link rel="stylesheet" href="/monet.css"><script src="/monet-performance.js"></script><script src="/monet-home.js"></script><script src="/monet-personal-cache.js"></script><script src="/monet-lyrics.js"></script><script src="/monet-notch-media.js"></script><script src="/monet-theme.js"></script></head>'))
             (page / 'monet.css').write_text(css)
             shutil.copyfile(THEME / 'theme.js', page / 'monet-theme.js')
             shutil.copyfile(THEME / 'home.js', page / 'monet-home.js')
+            shutil.copyfile(THEME / 'performance.js', page / 'monet-performance.js')
             shutil.copyfile(THEME / 'personal-cache.js', page / 'monet-personal-cache.js')
             shutil.copyfile(THEME / 'lyrics.js', page / 'monet-lyrics.js')
             shutil.copyfile(THEME / 'notch-media.js', page / 'monet-notch-media.js')

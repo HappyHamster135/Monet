@@ -86,10 +86,12 @@ class Betas(unittest.TestCase):
                 result, _ = self.check({"system": False, "apps": 0, "beta": dict(self.BETA, **change)}, True)
                 self.assertTrue(result["ok"])
                 self.assertIsNone(result["beta"])
+                self.assertTrue(result["betaMessage"], "Invalid offers must not look like a successful empty check")
         result, _ = self.check({"system": False, "apps": 0, "beta": None, "betaMessage": "No network"}, True)
         self.assertEqual((result["beta"], result["betaMessage"]), (None, "No network"))
         result, _ = self.check({"system": False, "apps": 0, "beta": "0.9.8-7-beta.2", "betaMessage": 5}, True)
-        self.assertEqual((result["beta"], result["betaMessage"]), (None, None))
+        self.assertIsNone(result["beta"])
+        self.assertTrue(result["betaMessage"])
 
     def test_install_beta_installs_exactly_the_one_named(self):
         with patch.object(self.helper.subprocess, "run",
@@ -122,6 +124,122 @@ class Betas(unittest.TestCase):
              "container-image-reference": {"type": "s", "data": signed + "monet:0.9.8-7-beta.3"}}]})
         with patch.object(self.helper, "run", side_effect=[None, bus]):
             self.assertEqual(self.helper.installed_beta(), 3)
+
+
+class AutomaticUpdateChoice(unittest.TestCase):
+    def test_choice_requires_success_and_matching_readback(self):
+        helper = quick_helper()
+        for on in (True, False):
+            expected = "on" if on else "off"
+            for state in ("on", "off", "unknown", "unavailable"):
+                for code in (0, 1):
+                    with self.subTest(on=on, state=state, code=code), \
+                            patch.object(helper, "run_as_admin", return_value=subprocess.CompletedProcess(
+                                [], code, "", "Permission denied" if code else "")) as run, \
+                            patch.object(helper, "automatic_updates", return_value=state):
+                        reply = helper.set_automatic_updates(on)
+                        self.assertEqual(reply["ok"], code == 0 and state == expected)
+                        self.assertEqual(reply["state"], state)
+                        self.assertEqual(bool(reply["message"]), not reply["ok"])
+                        run.assert_called_once_with([f"{helper.BINDIR}/monet", "auto-updates", expected], timeout=120)
+                        if code:
+                            self.assertEqual(reply["message"], "Permission denied")
+
+    def test_failed_or_timed_out_change_still_reads_actual_state(self):
+        helper = quick_helper()
+        for failure in (OSError("missing"), subprocess.TimeoutExpired("monet", 120)):
+            with self.subTest(failure=failure), patch.object(helper, "run_as_admin", side_effect=failure), \
+                    patch.object(helper, "automatic_updates", return_value="off") as read:
+                reply = helper.set_automatic_updates(True)
+                self.assertFalse(reply["ok"])
+                self.assertEqual(reply["state"], "off")
+                self.assertTrue(reply["message"])
+                read.assert_called_once()
+
+    def test_enabled_flag_does_not_claim_a_stopped_or_missing_timer_is_running(self):
+        helper = quick_helper()
+        for state, expected in (({"LoadState": "loaded", "ActiveState": "inactive"}, "off"),
+                                ({"LoadState": "loaded", "ActiveState": "active"}, "on"),
+                                ({"LoadState": "not-found"}, "unavailable"), ({}, "unknown")):
+            with patch.object(helper.Path, "stat", side_effect=FileNotFoundError), \
+                    patch.object(helper, "service_state", return_value=state):
+                self.assertEqual(helper.automatic_updates(), expected)
+        with patch.object(helper.Path, "stat", side_effect=PermissionError):
+            self.assertEqual(helper.automatic_updates(), "unknown")
+
+
+class SystemBuilds(unittest.TestCase):
+    def setUp(self):
+        self.helper = quick_helper()
+        self.current = {"booted": True, "version": "0.9.9-1", "checksum": "a" * 64,
+                        "container-image-reference": "ostree-image-signed:docker://ghcr.io/jonathanwenell/monet:0.9.9-1-beta.1"}
+        self.next = dict(self.current, booted=False, staged=True, checksum="b" * 64)
+        self.next["container-image-reference"] = self.next["container-image-reference"].replace("beta.1", "beta.2")
+
+    def test_running_and_next_system_remain_distinct_before_and_after_finalization(self):
+        for staged in (True, False):
+            with self.subTest(staged=staged), patch.object(self.helper, "run", return_value=json.dumps(
+                    {"deployments": [dict(self.next, staged=staged), self.current]})), \
+                    patch.object(self.helper, "busjson") as bus:
+                result = self.helper.system_builds()
+                self.assertTrue(result["ok"] and result["staged"])
+                self.assertEqual((result["current"]["beta"], result["next"]["beta"]), (1, 2))
+                self.assertEqual((result["current"]["build"], result["next"]["build"]), ("aaaaaaaa", "bbbbbbbb"))
+                bus.assert_not_called()
+
+    def test_recovery_and_next_boot_use_the_same_snapshot(self):
+        previous = dict(self.current, booted=False, checksum='c'*64, timestamp=1795000000)
+        with patch.object(self.helper, 'deployment_status', return_value=dict(deployments=[previous, self.current])) as read:
+            result = self.helper.system_builds()
+        read.assert_called_once_with()
+        self.assertTrue(result['staged'] and result['previous']['pending'])
+        self.assertEqual(result['next']['build'], result['previous']['build'])
+
+    def test_saved_rollback_is_not_pending_unless_selected_and_local_paths_are_not_exposed(self):
+        previous = dict(self.current, booted=False, checksum="c" * 64)
+        previous["container-image-reference"] = "ostree-unverified-image:oci-archive:/private/candidate.tar"
+        for pending, deployments in ((False, [self.current, previous]), (True, [previous, self.current])):
+            with patch.object(self.helper, "run", return_value=json.dumps({"deployments": deployments})):
+                result = self.helper.system_builds()
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["staged"], pending)
+            self.assertEqual(result["next"] is not None, pending)
+            if pending:
+                self.assertTrue(result["next"]["localBuild"])
+            self.assertNotIn("/private", json.dumps(result))
+
+    def test_private_repository_uses_typed_read_only_service_snapshot(self):
+        typed = [{k: {"type": "b" if isinstance(v, bool) else "s", "data": v} for k, v in d.items()}
+                 for d in (self.next, self.current)]
+        with patch.object(self.helper, "run", return_value=None), \
+                patch.object(self.helper, "busjson", return_value=typed) as bus:
+            result = self.helper.system_builds()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["next"]["beta"], 2)
+        self.assertIn("--allow-interactive-authorization=no", bus.call_args.args)
+        typed[0]["booted"]["type"] = "s"
+        with patch.object(self.helper, "run", return_value="{}"), patch.object(self.helper, "busjson", return_value=typed):
+            self.assertFalse(self.helper.system_builds()["ok"])
+
+    def test_unknown_or_inconsistent_snapshot_does_not_claim_no_pending_restart(self):
+        for deployments in (None, [], [self.next], [self.current, self.current],
+                            [dict(self.current, booted="true")], [self.current, self.next],
+                            [dict(self.current, staged=True)], [dict(self.current, version=42)]):
+            with self.subTest(deployments=deployments), patch.object(self.helper, "run", return_value=json.dumps(
+                    {"deployments": deployments})), patch.object(self.helper, "busjson", return_value=None):
+                result = self.helper.system_builds()
+                self.assertFalse(result["ok"])
+                self.assertIsNone(result["staged"])
+                self.assertIsNone(result["current"])
+
+    def test_status_command_keeps_deployments_when_history_is_unavailable(self):
+        builds = dict(ok=True, current={"version": "0.9.9-1"}, next={"version": "0.9.9-2"}, staged=True)
+        with patch.object(self.helper, "system_builds", return_value=builds), \
+                patch.object(self.helper, "update_history", return_value=dict(ok=False, items=[], state="unknown")), \
+                patch.object(self.helper, "automatic_updates", return_value="off"), patch.object(self.helper, "emit") as emit:
+            self.helper.main(["update-history"])
+        self.assertEqual(emit.call_args.args[0], dict(ok=False, items=[], state="unknown", builds=builds,
+                                                   automatic="off", staged=True))
 
 
 class SavedBuilds(unittest.TestCase):
@@ -186,6 +304,30 @@ class SavedBuilds(unittest.TestCase):
 class RollbackFeedback(unittest.TestCase):
     def setUp(self):
         self.helper = quick_helper()
+        bus = patch.object(self.helper, "busjson", return_value=None)
+        bus.start()
+        self.addCleanup(bus.stop)
+
+    def test_saved_system_status_distinguishes_empty_from_unavailable_and_uses_service_fallback(self):
+        with patch.object(self.helper, "run", return_value=None):
+            self.assertEqual(self.helper.previous_system(), dict(ok=False, previous={}))
+        with patch.object(self.helper, "run", return_value='{"deployments":[{"booted":true}]}'):
+            self.assertEqual(self.helper.previous_system(), dict(ok=True, previous={}))
+        saved = dict(booted=False, version="0.9.9-1", timestamp=1795517237, checksum="b" * 64)
+        current = dict(booted=True, version="0.9.9-1", checksum="a" * 64)
+        typed = [{k: {"type": "b" if type(v) is bool else "t" if type(v) is int else "s", "data": v}
+                  for k, v in d.items()} for d in (saved, current)]
+        with patch.object(self.helper, "run", return_value=None), \
+                patch.object(self.helper, "busjson", return_value=typed) as bus, \
+                patch.object(self.helper, "run_as_admin", return_value=subprocess.CompletedProcess([], 0, "", "")):
+            result = self.helper.previous_system()
+            self.assertTrue(result["ok"] and result["previous"]["pending"])
+            self.assertEqual(result["previous"]["build"], "bbbbbbbb")
+            self.assertRegex(result["previous"]["date"], r"^2026-11-24$")
+            self.assertTrue(self.helper.rollback()["ok"])
+            self.assertIn("--allow-interactive-authorization=no", bus.call_args.args)
+            typed[0]["timestamp"]["data"] = True
+            self.assertFalse(self.helper.previous_system()["ok"])
 
     def test_command_failure_keeps_the_reason_and_does_not_offer_restart(self):
         for code, stderr, reason in ((1, "progress\nRead-only file system\n", "Read-only file system"),

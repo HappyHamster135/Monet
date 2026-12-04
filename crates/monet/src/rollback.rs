@@ -50,6 +50,7 @@ impl Status {
         let status: Self = serde_json::from_slice(data).map_err(|_| invalid.to_string())?;
         let mut ids = std::collections::HashSet::new();
         if status.deployments.iter().filter(|d| d.booted).count() != 1
+            || status.deployments.iter().skip(1).any(|d| d.staged)
             || status.deployments.iter().any(|d| d.id.is_empty() || !ids.insert(&d.id)
                 || (d.booted && d.staged)) {
             return Err(invalid.into());
@@ -112,6 +113,21 @@ pub fn queue(has_bootc: bool, mut run: impl FnMut(&str, &[&str]) -> Res<Output>)
     Ok(())
 }
 
+/// Called under the same lock as rollback. An automatic update that passed its
+/// earlier service conditions must not replace a recovery selection made since.
+pub fn require_running_default(mut run: impl FnMut(&str, &[&str]) -> Res<Output>) -> Res<()> {
+    let output = run("rpm-ostree", &["status", "--json"])?;
+    if !output.status.success() {
+        return Err(update_error("Couldn't verify which Monet starts next. Refresh Updates before installing.", &output));
+    }
+    let status = Status::parse(&output.stdout)?;
+    let next = &status.deployments[0];
+    if !next.booted && !next.staged {
+        return Err("The selected system is waiting for a restart. Restart before installing another update.".into());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,6 +147,24 @@ mod tests {
             previous["container-image-reference"] = json!("ostree-unverified-image:oci:/var/lib/test");
         }
         json!({"deployments": if queued { vec![previous, current] } else { vec![current, previous] }}).to_string()
+    }
+
+    #[test]
+    fn pending_recovery_cannot_be_replaced_by_an_update() {
+        let error = require_running_default(|program, args| {
+            assert_eq!(program, "rpm-ostree");
+            assert_eq!(args, ["status", "--json"]);
+            Ok(output(0, &status(true, false), ""))
+        }).unwrap_err();
+        assert!(error.contains("Restart before installing"));
+        require_running_default(|_, _| Ok(output(0, &status(false, true), ""))).unwrap();
+        let staged = json!({"deployments":[{"id":"new.0","staged":true},
+            {"id":"current.0","booted":true},{"id":"old.0"}]}).to_string();
+        require_running_default(|_, _| Ok(output(0, &staged, ""))).unwrap();
+        for invalid in ["{}", "{\"deployments\":[]}", "{\"deployments\":[{\"id\":\"a\",\"booted\":true},{\"id\":\"b\",\"staged\":true}]}"] {
+            assert!(require_running_default(|_, _| Ok(output(0, invalid, ""))).is_err());
+        }
+        assert!(require_running_default(|_, _| Ok(output(1, "", "Permission denied"))).unwrap_err().contains("Permission denied"));
     }
 
     #[test]

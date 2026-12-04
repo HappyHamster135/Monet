@@ -22,6 +22,13 @@ QtObject {
     property DBus.DBusPendingReply read
     property DBus.DBusPendingReply write
     readonly property bool busy: !!write
+    function toggle() {
+        if (busy) return
+        failed = false
+        write = DBus.SessionBus.asyncCall({service: service, path: path, iface: service, member: "SetEnabled",
+            signature: "(b)", arguments: [!active]})
+        finishWrite()
+    }
 
     readonly property DBus.DBusServiceWatcher registration: DBus.DBusServiceWatcher {
         busType: DBus.BusType.Session; watchedService: awake.service

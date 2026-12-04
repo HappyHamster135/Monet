@@ -6,7 +6,7 @@ QtObject {
     property var values: ({})
     property bool applying: false
     signal edited(string key, var value)
-    readonly property var keys: ["tabs", "pageOrder", "hoverControls", "autoHide", "combined", "expandedWidth", "toolHeight", "leftRail", "rightRail", "reopen", "openActivity", "wide", "gestures", "levels", "previews", "notificationBadge", "closedClock", "headerClock", "companion", "companionGreeting", "companionStyle", "companionShape", "companionColor", "companionSide", "companionVisits", "companionReactions", "companionRest", "awake", "alerts", "warnedDevices", "deadline", "countdown", "timerResult", "timerPaused", "focusRound", "timerMinutes", "focusSessions", "shortBreakMinutes", "longBreakMinutes", "longBreakEvery", "focus", "watchStart", "watchElapsed"]
+    readonly property var keys: ["tabs", "pageOrder", "hoverControls", "autoHide", "combined", "expandedWidth", "toolHeight", "leftRail", "rightRail", "reopen", "openActivity", "compactControls", "compactTitle", "compactArtwork", "wide", "gestures", "levels", "previews", "notificationBadge", "closedClock", "headerClock", "companion", "companionGreeting", "companionStyle", "companionShape", "companionColor", "companionSide", "companionVisits", "companionReactions", "companionRest", "awake", "alerts", "warnedDevices", "deadline", "countdown", "timerResult", "timerPaused", "focusRound", "timerMinutes", "focusSessions", "shortBreakMinutes", "longBreakMinutes", "longBreakEvery", "focus", "watchStart", "watchElapsed"]
     readonly property var editable: ["timerMinutes", "focusSessions", "shortBreakMinutes", "longBreakMinutes", "longBreakEvery", "watchStart", "watchElapsed"]
     onValuesChanged: {
         applying = true
@@ -23,7 +23,10 @@ QtObject {
     property string leftRail: "time"
     property string rightRail: "controls,mixer,files"
     property string reopen: "sections"
-    property bool openActivity: true
+    property bool openActivity: false
+    property bool compactControls: true
+    property bool compactTitle: true
+    property bool compactArtwork: true
     property bool wide: false
     property bool gestures: true
     property bool levels: false

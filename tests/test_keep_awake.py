@@ -26,6 +26,41 @@ class Backend:
 
 
 class KeepAwake(unittest.TestCase):
+    def test_explicit_off_releases_automatic_holds_until_the_condition_clears(self):
+        backend = Backend(); c = Controller(backend)
+        c.set_rules(['Music is playing'], True)
+        self.assertTrue(c.status()['active'])
+        self.assertTrue(c.set_enabled(False)['ok'])
+        self.assertEqual(backend.held, 0)
+        self.assertTrue(c.status()['rulesPaused'])
+        self.assertFalse(c.status()['pending'])
+        c.set_rules(['Music is playing'], True)
+        c.backend_changed()
+        self.assertEqual(backend.held, 0)
+        c.set_rules([], False)
+        c.set_rules(['Music is playing'], True)
+        self.assertEqual(backend.held, 1)
+        c.set_enabled(False)
+        c.set_enabled(True)
+        self.assertTrue(c.status()['indefinite'])
+        self.assertFalse(c.status()['rulesPaused'])
+        self.assertEqual(backend.held, 1)
+        c.set_enabled(False)
+        self.assertEqual(backend.held, 0)
+
+    def test_toggle_failure_preserves_the_previous_hold_and_rule_state(self):
+        backend = Backend(); c = Controller(backend)
+        c.set_rules(['Music is playing'], True)
+        c.remember = Mock(side_effect=OSError('storage unavailable'))
+        result = c.set_enabled(False)
+        self.assertFalse(result['ok'])
+        self.assertTrue(result['state']['active'])
+        self.assertFalse(result['state']['rulesPaused'])
+        self.assertEqual(backend.held, 1)
+        for value in (None, 0, 1, 'false'):
+            self.assertFalse(c.set_enabled(value)['ok'])
+        c.stop()
+
     def test_duration_replacement_expiry_and_indefinite_do_not_accumulate_cookies(self):
         now = [100.]
         backend = Backend(); c = Controller(backend, lambda: now[0])

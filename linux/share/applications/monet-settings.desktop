@@ -798,6 +798,7 @@ Exec=@LIBEXECDIR@/monet-settings updates
 
 [Desktop Action recovery]
 Name=Recovery
+Name[sv]=Återställning
 Exec=@LIBEXECDIR@/monet-settings recovery
 
 [Desktop Action about]

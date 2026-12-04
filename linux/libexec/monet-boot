@@ -243,13 +243,21 @@ def check(status=None, up=None, env=None):
 
 
 def may_update(status=None, refresh=True):
-    """0: go ahead with the daily update. 1: skip it, it's the one that didn't start here."""
+    """Keep a queued rollback intact; skip a known failed image too."""
+    status = bootc_status() if status is None else status
+    # A user-selected recovery system must survive until the next restart.
+    # Unknown status is not permission for an unattended deployment change.
+    if not isinstance(status, dict) or not status.get("booted") or status.get("rollbackQueued") is True:
+        return 1
     note = read(WENT_BACK)
     if not note or not note.get("digest"):
         return 0
     if refresh:
-        run("bootc", "upgrade", "--check", timeout=300)
-    status = bootc_status() if status is None else status
+        if run("bootc", "upgrade", "--check", timeout=300) is None:
+            return 1
+        status = bootc_status()
+        if not isinstance(status, dict) or not status.get("booted") or status.get("rollbackQueued") is True:
+            return 1
     offered = ((status.get("booted") or {}).get("cachedUpdate") or {}).get("imageDigest")
     return 1 if offered == note["digest"] else 0
 

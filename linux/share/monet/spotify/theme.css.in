@@ -158,7 +158,20 @@ html[data-monet-spotify] [data-monet-card-play] {
     transition: opacity 100ms ease-out !important;
     box-shadow: none;
 }
-html[data-monet-spotify] [data-encore-id='card'] [data-testid='play-button']:hover { transform: none !important; }
+/* Native 1.04 hover scaling spills out of playlist toolbar scrollports.
+   Keep the hit target and circle fixed; colour supplies hover/press feedback. */
+html[data-monet-spotify] [data-testid='play-button']:is(:hover, :focus-visible, :active) {
+    transform: none !important;
+}
+html[data-monet-spotify] [data-testid='action-bar-row'] > :has([data-testid='play-button']) {
+    transform: none !important;
+}
+html[data-monet-spotify] [data-testid='play-button']:hover > span {
+    background: #ff7048 !important;
+}
+html[data-monet-spotify] [data-testid='play-button']:active > span {
+    background: #df471f !important;
+}
 html[data-monet-spotify] :is(@PLAYER@) {
     margin: 0 !important;
     background: linear-gradient(110deg,var(--monet-pebble),transparent 55%),var(--monet-glass) !important;
@@ -269,11 +282,20 @@ html[data-monet-spotify][data-monet-scrolled='true'] [data-testid='topbar'] > di
 html[data-monet-spotify][data-monet-scrolled='true'] [data-testid='topbar'] > .contentSpacing {
     padding-block: 4px !important; padding-inline: 20px !important; box-sizing: border-box;
 }
-html[data-monet-spotify][data-monet-scrolled='true'] [data-testid='topbar-content'] [data-testid='play-button'] {
+html[data-monet-spotify][data-monet-scrolled='true'] [data-testid='topbar-content'] {
+    align-items: center; gap: 12px; min-width: 0;
+}
+html[data-monet-spotify][data-monet-scrolled='true'] [data-testid='topbar-content'] [data-testid='play-button'],
+html[data-monet-spotify][data-monet-scrolled='true'] [data-testid='topbar-content'] [data-testid='play-button'] > span {
     width: 40px !important; height: 40px !important; min-width: 40px !important;
+    padding: 0 !important; box-sizing: border-box;
+}
+html[data-monet-spotify][data-monet-scrolled='true'] [data-testid='topbar-content'] [data-testid='play-button'] > span {
+    box-shadow: 0 1px 4px #f2552c26 !important;
 }
 html[data-monet-spotify][data-monet-scrolled='true'] [data-testid='topbar-content'] [data-encore-id='text'] {
     font-size: 20px !important; line-height: 1.2 !important;
+    min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 html[data-monet-spotify][data-monet-scrolled='true'] [data-testid='topbar'][data-monet-empty='true'] {
     height: 0 !important; border: 0; pointer-events: none;
@@ -655,8 +677,8 @@ html[data-monet-spotify] [data-monet-player-tools] {
 }
 html[data-monet-spotify] [data-monet-player-tools] > div { gap: 4px; width: auto; justify-content: flex-end; }
 html[data-monet-spotify] [data-monet-player-tools] [data-testid='volume-bar'] {
-    min-width: 86px; max-width: 108px;
-    flex: 1;
+    width: clamp(112px, 8vw, 136px); min-width: 112px; max-width: 136px;
+    flex: 0 0 auto;
 }
 html[data-monet-spotify] [data-monet-player] [data-testid='control-button-playpause'],
 html[data-monet-spotify] [data-monet-player] [data-testid='control-button-playpause'] > span {
@@ -705,7 +727,7 @@ html[data-monet-spotify] [data-monet-player] [aria-pressed='true'] {
     html[data-monet-spotify] [data-monet-player] [data-testid='control-button-playpause'],
     html[data-monet-spotify] [data-monet-player] [data-testid='control-button-playpause'] > span { width: 36px !important; height: 36px !important; }
     html[data-monet-spotify] [data-monet-player-tools] > div { gap: 0; }
-    html[data-monet-spotify] [data-monet-player-tools] [data-testid='volume-bar'] { min-width: 75px; max-width: 90px; }
+    html[data-monet-spotify] [data-monet-player-tools] [data-testid='volume-bar'] { width: 90px; min-width: 75px; max-width: 90px; }
     html[data-monet-spotify] .monet-nav-entry svg { display: none; }
     html[data-monet-spotify] [data-testid='home-button'] > span { display: none; }
 }
@@ -765,20 +787,53 @@ html[data-monet-spotify] [data-monet-artist-backdrop] {
     height: var(--monet-artist-cover-height) !important; background-position: center 35% !important;
     background-size: cover !important;
 }
+html[data-monet-spotify] [data-monet-artist-artwork='1'] {
+    position: relative; isolation: isolate; background: var(--monet-paper);
+}
+html[data-monet-spotify] [data-monet-artist-artwork='1']::before {
+    content: ''; position: absolute; inset: 0 0 auto;
+    height: var(--monet-artist-artwork-height); z-index: -1; pointer-events: none;
+    background-image: linear-gradient(#0e202040, #0e202040), var(--monet-artist-photo);
+    background-position: center, var(--monet-artist-photo-position, center 35%);
+    background-size: cover, var(--monet-artist-photo-size, cover); background-repeat: no-repeat;
+    /* One continuous fade: no dark stripe followed by a bright image again. */
+    mask-image: linear-gradient(to bottom, #000 0%, #000c 35%, #0005 72%, transparent 100%);
+}
+html[data-monet-spotify] [data-monet-artist-photo-side='1']::before {
+    mask-image: linear-gradient(to bottom, #000b, #0008 calc(var(--monet-artist-photo-fade-height) * .4),
+            transparent var(--monet-artist-photo-fade-height)),
+        linear-gradient(to right, transparent var(--monet-artist-photo-left), #000 var(--monet-artist-photo-blend));
+    mask-composite: intersect;
+}
+html[data-monet-spotify] [data-monet-artist-view='releases'][data-monet-artist-artwork='1'] {
+    min-height: 700px;
+}
+html[data-monet-spotify]:not([data-monet-scrolled='true']) [data-monet-artist-artwork='1'] [data-monet-release-toolbar] {
+    background: transparent !important; border-bottom-color: var(--monet-line);
+}
+html[data-monet-spotify] [data-monet-artist-artwork='1'] [data-monet-release] {
+    background: var(--monet-glass);
+}
+html[data-monet-spotify] [data-monet-artist-artwork='1'] [data-monet-artist-hero] { background: transparent !important; }
+html[data-monet-spotify] [data-monet-artist-backdrop-replaced='1'] { opacity: 0 !important; }
+html[data-monet-spotify] [data-monet-artist-body='1'] { background: transparent !important; }
 html[data-monet-spotify] [data-testid='artist-page'] div:empty[style*='--background-base:'] {
     background: transparent !important;
 }
 html[data-monet-spotify] [data-monet-artist-view] [data-testid='action-bar'] { padding: 18px 28px; }
 html[data-monet-spotify] .monet-artist-tabs {
-    display: flex; gap: 4px; flex-wrap: wrap; align-items: center;
-    padding: 12px 22px; margin: 0; border-bottom: 1px solid var(--monet-line);
-    background: var(--monet-glass);
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    padding: 12px 22px; margin: 0; border: 0;
+    background: transparent;
 }
 html[data-monet-spotify] .monet-artist-tabs button,
 html[data-monet-spotify] .monet-release-toggle {
     font: inherit; font-size: 13px; font-weight: 600; color: var(--monet-muted);
     padding: 10px 12px; border: 1px solid transparent; border-radius: 10px;
     background: transparent; cursor: pointer;
+}
+html[data-monet-spotify] .monet-artist-tabs button {
+    background: var(--monet-glass); border-color: var(--monet-line);
 }
 html[data-monet-spotify] .monet-artist-tabs button:hover,
 html[data-monet-spotify] .monet-release-toggle:hover { background: var(--monet-hover); color: var(--monet-ink); }
@@ -790,8 +845,11 @@ html[data-monet-spotify] [data-monet-artist-content] > [data-monet-artist-sectio
 html[data-monet-spotify] [data-monet-artist-view='overview'] [data-monet-artist-section='overview'],
 html[data-monet-spotify] [data-monet-artist-view='about'] [data-monet-artist-section='about'],
 html[data-monet-spotify] [data-monet-artist-view='more'] [data-monet-artist-section='more'] { display: block; }
-html[data-monet-spotify] [data-monet-artist-about-ready] [data-monet-artist-content] > [data-monet-artist-section='about']:not(.monet-artist-about) {
+html[data-monet-spotify] [data-monet-artist-content] > [data-monet-artist-section='about']:not(.monet-artist-about) {
     display: none;
+}
+html[data-monet-spotify] [data-monet-artist-view='about'][data-monet-artist-about-state='error'] [data-monet-artist-content] > [data-monet-artist-section='about']:not(.monet-artist-about) {
+    display: block;
 }
 html[data-monet-spotify] .monet-artist-about { container-type: inline-size; padding: 12px 0; }
 html[data-monet-spotify] .monet-artist-about-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
@@ -804,6 +862,14 @@ html[data-monet-spotify] .monet-artist-stat dd { font-size: 32px; line-height: 1
 html[data-monet-spotify] .monet-artist-about-columns { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(220px, 1fr); gap: 28px; align-items: start; }
 html[data-monet-spotify] .monet-artist-about h3 { margin: 0 0 16px; font-size: 20px; }
 html[data-monet-spotify] .monet-artist-biography p { line-height: 1.65; margin: 0 0 16px; overflow-wrap: anywhere; }
+html[data-monet-spotify] .monet-artist-biography a {
+    color: var(--monet-lily) !important; font-weight: 600;
+    text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em;
+}
+html[data-monet-spotify] .monet-artist-biography a:hover,
+html[data-monet-spotify] .monet-artist-biography a:focus-visible {
+    color: var(--monet-ink) !important; text-decoration-thickness: 2px; background: var(--monet-wash);
+}
 html[data-monet-spotify] .monet-artist-cities { background: var(--monet-pebble); border: 1px solid var(--monet-line); border-radius: 18px; padding: 20px; }
 html[data-monet-spotify] .monet-artist-cities ol { list-style: none; padding: 0; margin: 0; }
 html[data-monet-spotify] .monet-artist-cities li { display: flex; flex-direction: column; gap: 5px; padding: 12px 0; border-top: 1px solid var(--monet-line); }
@@ -895,32 +961,36 @@ html[data-monet-spotify] .monet-personal h2,
 html[data-monet-spotify] .monet-album-aside h2 { font-size: 24px; margin: 0 0 6px; }
 html[data-monet-spotify] .monet-personal-note,
 html[data-monet-spotify] .monet-album-credit-note { color: var(--monet-muted); font-size: 12px; line-height: 1.5; margin: 4px 0 14px; }
-html[data-monet-spotify] .monet-personal-tracks { list-style: none; padding: 0; margin: 0; }
+/* Match Popular's four columns, including its transparent list/row borders
+   and the trailing space reserved for the native More action. */
+html[data-monet-spotify] .monet-personal-tracks { list-style: none; padding: 0; margin: 0; border: 1px solid transparent; }
 html[data-monet-spotify] .monet-personal-track {
-    display: grid; grid-template-columns: 20px 30px 40px minmax(0, 1fr) minmax(100px, .3fr) 44px;
-    align-items: center; gap: 12px; min-height: 62px; padding: 6px 12px; border-radius: 10px;
+    display: grid; grid-template-columns: 16px minmax(0, 4fr) minmax(0, 2fr) minmax(120px, 1fr);
+    align-items: center; gap: 16px; min-height: 56px; padding: 0 16px;
+    border: 1px solid transparent; border-radius: 10px; box-sizing: border-box;
 }
 html[data-monet-spotify] .monet-track-plays {
-    color: var(--monet-muted); font-size: 13px; font-variant-numeric: tabular-nums;
-    text-align: end; white-space: nowrap; padding-inline-end: 20px;
+    color: var(--monet-muted); font-size: 14px; font-variant-numeric: tabular-nums;
+    width: 11ch; max-width: 100%; text-align: end; white-space: nowrap;
 }
 html[data-monet-spotify] .monet-personal { container-type: inline-size; }
 @container (max-width: 580px) {
     html[data-monet-spotify] .monet-personal-track {
-        grid-template-columns: 16px 26px 36px minmax(0, 1fr) 44px; column-gap: 8px; row-gap: 2px;
+        grid-template-columns: 16px minmax(0, 1fr) 72px; column-gap: 16px; row-gap: 2px;
+        padding-block: 6px;
     }
-    html[data-monet-spotify] .monet-personal-art { width: 36px; height: 36px; }
     html[data-monet-spotify] .monet-track-plays {
-        grid-column: 4; grid-row: 2; text-align: start; font-size: 11px; padding: 0;
+        grid-column: 2; grid-row: 2; width: auto; text-align: start; font-size: 11px; padding-inline-start: 52px;
     }
     html[data-monet-spotify] .monet-track-plays::after { content: ' plays'; }
-    html[data-monet-spotify] .monet-track-duration { grid-column: 5; grid-row: 1; }
+    html[data-monet-spotify] .monet-track-duration { grid-column: 3; grid-row: 1; }
 }
 html[data-monet-spotify] .monet-personal-track:hover,
 html[data-monet-spotify] .monet-personal-track:focus-within { background: var(--monet-hover); }
+html[data-monet-spotify] .monet-personal-song { display: flex; align-items: center; gap: 12px; min-width: 0; }
 html[data-monet-spotify] .monet-personal-art {
     position: relative; display: grid; place-items: center; width: 40px; height: 40px;
-    border-radius: 6px; overflow: hidden; background: var(--monet-hover); color: var(--monet-muted);
+    flex: 0 0 40px; border-radius: 6px; overflow: hidden; background: var(--monet-hover); color: var(--monet-muted);
 }
 html[data-monet-spotify] .monet-personal-art > img {
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
@@ -931,11 +1001,17 @@ html[data-monet-spotify] .monet-personal-title > a { color: var(--monet-ink); fo
 html[data-monet-spotify] .monet-personal-title > span,
 html[data-monet-spotify] .monet-track-number,
 html[data-monet-spotify] .monet-track-duration { color: var(--monet-muted); font-size: 12px; }
+html[data-monet-spotify] .monet-track-duration { text-align: end; padding-inline-end: 28px; font-size: 14px; font-variant-numeric: tabular-nums; }
 html[data-monet-spotify] .monet-personal-play {
-    display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
-    background: transparent; color: var(--monet-lily); border: 0; border-radius: 50%; cursor: pointer;
+    position: relative; display: grid; place-items: center; width: 32px; height: 32px;
+    margin-inline: -8px; padding: 0; background: transparent; color: var(--monet-ink);
+    border: 0; border-radius: 6px; cursor: pointer;
 }
-html[data-monet-spotify] .monet-personal-play:hover { background: var(--monet-wash); }
+html[data-monet-spotify] .monet-personal-play > span { grid-area: 1 / 1; }
+html[data-monet-spotify] .monet-track-number { font-size: 16px; }
+html[data-monet-spotify] .monet-personal-play-icon { visibility: hidden; font-size: 14px; }
+html[data-monet-spotify] .monet-personal-track:is(:hover, :focus-within) .monet-track-number { visibility: hidden; }
+html[data-monet-spotify] .monet-personal-track:is(:hover, :focus-within) .monet-personal-play-icon { visibility: visible; }
 
 /* Keep the native DOM and track virtualization. Extra content occupies its own
    static column, so merchandise/recommendations always start below it. */
@@ -1031,12 +1107,22 @@ html[data-monet-spotify] [data-monet-track-heading][data-monet-stuck='true'] {
        this only while stuck, so artwork is not covered before scrolling. */
     box-shadow: 0 0 0 100vmax var(--monet-paper) !important;
     clip-path: inset(0 -100vmax);
+    border-bottom-color: transparent;
+}
+html[data-monet-spotify] [data-monet-track-heading][data-monet-stuck='true']::after {
+    /* Extend the divider with the strip, without widening the track column
+       or creating a hit target over the artwork beside it. */
+    content: ''; position: absolute; inset: auto 0 -1px; height: 1px;
+    background: var(--monet-line);
+    box-shadow: 0 0 0 100vmax var(--monet-line);
+    clip-path: inset(0 -100vmax);
+    pointer-events: none;
 }
 html[data-monet-spotify][data-monet-scrolled='true'] [data-monet-track-heading] {
     /* Spotify's inline offset assumes its original 64px toolbar. */
     top: 52px !important;
 }
-html[data-monet-spotify][data-monet-scrolled='true']:has([data-testid='topbar'][data-monet-empty='true']) [data-monet-track-heading] {
+html[data-monet-spotify][data-monet-scrolled='true'][data-monet-topbar-empty='true'] [data-monet-track-heading] {
     top: 0 !important;
 }
 html[data-monet-spotify] .monet-credits-toggle {
@@ -1209,4 +1295,27 @@ html[data-monet-spotify] .monet-lyrics-popup .monet-lyric-text { font-size: calc
 }
 @media (prefers-reduced-motion: reduce) {
     html[data-monet-spotify] .monet-lyrics-view * { transition: none !important; scroll-behavior: auto !important; }
+}
+/* Adaptive quality removes decoration, never controls or catalogue entries.
+   Keep native transport/progress animations and user-requested video intact. */
+html[data-monet-spotify][data-monet-performance='reduced'] :is(@MAIN@, @PLAYER@, @LIBRARY@, @SIDEBAR@),
+html[data-monet-spotify][data-monet-performance='reduced'] [data-encore-id='card'],
+html[data-monet-spotify][data-monet-performance='reduced'] :is([data-testid='card-image'], [data-testid='cover-art-image']) {
+    box-shadow: none !important;
+}
+html[data-monet-spotify][data-monet-performance='reduced'] [data-testid='login-app'] main {
+    backdrop-filter: none;
+}
+html[data-monet-spotify][data-monet-performance='reduced'] [data-monet-card-play],
+html[data-monet-spotify][data-monet-performance='reduced'] [data-encore-id='card'] button,
+html[data-monet-spotify][data-monet-performance='reduced'] [data-encore-id='card'] img[data-image-status='loaded'] {
+    transition: none !important; animation: none !important; will-change: auto !important;
+}
+html[data-monet-spotify][data-monet-performance='reduced'] [data-encore-id='card'] img[data-image-status='loaded'] {
+    opacity: 1 !important;
+}
+html[data-monet-spotify][data-monet-performance='reduced']::view-transition-group(*),
+html[data-monet-spotify][data-monet-performance='reduced']::view-transition-old(*),
+html[data-monet-spotify][data-monet-performance='reduced']::view-transition-new(*) {
+    animation-duration: 0s !important;
 }

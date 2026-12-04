@@ -35,6 +35,9 @@ PlasmaCore.Dialog {
             IslandButton {
                 required property var modelData
                 enabled: modelData.enabled !== false
+                checked: modelData.checked === true
+                Accessible.checkable: modelData.checked !== undefined
+                Accessible.checked: checked
                 opacity: enabled ? 1 : 0.4
                 width: 33; height: 33
                 base: "#141416"; icon.name: modelData.icon; text: modelData.label

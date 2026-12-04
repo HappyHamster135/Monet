@@ -136,6 +136,9 @@ class Theme(unittest.TestCase):
                 self.assertEqual((output / name / 'monet-notch-media.js').read_bytes(),
                                  (ROOT / 'linux/share/monet/spotify/notch-media.js').read_bytes())
                 self.assertLess(html.index('/monet-home.js'), html.index('/monet-theme.js'))
+                self.assertLess(html.index('/monet-performance.js'), html.index('/monet-home.js'))
+                self.assertEqual((output / name / 'monet-performance.js').read_bytes(),
+                                 (ROOT / 'linux/share/monet/spotify/performance.js').read_bytes())
                 self.assertLess(html.index('/monet-personal-cache.js'), html.index('/monet-theme.js'))
                 self.assertEqual((output / name / 'monet-personal-cache.js').read_bytes(),
                                  (ROOT / 'linux/share/monet/spotify/personal-cache.js').read_bytes())
@@ -147,6 +150,9 @@ class Theme(unittest.TestCase):
             (output / 'xpui/monet-lyrics.js').rename(output / 'xpui/lyrics-missing')
             self.assertFalse(launcher.compatible(output, installation))
             (output / 'xpui/lyrics-missing').rename(output / 'xpui/monet-lyrics.js')
+            (output / 'xpui/monet-performance.js').rename(output / 'xpui/performance-missing')
+            self.assertFalse(launcher.compatible(output, installation))
+            (output / 'xpui/performance-missing').rename(output / 'xpui/monet-performance.js')
             (output / 'xpui/monet.css').unlink()
             self.assertFalse(launcher.compatible(output, installation))
             prepare.prepare(output, installation)
@@ -168,7 +174,7 @@ class Theme(unittest.TestCase):
             source = root / 'package/share/monet/spotify/source'
             prepare.bundle_source(source)
             self.assertTrue((source / 'linux/libexec/monet-spotify-preview').is_file())
-            for name in ('theme.js', 'personal-cache.js', 'lyrics.js', 'home.js', 'native.py', 'genius.py', 'notch-media.js', 'notch_media.py'):
+            for name in ('theme.js', 'personal-cache.js', 'lyrics.js', 'home.js', 'performance.js', 'native.py', 'genius.py', 'notch-media.js', 'notch_media.py'):
                 self.assertEqual((source / 'linux/share/monet/spotify' / name).read_bytes(),
                                  (ROOT / 'linux/share/monet/spotify' / name).read_bytes())
             bundled = module('spotify_release_source', source / 'tools/prepare-spotify-theme.py')

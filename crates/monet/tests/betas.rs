@@ -84,7 +84,7 @@ exit 0
 
     /// The PC starts `tag` of Monet's NVIDIA image, which says it's `version`.
     fn on(&self, tag: &str, version: &str) {
-        let status = serde_json::json!({"deployments": [{"booted": true, "version": version,
+        let status = serde_json::json!({"deployments": [{"id":"current.0", "booted": true, "version": version,
             "container-image-reference": format!("ostree-image-signed:docker://{REPOSITORY}:{tag}")}]});
         fs::write(self.0.join("status.json"), status.to_string()).unwrap();
     }
@@ -239,7 +239,7 @@ exit 1
 #[test]
 fn betas_are_only_for_monets_own_images_and_a_registry_problem_hides_nothing() {
     let Some(fixture) = Fixture::new() else { return };
-    let status = serde_json::json!({"deployments": [{"booted": true, "version": "0.9.8-6",
+    let status = serde_json::json!({"deployments": [{"id":"current.0", "booted": true, "version": "0.9.8-6",
         "container-image-reference": "ostree-image-signed:docker://ghcr.io/someone/monet:0.9.8-7-beta.1"}]});
     fs::write(fixture.0.join("status.json"), status.to_string()).unwrap();
     let found = fixture.check(true);

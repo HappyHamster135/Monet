@@ -12,6 +12,8 @@ TimeScrollView {
     readonly property QtObject settings: timer.settings
     readonly property double watchStart: Number(settings.watchStart) || 0
     property bool offerAwake: false
+    property bool awakeActive: false
+    property bool awakeBusy: false
     signal awakeRequested()
     function focusAwake() { awakeButton.forceActiveFocus(Qt.BacktabFocusReason) }
 
@@ -176,6 +178,8 @@ TimeScrollView {
                 IslandButton {
                     id: awakeButton; caption: true
                     visible: page.offerAwake; text: i18n("Keep awake"); onClicked: page.awakeRequested()
+                    checked: page.awakeActive; enabled: !page.awakeBusy
+                    Accessible.checkable: true; Accessible.checked: checked
                 }
                 IslandButton {
                     id: options; caption: true; checkable: true

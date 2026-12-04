@@ -30,7 +30,7 @@ def compatible(resources, installation):
                 and manifest['state'] == 'appearance-trial'
                 and all((resources / name / asset).is_file()
                         for name in ('login', 'xpui')
-                        for asset in ('index.html', 'monet.css', 'monet-theme.js', 'monet-home.js', 'monet-personal-cache.js', 'monet-lyrics.js', 'monet-notch-media.js')))
+                        for asset in ('index.html', 'monet.css', 'monet-theme.js', 'monet-home.js', 'monet-performance.js', 'monet-personal-cache.js', 'monet-lyrics.js', 'monet-notch-media.js')))
     except (OSError, ValueError, KeyError):
         return False
 

@@ -61,6 +61,10 @@ fn failed_app_checks_and_updates_are_retryable_and_never_report_success() {
     fs::create_dir(&fixture.0).unwrap();
     fs::set_permissions(&fixture.0, fs::Permissions::from_mode(0o700)).unwrap();
     symlink("/bin/sh", fixture.0.join("sh")).unwrap();
+    fixture.script("rpm-ostree", r#"
+printf 'rpm-ostree %s\n' "$*" >> "$FIXTURE_LOG"
+printf '{"deployments":[{"id":"current.0","booted":true}]}\n'
+"#);
     fixture.script("systemd-inhibit", r#"
 printf 'inhibit %s\n' "$*" >> "$FIXTURE_LOG"
 while [ "$1" != -- ]; do shift; done
@@ -150,6 +154,19 @@ exit 0
     drop(lock);
     fixture.script("bootc", "printf 'No changes in: fixture\\n'");
     assert!(fixture.run(true, "0", "0").status.success());
+
+    // A rollback selected after the timer's initial condition must survive.
+    fixture.script("rpm-ostree", r#"
+printf 'rpm-ostree %s\n' "$*" >> "$FIXTURE_LOG"
+printf '{"deployments":[{"id":"previous.0"},{"id":"current.0","booted":true}]}\n'
+"#);
+    fs::write(fixture.0.join("commands"), "").unwrap();
+    let selected = fixture.run(false, "0", "0");
+    assert!(!selected.status.success());
+    assert!(String::from_utf8_lossy(&selected.stderr).contains("Restart before installing"));
+    assert!(!fixture.log().contains("bootc "));
+    assert!(!fixture.log().contains("flatpak "));
+    assert!(fixture.run(true, "0", "0").status.success(), "Read-only checks remain available");
 
     // Never retry outside the inhibitor if acquiring it failed.
     fixture.script("systemd-inhibit", "printf 'inhibitor unavailable\\n' >&2; exit 1");

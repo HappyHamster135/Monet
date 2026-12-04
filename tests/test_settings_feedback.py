@@ -65,13 +65,46 @@ if QT:
             super().__init__(); self.ticket = 0; self.reply = ('{"done":true}', 0); self.resets = 0
             self.commands = []; self.hold_status = False; self.pending_status = []; self.scale_ticket = None
             self.hold_history = False; self.pending_history = []
-            self.replies = {}; self.held_commands = set(); self.pending_commands = []
+            self.replies = {"previous": '{"ok":true,"previous":{}}'}; self.held_commands = set(); self.pending_commands = []
+            self.methods = {}; self.staged = False
+
+        def history(self, value=None):
+            """One coherent fake deployment snapshot, as the real helper returns."""
+            data = dict(ok=True, items=[], state="idle", staged=self.staged) if value is None else value
+            if not isinstance(data, dict): return json.dumps(data)
+            saved = json.loads(self.replies['previous'])
+            previous = saved.get('previous') if isinstance(saved, dict) and saved.get('ok') else None
+            if value is None and isinstance(previous, dict) and previous.get('pending'): data['staged'] = True
+            if 'builds' not in data and type(data.get('staged')) is bool:
+                current = dict(version='0.9.9-1', beta=1, build='aaaaaaaa', localBuild=False)
+                data['builds'] = dict(ok=True, current=current, next=dict(current, build='bbbbbbbb') if data['staged'] else None,
+                                      staged=data['staged'], previous=previous)
+            elif isinstance(data.get('builds'), dict) and data['builds'].get('ok'):
+                data['builds'].setdefault('previous', previous)
+            return json.dumps(data)
+
+        def complete(self, ticket, out, code=0, error=''):
+            method = self.methods.get(ticket)
+            try: value = json.loads(out)
+            except ValueError: value = None
+            if code == 0 and isinstance(value, dict):
+                if method in ('update', 'install-beta') and type(value.get('staged')) is bool:
+                    self.staged = value['staged']
+                    saved = json.loads(self.replies['previous'])
+                    if value.get('ok') and saved.get('previous'): saved['previous']['pending'] = False
+                    self.replies['previous'] = json.dumps(saved)
+                elif method == 'rollback' and value.get('ok') and isinstance(value.get('previous'), dict):
+                    self.replies['previous'] = json.dumps(dict(ok=True, previous=value['previous']))
+                    self.staged = value['previous'].get('pending', False)
+                elif method == 'update-history': out = self.history(value)
+            self.done.emit(ticket, out, code, error)
 
         @Slot("QVariantList", result=int)
         def run(self, command):
             self.ticket += 1
             ticket = self.ticket
             self.commands.append(list(command))
+            self.methods[ticket] = command[1]
             if command[1] in self.held_commands:
                 self.pending_commands.append(ticket)
                 return ticket
@@ -87,10 +120,10 @@ if QT:
             if len(command) > 1 and command[1] == "look-reset":
                 self.resets += 1
                 out, code = self.reply
-                QTimer.singleShot(60, lambda: self.done.emit(ticket, out, code, ""))
+                QTimer.singleShot(60, lambda: self.complete(ticket, out, code, ""))
             else:
-                out = self.replies.get(command[1], "{}")
-                QTimer.singleShot(1, lambda: self.done.emit(ticket, out, 0, ""))
+                out = self.replies.get(command[1], self.history() if command[1] == 'update-history' else "{}")
+                QTimer.singleShot(1, lambda: self.complete(ticket, out, 0, ""))
             return ticket
 
 
@@ -134,6 +167,224 @@ class LookFeedback(unittest.TestCase):
         while not condition() and time.monotonic() < deadline:
             QTest.qWait(10)
         self.assertTrue(condition(), 'The asynchronous reply did not arrive')
+
+    def test_automatic_update_choice_waits_for_confirmation_and_ignores_old_status(self):
+        history = dict(ok=True, items=[], state="idle", automatic="on")
+        self.helper.replies["update-history"] = json.dumps(history)
+        select_settings_page(self.window, "updates")
+        self.wait_for(lambda: self.window.property("autoUpdatesState") == "on")
+        row, switch = self.item("autoUpdatesRow"), self.item("autoUpdatesSwitch")
+        self.helper.hold_history = True
+        QMetaObject.invokeMethod(self.window, "loadUpdateHistory")
+        self.wait_for(lambda: self.helper.pending_history)
+        self.helper.held_commands.add("auto-updates")
+        row.forceActiveFocus()
+        QTest.keyClick(self.window, Qt.Key_Return)
+        self.wait_for(lambda: self.window.property("autoUpdatesBusy"))
+        self.assertTrue(switch.property("active"), "Keep the confirmed setting while saving")
+        self.assertFalse(row.property("tappable"))
+        QMetaObject.invokeMethod(self.window, "flipAutoUpdates")
+        self.assertEqual(self.helper.commands.count(["helper", "auto-updates", "off"]), 1)
+        self.helper.complete(self.helper.pending_commands.pop(),
+            '{"ok":false,"state":"on","message":"Authorization cancelled"}', 0, "")
+        self.wait_for(lambda: not self.window.property("autoUpdatesBusy"))
+        self.assertIn("Authorization cancelled", row.property("detail"))
+        self.helper.complete(self.helper.pending_history.pop(), json.dumps(dict(history, automatic="off")), 0, "")
+        self.wait_for(lambda: self.helper.pending_history)
+        self.assertTrue(switch.property("active"), "An earlier read must not undo newer confirmation")
+        self.helper.complete(self.helper.pending_history.pop(), json.dumps(history), 0, "")
+        self.wait_for(lambda: not self.window.property("updateHistoryBusy"))
+        self.assertIn("Authorization cancelled", row.property("detail"))
+        self.helper.hold_history = False
+        self.helper.replies["update-history"] = json.dumps(dict(history, automatic="off"))
+        row.forceActiveFocus()
+        QTest.keyClick(self.window, Qt.Key_Return)
+        self.wait_for(lambda: self.helper.pending_commands)
+        self.helper.complete(self.helper.pending_commands.pop(), '{"ok":true,"state":"off"}', 0, "")
+        self.wait_for(lambda: not self.window.property("autoUpdatesBusy"))
+        self.assertFalse(switch.property("active"))
+        self.assertFalse(self.window.property("autoUpdatesProblem"))
+
+    def test_unknown_automatic_update_status_can_refresh_without_changing_the_choice(self):
+        self.helper.replies["about"] = '{"monet":"0.9.9-1","autoUpdates":true}'
+        self.helper.replies["update-history"] = '{"ok":false,"items":[],"state":"unknown","automatic":"unknown"}'
+        select_settings_page(self.window, "updates")
+        self.wait_for(lambda: not self.window.property("updateHistoryBusy"))
+        row = self.item("autoUpdatesRow")
+        self.assertFalse(row.property("tappable"))
+        self.assertFalse(self.item("autoUpdatesSwitch").property("visible"))
+        self.assertIn("Couldn't read", row.property("detail"))
+        QMetaObject.invokeMethod(self.window, "flipAutoUpdates")
+        self.assertFalse(any(c[1] == "auto-updates" for c in self.helper.commands))
+        self.helper.replies["update-history"] = '{"ok":true,"items":[],"state":"idle","automatic":"off"}'
+        retry = self.item("refreshAutoUpdates")
+        retry.forceActiveFocus()
+        QTest.keyClick(self.window, Qt.Key_Return)
+        self.wait_for(lambda: self.window.property("autoUpdatesState") == "off")
+        self.assertTrue(row.property("tappable"))
+        self.assertFalse(self.item("autoUpdatesSwitch").property("active"))
+
+    def test_failed_or_malformed_automatic_update_replies_never_confirm_a_change(self):
+        self.helper.replies["update-history"] = '{"ok":true,"items":[],"state":"idle","automatic":"off"}'
+        self.helper.held_commands.add("auto-updates")
+        select_settings_page(self.window, "updates")
+        self.wait_for(lambda: self.window.property("autoUpdatesState") == "off")
+        for reply, code in (("null", 0), ('{"ok":true,"state":"on"}', 1), ('{"ok":true,"state":"off"}', 0)):
+            QMetaObject.invokeMethod(self.window, "flipAutoUpdates")
+            self.wait_for(lambda: self.helper.pending_commands)
+            self.helper.complete(self.helper.pending_commands.pop(), reply, code, "")
+            self.wait_for(lambda: not self.window.property("autoUpdatesBusy"))
+            self.assertTrue(self.window.property("autoUpdatesProblem"))
+            self.assertFalse(self.item("autoUpdatesSwitch").property("active"))
+
+    def test_updates_names_the_running_and_next_system_and_keeps_unknown_status_honest(self):
+        current = dict(version="0.9.9-1", beta=1, build="aaaaaaaa", localBuild=False)
+        pending = dict(current, beta=2, build="bbbbbbbb")
+        history = dict(ok=True, items=[], state="idle", staged=True,
+                       builds=dict(ok=True, current=current, next=pending, staged=True))
+        self.helper.replies["update-history"] = json.dumps(history)
+        select_settings_page(self.window, "updates")
+        self.wait_for(lambda: not self.window.property("updateHistoryBusy"))
+        now, after = self.item("runningBuildRow"), self.item("nextBuildRow")
+        self.assertEqual(now.property("detail"), "Monet 0.9.9-1 beta 1 · Build aaaaaaaa")
+        self.assertEqual(after.property("detail"), "Monet 0.9.9-1 beta 2 · Build bbbbbbbb")
+        self.assertFalse(any(c[1] in ("update-check", "update", "rollback") for c in self.helper.commands))
+        self.helper.replies["update-history"] = json.dumps(dict(history, builds={"ok": False}, staged=None))
+        QMetaObject.invokeMethod(self.item("refreshSystemBuilds"), "clicked")
+        self.wait_for(lambda: not self.window.property("updateHistoryBusy"))
+        self.assertIn("Couldn't read", now.property("detail"))
+        self.assertFalse(after.property("visible"))
+        self.assertTrue(self.window.property("updateStaged"), "An unknown read cannot hide a confirmed restart")
+
+    def test_updater_and_rollback_share_one_read_and_keep_only_the_selected_restart(self):
+        saved = dict(version='0.9.8-9', date='2026-11-24', build='cccccccc', pending=True)
+        self.helper.replies['previous'] = json.dumps(dict(ok=True, previous=saved))
+        select_settings_page(self.window, 'updates')
+        self.wait_for(lambda: self.window.property('previousCheckState') == 'ready')
+        self.assertEqual(self.helper.commands.count(['helper', 'update-history']), 1)
+        self.assertNotIn(['helper', 'previous'], self.helper.commands)
+        self.assertTrue(self.item('rollbackRestart').property('enabledPill'))
+        self.assertFalse(self.item('stagedUpdateRestart').property('visible'))
+        self.helper.replies['update'] = json.dumps(dict(ok=False, staged=True, message='Restart before installing another update.'))
+        QMetaObject.invokeMethod(self.window, 'installUpdates')
+        self.wait_for(lambda: self.window.property('updateState') == 'failed' and self.window.property('previousCheckState') == 'ready')
+        self.assertTrue(self.window.property('previous').toVariant()['pending'])
+        self.assertTrue(self.item('rollbackRestart').property('enabledPill'))
+        self.assertFalse(self.window.property('updateRestartReady'))
+        self.assertFalse(self.item('stagedUpdateRestart').property('visible'))
+
+        # A later externally selected update replaces the pending rollback in
+        # both displays together. Reopening the page cannot revive the old one.
+        self.helper.replies['previous'] = json.dumps(dict(ok=True, previous=dict(saved, pending=False)))
+        self.helper.staged = True
+        self.window.setProperty('page', 'light'); select_settings_page(self.window, 'updates')
+        self.wait_for(lambda: self.window.property('previousCheckState') == 'ready')
+        self.assertFalse(self.item('rollbackRestart').property('visible'))
+        self.assertTrue(self.window.property('updateRestartReady'))
+
+    def test_an_old_snapshot_during_install_cannot_change_recovery_or_enable_restart(self):
+        saved = dict(version='0.9.8-9', date='2026-11-24', pending=False)
+        self.helper.replies['previous'] = json.dumps(dict(ok=True, previous=saved))
+        select_settings_page(self.window, 'updates')
+        self.wait_for(lambda: self.window.property('previousCheckState') == 'ready')
+        self.helper.hold_history = True
+        QMetaObject.invokeMethod(self.window, 'loadUpdateHistory')
+        old = self.helper.pending_history.pop()
+        self.helper.held_commands.add('update')
+        QMetaObject.invokeMethod(self.window, 'installUpdates')
+        self.helper.complete(old, self.helper.history(dict(ok=True, items=[], state='idle', staged=False)), 0, '')
+        QTest.qWait(20)
+        self.assertEqual(self.window.property('previousCheckState'), 'loading')
+        self.assertFalse(self.item('rollbackPc').property('enabledPill'))
+        self.assertFalse(self.window.property('updateRestartReady'))
+        self.helper.hold_history = False
+        self.helper.complete(self.helper.pending_commands.pop(), '{"ok":true,"staged":true}', 0, '')
+        self.wait_for(lambda: self.window.property('updateRestartReady'))
+        self.assertFalse(self.window.property('previous').toVariant()['pending'])
+
+    def test_automatic_work_blocks_conflicting_actions_and_refresh_restores_them(self):
+        saved = dict(version='0.9.8-9', date='2026-11-24', pending=False)
+        self.helper.replies['previous'] = json.dumps(dict(ok=True, previous=saved))
+        self.helper.replies['update-history'] = self.helper.history(dict(ok=True, items=[], state='running', staged=False))
+        select_settings_page(self.window, 'updates')
+        self.wait_for(lambda: self.window.property('systemChangeBusy'))
+        self.assertFalse(self.item('rollbackPc').property('enabledPill'))
+        self.assertFalse(self.item('updateAction').property('enabledPill'))
+        self.assertEqual(self.item('updateAction').property('text'), 'Installing…')
+        for action in ('goBack', 'installUpdates', 'checkUpdates'): QMetaObject.invokeMethod(self.window, action)
+        self.assertFalse(any(c[1] in ('rollback','update','update-check') for c in self.helper.commands))
+        self.helper.replies['update-history'] = self.helper.history(dict(ok=True, items=[], state='idle', staged=True))
+        QMetaObject.invokeMethod(self.window, 'loadUpdateHistory')
+        self.wait_for(lambda: not self.window.property('systemChangeBusy'))
+        self.assertTrue(self.item('stagedUpdateRestart').property('enabledPill'))
+
+    def test_beta_lookup_failure_has_retry_and_only_a_successful_empty_result_says_none(self):
+        self.helper.replies["update-check"] = '{"ok":true,"system":false,"apps":0,"beta":null,"betaMessage":"Registry unavailable"}'
+        select_settings_page(self.window, "updates")
+        self.window.setProperty("showBetas", False)
+        QMetaObject.invokeMethod(self.window, "flipBetas")
+        self.wait_for(lambda: self.window.property("betaCheckState") == "failed")
+        row, retry = self.item("betaRow"), self.item("betaCheckRetry")
+        self.assertEqual(row.property("title"), self.words.i18n("Couldn't check beta versions"))
+        self.assertEqual(row.property("detail"), "Registry unavailable")
+        self.assertFalse(self.item("betaInstall").property("visible"))
+        self.window.setProperty("betaState", "failed")
+        self.window.setProperty("betaMessage", "An earlier installation failed")
+        self.helper.replies["update-check"] = '{"ok":true,"system":false,"apps":0,"beta":null,"betaMessage":null}'
+        retry.forceActiveFocus()
+        QTest.keyClick(self.window, Qt.Key_Return)
+        self.wait_for(lambda: self.window.property("betaCheckState") == "ready")
+        self.assertEqual(row.property("title"), self.words.i18n("No newer beta right now"))
+        self.assertEqual(row.property("detail"), self.words.i18n("When there's one, it shows here."))
+        self.assertFalse(retry.property("visible"))
+        self.window.setProperty("showBetas", False)
+
+    def test_enabling_betas_during_a_check_follows_up_without_parallel_transactions(self):
+        self.helper.held_commands.add("update-check")
+        select_settings_page(self.window, "updates")
+        self.window.setProperty("showBetas", False)
+        QMetaObject.invokeMethod(self.window, "checkUpdates")
+        self.wait_for(lambda: self.helper.pending_commands)
+        QMetaObject.invokeMethod(self.window, "flipBetas")
+        for method in ("checkUpdates", "installUpdates", "installBeta", "goBack"):
+            QMetaObject.invokeMethod(self.window, method)
+        self.assertEqual(len([c for c in self.helper.commands if c[1] == "update-check"]), 1)
+        self.assertFalse(any(c[1] in ("update", "install-beta", "rollback") for c in self.helper.commands))
+        self.helper.complete(self.helper.pending_commands.pop(), '{"ok":true,"system":false,"apps":0}', 0, "")
+        self.wait_for(lambda: self.helper.pending_commands)
+        self.assertIn(["helper", "update-check", "beta"], self.helper.commands)
+        self.helper.complete(self.helper.pending_commands.pop(), '{"ok":true,"system":false,"apps":0,"beta":null}', 0, "")
+        self.wait_for(lambda: self.window.property("betaCheckState") == "ready")
+        self.window.setProperty("showBetas", False)
+
+    def test_old_beta_choice_cannot_revive_an_offer_and_new_offer_clears_old_install_result(self):
+        self.helper.held_commands.add("update-check")
+        select_settings_page(self.window, "updates")
+        self.window.setProperty("showBetas", False)
+        QMetaObject.invokeMethod(self.window, "flipBetas")
+        self.wait_for(lambda: self.helper.pending_commands)
+        QMetaObject.invokeMethod(self.window, "flipBetas")
+        QMetaObject.invokeMethod(self.window, "flipBetas")
+        def result(number):
+            return json.dumps(dict(ok=True, system=False, apps=0,
+                beta=dict(version="0.9.9-1", number=number, tag=f"0.9.9-1-beta.{number}")))
+        self.helper.complete(self.helper.pending_commands.pop(), result(2), 0, "")
+        self.wait_for(lambda: self.helper.pending_commands)
+        self.assertIsNone(self.window.property("betaFound"))
+        self.helper.complete(self.helper.pending_commands.pop(), result(3), 0, "")
+        self.wait_for(lambda: self.window.property("betaCheckState") == "ready")
+        self.assertIn("beta 3", self.item("betaRow").property("title"))
+        self.window.setProperty("betaState", "done")
+        self.window.setProperty("betaStaged", True)
+        QMetaObject.invokeMethod(self.window, "checkUpdates")
+        self.wait_for(lambda: self.helper.pending_commands)
+        self.helper.complete(self.helper.pending_commands.pop(), result(4), 0, "")
+        self.wait_for(lambda: self.window.property("betaCheckState") == "ready")
+        self.assertIn("beta 4", self.item("betaRow").property("title"))
+        self.assertTrue(self.item("betaInstall").property("visible"))
+        self.assertEqual(self.window.property("betaState"), "")
+        self.assertFalse(any(c[1] == "install-beta" for c in self.helper.commands))
+        self.window.setProperty("showBetas", False)
 
     def test_notification_audio_can_retry_adjust_volume_and_play(self):
         self.helper.replies["notification-audio"] = '{"ok":false}'
@@ -215,11 +466,14 @@ class LookFeedback(unittest.TestCase):
         self.assertTrue(QMetaObject.invokeMethod(action, "clicked"))
         self.wait_for(lambda: self.window.property("updateState") == "available")
         self.assertTrue(QMetaObject.invokeMethod(action, "clicked"))
-        self.wait_for(lambda: action.property("restartReady"))
-        self.helper.done.emit(self.helper.pending_history.pop(), '{"ok":true,"items":[],"state":"idle","staged":false}', 0, "")
+        self.wait_for(lambda: self.window.property("updateState") == "done")
+        self.assertTrue(self.window.property("updateStaged"))
+        self.assertFalse(action.property("restartReady"), "Wait for the coherent post-install read")
+        self.helper.complete(self.helper.pending_history.pop(), '{"ok":true,"items":[],"state":"idle","staged":false}', 0, "")
         self.wait_for(lambda: self.helper.pending_history)
-        self.assertTrue(action.property("restartReady"))
-        self.helper.done.emit(self.helper.pending_history.pop(), '{"ok":true,"items":[],"state":"idle","staged":true}', 0, "")
+        self.assertTrue(self.window.property("updateStaged"))
+        self.assertFalse(action.property("restartReady"))
+        self.helper.complete(self.helper.pending_history.pop(), '{"ok":true,"items":[],"state":"idle","staged":true}', 0, "")
         self.wait_for(lambda: not self.window.property("updateHistoryBusy"))
         self.assertTrue(action.property("restartReady"))
 
@@ -241,6 +495,7 @@ class LookFeedback(unittest.TestCase):
                 self.assertEqual(action.property("text"), self.words.i18n("Install"))
                 QTest.keyClick(self.window, Qt.Key_Return)
                 self.wait_for(lambda: self.window.property("updateState") == state)
+                self.wait_for(lambda: self.window.property("previousCheckState") == "ready")
                 self.assertEqual(action.property("restartReady"), restart_ready)
 
     def test_app_remote_failure_keeps_the_system_install_button_available(self):
@@ -257,6 +512,7 @@ class LookFeedback(unittest.TestCase):
         self.helper.replies["update"] = '{"ok":true,"staged":true}'
         QTest.keyClick(self.window, Qt.Key_Return)
         self.wait_for(lambda: self.window.property("updateState") == "done")
+        self.wait_for(lambda: self.window.property("previousCheckState") == "ready")
         self.assertTrue(action.property("restartReady"))
 
     def test_unreadable_update_check_recovers_without_losing_a_pending_restart(self):
@@ -271,10 +527,10 @@ class LookFeedback(unittest.TestCase):
             with self.subTest(response=response, code=code):
                 QMetaObject.invokeMethod(action, "clicked")
                 self.wait_for(lambda: self.helper.pending_commands)
-                self.helper.done.emit(self.helper.pending_commands.pop(), response, code, "")
+                self.helper.complete(self.helper.pending_commands.pop(), response, code, "")
                 self.wait_for(lambda: self.window.property("updateState") == "failed")
                 self.assertTrue(action.property("enabled"))
-                self.assertTrue(action.property("restartReady"))
+                self.wait_for(lambda: action.property("restartReady"))
                 self.window.setProperty("updateState", "")
         self.helper.held_commands.clear()
         self.helper.replies["update-check"] = '{"ok":true,"system":false,"apps":0}'
@@ -291,7 +547,7 @@ class LookFeedback(unittest.TestCase):
                 self.window.setProperty("updateState", "available")
                 QMetaObject.invokeMethod(action, "clicked")
                 self.wait_for(lambda: self.helper.pending_commands)
-                self.helper.done.emit(self.helper.pending_commands.pop(), response, code, "")
+                self.helper.complete(self.helper.pending_commands.pop(), response, code, "")
                 self.wait_for(lambda: self.window.property("updateState") == "failed")
                 self.assertEqual(action.property("text"), self.words.i18n("Try again"))
                 self.assertTrue(action.property("enabled"))
@@ -308,7 +564,7 @@ class LookFeedback(unittest.TestCase):
         self.helper.replies["update-history"] = '{"ok":true,"items":[],"state":"idle","staged":true}'
         QMetaObject.invokeMethod(install, "clicked")
         self.wait_for(lambda: self.helper.pending_commands)
-        self.helper.done.emit(self.helper.pending_commands.pop(), "null", 0, "")
+        self.helper.complete(self.helper.pending_commands.pop(), "null", 0, "")
         self.wait_for(lambda: self.window.property("betaState") == "failed")
         self.assertTrue(install.property("enabled"))
         self.wait_for(lambda: self.window.property("updateStaged"))
@@ -318,7 +574,7 @@ class LookFeedback(unittest.TestCase):
         self.wait_for(lambda: self.helper.pending_commands)
         QMetaObject.invokeMethod(self.window, "flipBetas")
         self.assertFalse(self.window.property("showBetas"))
-        self.helper.done.emit(self.helper.pending_commands.pop(), json.dumps(dict(ok=True, system=False,
+        self.helper.complete(self.helper.pending_commands.pop(), json.dumps(dict(ok=True, system=False,
                               apps=0, beta=beta)), 0, "")
         self.wait_for(lambda: self.window.property("updateState") == "none")
         self.assertFalse(self.window.property("betaChecked"))
@@ -347,7 +603,7 @@ class LookFeedback(unittest.TestCase):
         # Turned on, it looks at once and shows the beta, with its notes; nothing installs.
         switch.forceActiveFocus()
         QTest.keyClick(self.window, Qt.Key_Return)
-        self.wait_for(lambda: row.property("visible"))
+        self.wait_for(lambda: self.window.property("betaCheckState") == "ready")
         self.assertIn(["helper", "update-check", "beta"], self.helper.commands)
         self.assertEqual(row.property("title"), "Monet 0.9.8-7 beta 1")
         self.assertIn("Not fully tested yet", row.property("detail"))
@@ -363,7 +619,7 @@ class LookFeedback(unittest.TestCase):
         self.wait_for(lambda: self.window.property("betaState") == "done")
         self.assertIn(["helper", "install-beta", "0.9.8-7-beta.1"], self.helper.commands)
         self.assertFalse(any(command[1] == "update" for command in self.helper.commands))
-        self.assertTrue(self.item("betaRestart").property("visible"))
+        self.wait_for(lambda: self.item("betaRestart").property("visible"))
         self.assertFalse(install.property("visible"))
 
         # Turned off: no beta shown, and the check is the release's again.
@@ -393,23 +649,63 @@ class LookFeedback(unittest.TestCase):
         self.item("betaSwitch").forceActiveFocus()
         QTest.keyClick(self.window, Qt.Key_Return)
         row = self.item("betaRow")
-        self.wait_for(lambda: row.property("visible"))
-        self.assertEqual(row.property("title"), "No newer beta right now")
+        self.wait_for(lambda: self.window.property("betaCheckState") == "failed")
+        self.assertEqual(row.property("title"), "Couldn't check beta versions")
         self.assertEqual(row.property("detail"), "Monet couldn't look for a new version.")
         self.assertFalse(self.item("betaInstall").property("visible"))
         self.window.setProperty("showBetas", False)
 
+    def test_saved_system_checks_distinguish_failure_from_none_and_keep_confirmed_restart(self):
+        self.helper.held_commands.add("update-history")
+        select_settings_page(self.window, "updates")
+        row = self.item("previousStatusRow")
+        refresh = self.item("previousRefresh")
+        self.wait_for(lambda: self.window.property("previousCheckState") == "loading")
+        self.assertIn("Checking", row.property("detail"))
+        self.assertFalse(refresh.property("enabledPill"))
+        QMetaObject.invokeMethod(self.window, "loadPrevious")
+        self.assertEqual(self.helper.commands.count(["helper", "update-history"]), 1)
+        for response, code in (("null", 0), ("[]", 0), ('{"ok":true,"previous":[]}', 0),
+                               ('{"ok":true,"previous":{"pending":true}}', 0),
+                               ('{"ok":true,"previous":{}}', 1)):
+            ticket = self.helper.pending_commands.pop()
+            self.helper.complete(ticket, response, code, "")
+            self.wait_for(lambda: self.window.property("previousCheckState") == "failed")
+            self.assertIn("Couldn't check", row.property("detail"))
+            self.assertTrue(refresh.property("enabledPill"))
+            QMetaObject.invokeMethod(self.window, "goBack")
+            QMetaObject.invokeMethod(refresh, "clicked")
+        ticket = self.helper.pending_commands.pop()
+        self.helper.complete(ticket, self.helper.history(), 0, "")
+        self.wait_for(lambda: self.window.property("previousCheckState") == "ready")
+        self.assertIn("no previous system", row.property("detail"))
+        self.assertFalse(self.item("rollbackPc").property("visible"))
+        # A failed refresh must not erase a boot selection already confirmed by the helper.
+        saved = dict(version="0.9.9-1", date="2026-11-24", pending=True)
+        self.window.setProperty("previous", saved)
+        QMetaObject.invokeMethod(self.window, "loadPrevious")
+        self.helper.complete(self.helper.pending_commands.pop(), '{"ok":false,"previous":{}}', 0, "")
+        self.wait_for(lambda: self.window.property("previousCheckState") == "failed")
+        self.assertTrue(self.item("rollbackRestart").property("visible"))
+        self.assertEqual(self.window.property("previous"), saved)
+        self.assertFalse(any(c[1] in ("rollback", "restart") for c in self.helper.commands))
+
     def test_failed_rollback_never_promises_a_restart_and_allows_retry(self):
         saved = dict(version="0.9.8-9", date="2026-11-24", pending=False)
-        self.helper.replies["previous"] = json.dumps(saved)
+        self.helper.replies["previous"] = json.dumps(dict(ok=True, previous=saved))
         self.helper.held_commands.add("rollback")
         select_settings_page(self.window, "updates")
         row, button = self.item("previousBuildRow"), self.item("rollbackPc")
         restart = self.item("rollbackRestart")
         self.wait_for(lambda: "0.9.8-9" in row.property("title"))
-        self.helper.held_commands.add("previous")
+        self.helper.held_commands.add("update-history")
         QMetaObject.invokeMethod(self.window, "loadPrevious")
         old_read = self.helper.pending_commands.pop()
+        QMetaObject.invokeMethod(self.window, "goBack")
+        self.assertNotIn(["helper", "rollback"], self.helper.commands)
+        self.helper.held_commands.discard("update-history")
+        self.helper.complete(old_read, self.helper.history(), 0, "")
+        self.wait_for(lambda: self.window.property("previousCheckState") == "ready")
         QMetaObject.invokeMethod(button, "clicked")
         QMetaObject.invokeMethod(button, "clicked")
         self.assertTrue(self.window.property("rollbackBusy"))
@@ -419,8 +715,9 @@ class LookFeedback(unittest.TestCase):
         QMetaObject.invokeMethod(self.window, "goBack")
         self.assertEqual(self.helper.commands.count(["helper", "rollback"]), 1)
         ticket = self.helper.pending_commands.pop()
-        self.helper.done.emit(ticket, '{"ok":false,"message":"Read-only file system"}', 0, "")
+        self.helper.complete(ticket, '{"ok":false,"message":"Read-only file system"}', 0, "")
         self.wait_for(lambda: not self.window.property("rollbackBusy"))
+        self.wait_for(lambda: self.window.property("previousCheckState") == "ready")
         self.assertEqual(row.property("detail"), "Read-only file system")
         self.assertTrue(button.property("enabledPill"))
         self.assertFalse(restart.property("visible"))
@@ -428,11 +725,11 @@ class LookFeedback(unittest.TestCase):
         # A retry changes the message only after the backend confirms the boot selection.
         QMetaObject.invokeMethod(self.window, "goBack")
         ticket = self.helper.pending_commands.pop()
-        self.helper.done.emit(ticket, json.dumps(dict(ok=True, previous=dict(saved, pending=True))), 0, "")
+        self.helper.complete(ticket, json.dumps(dict(ok=True, previous=dict(saved, pending=True))), 0, "")
         self.wait_for(lambda: restart.property("visible"))
         self.assertIn("next restart", row.property("title"))
         self.assertFalse(self.window.property("rollbackProblem"))
-        self.helper.done.emit(old_read, json.dumps(saved), 0, "")
+        self.helper.complete(old_read, json.dumps(saved), 0, "")
         QTest.qWait(20)
         self.assertTrue(restart.property("visible"), "An older status read must not undo the confirmed rollback")
         self.assertNotIn(["helper", "restart"], self.helper.commands)
@@ -441,22 +738,23 @@ class LookFeedback(unittest.TestCase):
 
     def test_malformed_or_failed_rollback_response_never_sets_pending(self):
         saved = dict(version="0.9.8-9", date="2026-11-24", pending=False)
-        self.helper.replies["previous"] = json.dumps(saved)
+        self.helper.replies["previous"] = json.dumps(dict(ok=True, previous=saved))
         self.helper.held_commands.add("rollback")
         select_settings_page(self.window, "updates")
         self.wait_for(lambda: self.window.property("previous").toVariant().get("version") == "0.9.8-9")
-        for response, code in (("bad", 0), ('{"ok":true}', 0),
+        for response, code in (("bad", 0), ("null", 0), ('{"ok":true}', 0),
                                (json.dumps(dict(ok=True, previous=dict(saved, pending=True))), 1)):
             QMetaObject.invokeMethod(self.window, "goBack")
             ticket = self.helper.pending_commands.pop()
-            self.helper.done.emit(ticket, response, code, "")
+            self.helper.complete(ticket, response, code, "")
             self.wait_for(lambda: bool(self.window.property("rollbackProblem")))
+            self.wait_for(lambda: self.window.property("previousCheckState") == "ready")
             self.assertFalse(self.window.property("previous").toVariant()["pending"])
             self.assertFalse(self.item("rollbackRestart").property("visible"))
 
     def test_rollback_labels_distinguish_betas_rebuilds_and_local_test_systems(self):
         self.helper.replies["about"] = json.dumps({"monet": "0.9.8-9", "beta": 3})
-        self.helper.replies["previous"] = json.dumps(dict(version="0.9.8-9", beta=2, date="2026-11-24", build="abc12345"))
+        self.helper.replies["previous"] = json.dumps(dict(ok=True, previous=dict(version="0.9.8-9", beta=2, date="2026-11-24", build="abc12345", pending=False)))
         select_settings_page(self.window, "updates")
         row = self.item("previousBuildRow")
         self.wait_for(lambda: row.property("title") == "Go back to Monet 0.9.8-9 beta 2")
@@ -476,6 +774,17 @@ class LookFeedback(unittest.TestCase):
         self.helper.replies["about"] = json.dumps({"monet": "0.9.8-9", "beta": 0, "localBuild": True})
         select_settings_page(self.window, "updates")
         self.wait_for(lambda: self.item("updateTitle").property("text") == "Monet 0.9.8-9 (local build)")
+
+    def test_update_action_moves_below_readable_text_in_narrow_windows(self):
+        self.engine.rootContext().setContextProperty('windowArea', dict(width=1280, height=960))
+        select_settings_page(self.window, 'updates')
+        self.window.resize(760, 600)
+        grid, description, button = self.item('updateSummary'), self.item('updateDescription'), self.item('updateAction')
+        self.wait_for(lambda: grid.property('compact') and button.y() >= description.y() + description.height())
+        self.assertGreaterEqual(description.width(), 230)
+        self.window.resize(1000, 780)
+        self.wait_for(lambda: not grid.property('compact') and button.x() > description.x() + description.width())
+        self.assertGreaterEqual(description.width(), 230)
 
     def test_security_shows_unknown_and_pending_checks_in_the_overview(self):
         state = dict(secureBoot="on", encrypted=True, encryptionSetup="complete",
@@ -510,7 +819,7 @@ class LookFeedback(unittest.TestCase):
         for row in rows.values():
             self.assertEqual(row.property("detail"), "")
 
-        self.helper.done.emit(self.helper.pending_commands.pop(), "{}", 1, "")
+        self.helper.complete(self.helper.pending_commands.pop(), "{}", 1, "")
         self.wait_for(lambda: self.window.property("securityChecked"))
         for row in rows.values():
             self.assertIn("couldn’t", row.property("detail").lower())
@@ -524,7 +833,7 @@ class LookFeedback(unittest.TestCase):
         action.forceActiveFocus()
         QTest.keyClick(self.window, Qt.Key_Return)
         self.wait_for(lambda: self.window.property("securityFixing") == "firewall-on")
-        self.helper.done.emit(self.helper.pending_commands.pop(), "{}", 1, "")
+        self.helper.complete(self.helper.pending_commands.pop(), "{}", 1, "")
         self.wait_for(lambda: bool(self.window.property("securityProblem"))
                       and not self.window.property("securityChecking"))
         self.assertEqual(self.window.findChild(QObject, "security-overview").property("title"), "The firewall is off.")
@@ -551,9 +860,9 @@ class LookFeedback(unittest.TestCase):
         self.assertFalse(games.property("tappable"))
 
         updated = dict(state, network=dict(network, sharing={"apps": ["games"], "ports": []}))
-        self.helper.done.emit(new, json.dumps(updated), 0, "")
+        self.helper.complete(new, json.dumps(updated), 0, "")
         self.wait_for(lambda: games.property("checked") and games.property("tappable"))
-        self.helper.done.emit(old, json.dumps(state), 0, "")
+        self.helper.complete(old, json.dumps(state), 0, "")
         self.assertTrue(games.property("checked"))
         self.assertFalse(self.window.property("securityChecking"))
         self.assertTrue(games.hasActiveFocus())
@@ -789,7 +1098,7 @@ class LookFeedback(unittest.TestCase):
         checks = self.helper.commands.count(["helper", "firmware-check"])
         QMetaObject.invokeMethod(self.window, "checkFirmware")
         self.assertEqual(self.helper.commands.count(["helper", "firmware-check"]), checks)
-        self.helper.done.emit(self.helper.pending_commands.pop(), '{"ok":true}', 0, "")
+        self.helper.complete(self.helper.pending_commands.pop(), '{"ok":true}', 0, "")
         self.wait_for(lambda: self.window.property("firmwareState") == "done")
         self.assertTrue(self.window.property("firmwareRestart"))
         self.assertEqual(overview.property("title"), "Updates need a look.")
@@ -815,7 +1124,7 @@ class LookFeedback(unittest.TestCase):
         QMetaObject.invokeMethod(self.item('deleteRetained'), 'clicked')
         self.assertEqual(sum(c[1:3] == ['storage-recovery', 'delete'] for c in self.helper.commands), 1)
         self.assertTrue(self.window.property('retainedBusy'))
-        self.helper.done.emit(self.helper.pending_commands[-1], '{"ok":false,"state":"changed"}', 1, '')
+        self.helper.complete(self.helper.pending_commands[-1], '{"ok":false,"state":"changed"}', 1, '')
         QTest.qWait(40)
         self.assertFalse(self.window.property('retainedBusy'))
         self.assertIsNone(self.window.property('retainedReview'))
@@ -828,11 +1137,28 @@ class LookFeedback(unittest.TestCase):
         for _ in range(3): QMetaObject.invokeMethod(self.item('checkRecoveryHealth'), 'clicked')
         self.assertEqual(sum(c[1] == 'troubleshooting' for c in self.helper.commands), 1)
         data = dict(ok=True, low=True, rollback=True, services=[], report='Monet recovery check\nLow disk space: yes')
-        self.helper.done.emit(self.helper.pending_commands[-1], json.dumps(data), 0, '')
+        self.helper.complete(self.helper.pending_commands[-1], json.dumps(data), 0, '')
         QTest.qWait(60)
         self.assertEqual(self.item('recoveryReport').property('text'), data['report'])
         self.assertFalse(self.window.property('healthBusy'))
         self.assertFalse(any(c[1] in ('rollback', 'restart', 'update') for c in self.helper.commands))
+
+    def test_failed_or_incomplete_health_reply_keeps_the_previous_report_and_allows_retry(self):
+        select_settings_page(self.window, 'recovery')
+        self.window.setProperty('health', dict(ok=True, low=False, rollback=None, services=[], report='Previously checked'))
+        self.helper.held_commands.add('troubleshooting')
+        for result, code in (('null', 0), ('[]', 0), ('{"ok":true}', 0),
+                             ('{"ok":true,"services":[],"report":"New"}', 1)):
+            QMetaObject.invokeMethod(self.window, 'checkHealth')
+            self.helper.complete(self.helper.pending_commands.pop(), result, code, '')
+            self.wait_for(lambda: not self.window.property('healthBusy'))
+            self.assertTrue(self.window.property('healthError'))
+            self.assertEqual(self.window.property('health')['report'], 'Previously checked')
+        QMetaObject.invokeMethod(self.window, 'checkHealth')
+        self.helper.complete(self.helper.pending_commands.pop(), '{"ok":true,"low":false,"rollback":null,"services":[],"report":"New"}', 0, '')
+        self.wait_for(lambda: not self.window.property('healthBusy'))
+        self.assertFalse(self.window.property('healthError'))
+        self.assertEqual(self.window.property('health').toVariant()['report'], 'New')
 
     def test_earlier_copy_keeps_selection_coalesces_clicks_and_reports_failure(self):
         item = dict(name='2026-11-04 09.00', time=1793782800000, size=12, folder=False)
@@ -844,7 +1170,7 @@ class LookFeedback(unittest.TestCase):
         actions = [c for c in self.helper.commands if c[1] == 'put-back']
         self.assertEqual(actions, [['helper', 'put-back', '/home/test/letter.txt'.encode().hex(), item['name'].encode().hex()]])
         self.assertTrue(self.window.property('earlierBusy'))
-        self.helper.done.emit(self.helper.pending_commands[-1], '{"ok":false,"state":"failed"}', 0, '')
+        self.helper.complete(self.helper.pending_commands[-1], '{"ok":false,"state":"failed"}', 0, '')
         QTest.qWait(30)
         self.assertFalse(self.window.property('earlierBusy'))
         self.assertIn('free space', self.window.property('earlierMessage'))
@@ -879,7 +1205,7 @@ class LookFeedback(unittest.TestCase):
         self.assertEqual(actions, [['helper', 'profile-recovery', item['id'], item['fingerprint']]])
         self.assertTrue(self.window.property('profileRestoring'))
         self.helper.held_commands.clear()
-        self.helper.done.emit(self.helper.pending_commands[-1], '{"ok":false,"state":"conflicts","restored":4,"kept":1}', 0, '')
+        self.helper.complete(self.helper.pending_commands[-1], '{"ok":false,"state":"conflicts","restored":4,"kept":1}', 0, '')
         QTest.qWait(80)
         self.assertFalse(self.window.property('profileRestoring'))
         self.assertIn('Newer choices', self.window.property('profileMessage'))
@@ -948,7 +1274,7 @@ class LookFeedback(unittest.TestCase):
         self.helper.held_commands.clear()
         item.update(status='rolled-back', remaining=0)
         self.helper.replies['profile-recovery'] = json.dumps(dict(ok=True, state='ready', items=[item]))
-        self.helper.done.emit(self.helper.pending_commands[-1], '{"ok":true,"state":"done","restored":5,"kept":0}', 0, '')
+        self.helper.complete(self.helper.pending_commands[-1], '{"ok":true,"state":"done","restored":5,"kept":0}', 0, '')
         QTest.qWait(80)
         self.assertIn('Desktop changes undone', self.window.property('profileMessage'))
         self.assertFalse(self.item('reviewProfile-'+item['id']).isVisible())
@@ -961,7 +1287,7 @@ class LookFeedback(unittest.TestCase):
             self.helper.held_commands.add('profile-recovery')
             QMetaObject.invokeMethod(self.window, 'undoProfile')
             self.helper.held_commands.clear()
-            self.helper.done.emit(self.helper.pending_commands[-1], response, code, '')
+            self.helper.complete(self.helper.pending_commands[-1], response, code, '')
             QTest.qWait(80)
             self.assertIn('could not finish', self.window.property('profileMessage'))
 
@@ -975,11 +1301,11 @@ class LookFeedback(unittest.TestCase):
         commands = [c for c in self.helper.commands if c[1] == "access-scale"]
         self.assertEqual(commands, [["helper", "access-scale", "125", "DP-1".encode().hex()]])
         self.assertTrue(self.window.property("scaleBusy"))
-        self.helper.done.emit(self.helper.scale_ticket, json.dumps({"ok":False,"displays":screens,"error":"Display disconnected"}), 0, "")
+        self.helper.complete(self.helper.scale_ticket, json.dumps({"ok":False,"displays":screens,"error":"Display disconnected"}), 0, "")
         QTest.qWait(10)
         self.assertFalse(self.window.property("scaleBusy"));self.assertEqual(self.window.property("scaleProblem"), "Display disconnected")
         change();screens[1]["scale"] = 125
-        self.helper.done.emit(self.helper.scale_ticket, json.dumps({"ok":True,"displays":screens}), 0, "")
+        self.helper.complete(self.helper.scale_ticket, json.dumps({"ok":True,"displays":screens}), 0, "")
         QTest.qWait(10)
         self.assertEqual(self.window.property("scaleProblem"), "")
         state=self.window.property("displaySizes").toVariant()
@@ -995,11 +1321,11 @@ class LookFeedback(unittest.TestCase):
             QMetaObject.invokeMethod(self.window, 'changeKeepAwake', Q_ARG('QVariant', 1800))
         self.assertEqual(self.helper.commands.count(['helper', 'keep-awake', '30']), 1)
         pending = self.helper.pending_commands[-1]
-        self.helper.done.emit(old_read, '{"active":false,"duration":0}', 0, '')
+        self.helper.complete(old_read, '{"active":false,"duration":0}', 0, '')
         self.assertTrue(self.window.property('keepAwakeBusy'))
         state = dict(active=True, duration=1800, end=self.clock.now()+1800, remaining=1800,
                      indefinite=False, pending=False, error='')
-        self.helper.done.emit(pending, json.dumps(dict(ok=True, state=state)), 0, '')
+        self.helper.complete(pending, json.dumps(dict(ok=True, state=state)), 0, '')
         self.wait_for(lambda: not self.window.property('keepAwakeBusy'))
         self.assertGreater(self.window.property('keepAwakeLeft'), 1790)
         self.assertEqual(self.item('keepAwakeDuration').property('current'), 1800)
@@ -1125,7 +1451,7 @@ class LookFeedback(unittest.TestCase):
         item = self.item('search-battery-limit')
         self.assertIn('Checking', item.property('detail'))
         QTest.qWait(1200)
-        self.helper.done.emit(self.helper.pending_commands[-1], '{"supported":true,"limit":80}', 0, '')
+        self.helper.complete(self.helper.pending_commands[-1], '{"supported":true,"limit":80}', 0, '')
         self.wait_for(lambda: item.property('tappable'))
         self.assertTrue(item.property('activeFocus'))
         self.assertIn('Stops charging', item.property('detail'))
@@ -1221,7 +1547,7 @@ class LookFeedback(unittest.TestCase):
         QTest.qWait(20)
         self.assertEqual([cmd for cmd in self.helper.commands if cmd[1] == "output"], [["helper", "output", "73", "686470"]])
 
-        self.helper.done.emit(self.helper.pending_commands.pop(), json.dumps(
+        self.helper.complete(self.helper.pending_commands.pop(), json.dumps(
             dict(ok=False, problem="unchanged", outputs=[speakers, phones])), 0, "")
         problem = self.item("outputProblem")
         self.wait_for(lambda: problem.property("visible"))
@@ -1232,7 +1558,7 @@ class LookFeedback(unittest.TestCase):
         self.wait_for(lambda: bool(self.helper.pending_commands))
         self.assertEqual(self.helper.commands[-1], ["helper", "output", "73", "686470"])
         self.assertFalse(problem.property("visible"))
-        self.helper.done.emit(self.helper.pending_commands.pop(), json.dumps(
+        self.helper.complete(self.helper.pending_commands.pop(), json.dumps(
             dict(ok=True, outputs=[dict(speakers, default=False), dict(phones, id=91, default=True)])), 0, "")
         self.wait_for(lambda: self.window.property("outputBusy") is False)
         self.assertFalse(problem.property("visible"))
@@ -1250,7 +1576,7 @@ class LookFeedback(unittest.TestCase):
         self.assertEqual(self.helper.commands[-1], ["helper", "input", "74", "736331"])
         # Unplugged meanwhile: said so, and the card stays to say it though one microphone is left.
         self.helper.replies["microphones"] = json.dumps([built_in])
-        self.helper.done.emit(self.helper.pending_commands.pop(), json.dumps(
+        self.helper.complete(self.helper.pending_commands.pop(), json.dumps(
             dict(ok=False, problem="gone", sound=dict(inputs=[built_in]))), 0, "")
         problem = self.item("microphoneProblem")
         self.wait_for(lambda: problem.property("visible"))
@@ -1264,7 +1590,7 @@ class LookFeedback(unittest.TestCase):
         self.wait_for(lambda: bool(self.helper.pending_commands))
         self.assertEqual(self.helper.commands[-1], ["helper", "input", "74", "736331"])
         chosen = [dict(built_in, default=False), dict(scarlett, id=80, default=True)]
-        self.helper.done.emit(self.helper.pending_commands.pop(), json.dumps(dict(ok=True, sound=dict(inputs=chosen))), 0, "")
+        self.helper.complete(self.helper.pending_commands.pop(), json.dumps(dict(ok=True, sound=dict(inputs=chosen))), 0, "")
         self.wait_for(lambda: not self.window.property("microphoneBusy"))
         self.assertFalse(problem.property("visible"))
         self.assertEqual(self.window.property("microphoneProblem"), "")
@@ -1281,7 +1607,7 @@ class LookFeedback(unittest.TestCase):
         status = [cmd for cmd in self.helper.commands if cmd[1] == "status"]
         self.assertEqual(status, [["helper", "status", "sound"]])
         self.helper.hold_status = False
-        self.helper.done.emit(self.helper.pending_status.pop(), '{"volume":42}', 0, "")
+        self.helper.complete(self.helper.pending_status.pop(), '{"volume":42}', 0, "")
         QTest.qWait(20)
         status = [cmd for cmd in self.helper.commands if cmd[1] == "status"]
         self.assertEqual(status[-1], ["helper", "status", "power"])
@@ -1374,7 +1700,7 @@ class LookFeedback(unittest.TestCase):
         self.assertEqual(self.window.property('walletInfo').toVariant()['policy'], 'session')
         self.assertEqual(sum(c[1] == 'wallet-policy' for c in self.helper.commands), 1)
         ticket = self.helper.pending_commands.pop()
-        self.helper.done.emit(ticket, '{"ok":false}', 0, ''); QTest.qWait(10)
+        self.helper.complete(ticket, '{"ok":false}', 0, ''); QTest.qWait(10)
         self.assertFalse(self.window.property('walletBusy'))
         self.assertTrue(self.window.property('walletProblem'))
         self.assertFalse(self.window.property('walletChanged'))
@@ -1428,7 +1754,7 @@ class LookFeedback(unittest.TestCase):
         self.assertFalse(self.window.property('walletInfo').toVariant()['appOffers'])
         self.assertEqual(self.helper.commands[-1][1:], ['wallet-app-offers', 'on'])
         ticket = self.helper.pending_commands.pop()
-        self.helper.done.emit(ticket, json.dumps(dict(ok=False, state=state)), 0, '')
+        self.helper.complete(ticket, json.dumps(dict(ok=False, state=state)), 0, '')
         self.wait_for(lambda: not self.window.property('walletBusy') and bool(self.window.property('walletProblem')))
         self.assertFalse(self.window.property('walletInfo').toVariant()['appOffers'])
         self.assertTrue(self.window.property('walletProblem'))
@@ -1476,7 +1802,7 @@ class LookFeedback(unittest.TestCase):
         self.assertNotIn(["helper", "status", "updates"], self.helper.commands)
         self.assertTrue(self.window.property("updateHistoryBusy"))
         ticket = self.helper.pending_history.pop()
-        self.helper.done.emit(ticket, '{"ok":true,"items":[{"time":1793352638000,"result":"failed"}],"state":"idle"}', 0, "")
+        self.helper.complete(ticket, '{"ok":true,"items":[{"time":1793352638000,"result":"failed"}],"state":"idle"}', 0, "")
         QTest.qWait(30)
         state = self.window.property("updateHistory").toVariant()
         self.assertEqual(state["items"][0]["result"], "failed")
@@ -1490,7 +1816,7 @@ class LookFeedback(unittest.TestCase):
                                           ('{"ok":true,"items":[],"state":"idle"}', 1, False),
                                           ('{"ok":true,"items":[],"state":"idle"}', 0, True)):
             QMetaObject.invokeMethod(self.window, "loadUpdateHistory")
-            self.helper.done.emit(self.helper.pending_history.pop(), response, code, "")
+            self.helper.complete(self.helper.pending_history.pop(), response, code, "")
             QTest.qWait(20)
             self.assertEqual(self.window.property("updateHistory").toVariant()["ok"], expected)
 
@@ -1503,11 +1829,11 @@ class LookFeedback(unittest.TestCase):
                 self.helper.commands.clear(); self.helper.held_commands = {command}
                 for _ in range(8): QMetaObject.invokeMethod(self.window, method)
                 self.assertEqual(self.helper.commands, [["helper", command]])
-                self.helper.done.emit(self.helper.pending_commands.pop(), response, 0, "")
+                self.helper.complete(self.helper.pending_commands.pop(), response, 0, "")
                 QTest.qWait(10)
                 QMetaObject.invokeMethod(self.window, method)
                 self.assertEqual(self.helper.commands, [["helper", command]] * 2)
-                self.helper.done.emit(self.helper.pending_commands.pop(), response, 0, "")
+                self.helper.complete(self.helper.pending_commands.pop(), response, 0, "")
                 self.helper.held_commands.clear(); QTest.qWait(10)
 
     def test_detail_timers_pause_when_minimized_and_refresh_on_restore(self):

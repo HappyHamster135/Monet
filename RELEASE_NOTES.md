@@ -1,10 +1,15 @@
 One USB stick installs everything: Monet, and a games-only Windows that sets itself up.
 
-**Start here: [Install Monet](https://github.com/HappyHamster135/Monet/blob/HEAD/docs/INSTALL.md)**
+**Start here: [Install Monet](https://github.com/JonathanWenell/Monet/blob/HEAD/docs/INSTALL.md)**
 
 ### New in 0.9.9-1: Recovery and everyday controls
 
-- **Go back with confirmation.** Settings confirms that the saved system is selected before offering a restart, keeps failures visible and prevents duplicate rollback requests. Local image installs and customized systems can return to their saved deployment too.
+- **Keep updates and rollback in agreement.** Both read the same saved-system state and refresh after every installation or rollback attempt. Restart actions wait for confirmation. A rollback waiting for restart is protected from later automatic or manual updates.
+- **Smoother Spotify browsing.** Home and artist pages reuse loaded content and adapt visual work to the available hardware. Artist photos continue through releases and About, track counts line up with Popular, and hidden sidebars stay hidden during playback changes.
+- **Reach desktop controls reliably.** The compact notch keeps its media and Keep awake buttons clickable over other windows, opens without briefly shrinking, and expands to fit its contents. Window controls stay reachable when windows overlap, and Task Manager can be moved by dragging an empty surface.
+- **Keep recovery copies when a backup fails.** Incomplete external copies remain retryable and keep the last successful backup date. A failed hourly snapshot leaves older versions intact, and Recovery checks scheduled backup failures as well as manual copies.
+- **See which system is running.** Updates separates Running now from After restart, including beta numbers and rebuilds. Automatic-update changes wait for confirmation, and failed beta lookups offer Retry instead of claiming there is no newer beta.
+- **Go back with confirmation.** Settings confirms that the saved system is selected before offering a restart, keeps failures visible and prevents duplicate rollback requests. A failed recovery check now offers Refresh instead of looking like no saved system exists. Local image installs, encrypted installations and customized systems can read their saved deployment too.
 - **Clearer Spotify pages and lyrics.** Artist covers are taller, Most listened shows each track's total play count, and scrolling uses a compact header with a background that spans the playlist. Expanding lyrics closes the small popup; the microphone closes full lyrics and returns you to the same place in the page.
 - **Readable dark popups.** Dark tooltips and disabled controls use consistent, legible colors across Monet's glass, matte and solid styles.
 - **Widget edits stay saved.** A background configuration refresh no longer discards a checkbox or text change waiting for autosave. Changes to other settings still appear, and undo and saved layouts keep working.
@@ -13,6 +18,7 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 - **Spotify remembers your layout.** Hidden sidebars stay hidden between pages and when another playlist starts. Deliberately opening a panel still takes priority. Shuffled playlist starts get a fresh session, and Most listened combines duplicate releases of the same recording while keeping extended and other distinct versions. Search results stay inside their scrolling glass panel.
 - **Control each app's sound.** Quick Settings now shows app volume controls without changing the master output volume.
 - **Time on your notch.** Activity settings offers separate clocks for the closed notch and inside the open notch, following your time format.
+- **Playback on the small notch.** Previous, Play/Pause and Next stay visible while a media player is available. Hovering the controls keeps the notch compact, and its settings button now uses a gear with a Settings label where space allows.
 
 - **Find and preview notch pages.** Browse feature sections or search when choosing shortcuts. Pages now offers 24 choices, including lyrics, Up next, Recent captures, snippets and emoji, with live editing on the real notch. Pages shows the selected page or the arranged sections; Layout resizes the actual notch from its corners or sliders. Companion changes appear immediately on the resting notch, including companions normally hidden between visits. Done, leaving the editor, minimizing or closing Settings returns the notch to its previous state. Filter the page list by section, then return to All sections to drag pages into order.
 
@@ -28,7 +34,7 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 - **Print and scan from Settings.** Discover and set up driverless IPP printers, send a test page, select a default and cancel your waiting jobs. Find SANE-compatible scanners and save a single page as PNG at 150 or 300 dpi, with cancellation and protection for existing files.
 - **Status that keeps up.** Print queues notice jobs from other apps. VPN and printer refreshes keep unchanged controls focused and leave failure messages visible. Restore and scan progress catch up when you return to Settings, with cancellation available during background checks.
 
-Beta scope: app permissions other than network access are review-only. Scanning is single-page PNG; use Advanced for printer-specific setup. Virtual device tests do not certify physical printer/scanner compatibility, VPN provider login dialogs or hardware sleep/wake. See the [beta qualification notes](docs/RELEASE-0.9.9-1.md) for coverage and restore limits.
+Scope: app permissions other than network access are review-only. Scanning is single-page PNG; use Advanced for printer-specific setup. Virtual device tests do not certify physical printer/scanner compatibility, VPN provider login dialogs or hardware sleep/wake. See the [release qualification notes](docs/RELEASE-0.9.9-1.md) for coverage and restore limits.
 
 ### New in 0.9.9: Your taskbar, your controls
 

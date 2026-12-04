@@ -1,5 +1,5 @@
 /* Run in the prepared client's DevTools context on Home. Verifies that a
-   bounded first render still exposes the whole native feed as it is scrolled. */
+   bounded first render prepares the remaining feed before it is scrolled. */
 (async () => {
     const passed = [];
     const check = (label, value) => { if (!value) throw Error(label); passed.push(label); };
@@ -29,15 +29,25 @@
             }
         }
         const before = shelves();
-        check('Home defers more sections', !!page().querySelector('.monet-home-more'));
+        // Reduced mode prepares one spare shelf; full mode warms the whole feed.
+        if (window.MonetPerformance?.mode === 'reduced') {
+            await wait(3000);
+            const warmed = shelves(); await wait(2000);
+            check('reduced mode stops background mounting', shelves() === warmed);
+            check('reduced mode bounds the initial feed', warmed <= MonetHome.initialLimit(innerHeight) + 2);
+        } else {
+            for (let attempt = 0; attempt < 160 && page().querySelector('.monet-home-more'); attempt++) await wait(100);
+            check('Home prepares the complete feed before scrolling', !page().querySelector('.monet-home-more') && shelves() >= before);
+        }
+        check('background preparation preserves scroll position', viewport().scrollTop < 1);
+        filter('Music').click(); await wait(500);
         for (let attempt = 0; attempt < 50 && page().querySelector('.monet-home-more'); attempt++) {
             viewport().scrollTop = viewport().scrollHeight; await wait(250);
         }
-        check('Scrolling renders additional sections', shelves() > before);
-        check('Scrolling reaches the end of the complete feed', !page().querySelector('.monet-home-more'));
-        viewport().scrollTop = 0; filter('Music').click(); await wait(500);
-        filter('All').click(); await wait(500);
-        check('Returning from another filter starts small again', !!page().querySelector('.monet-home-more'));
+        check('fast scrolling still reaches the complete feed', !page().querySelector('.monet-home-more'));
+        viewport().scrollTop = 0; filter('Podcasts').click(); await wait(100);
+        filter('All').click(); await wait(1000);
+        check('old background work cannot restore a previous filter', filter('All').getAttribute('aria-checked') === 'true' && shelves() > 0);
     } finally {
         if (viewport()) viewport().scrollTop = 0;
         if (filter(previous)?.getAttribute('aria-checked') !== 'true') filter(previous)?.click();

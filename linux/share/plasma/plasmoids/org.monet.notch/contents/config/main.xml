@@ -12,7 +12,10 @@
         <entry name="leftRail" type="String"><default>time</default></entry>
         <entry name="rightRail" type="String"><default>controls,mixer,files</default></entry>
         <entry name="reopen" type="String"><default>sections</default></entry>
-        <entry name="openActivity" type="Bool"><default>true</default></entry>
+        <entry name="openActivity" type="Bool"><default>false</default></entry>
+        <entry name="compactControls" type="Bool"><default>true</default></entry>
+        <entry name="compactTitle" type="Bool"><default>true</default></entry>
+        <entry name="compactArtwork" type="Bool"><default>true</default></entry>
         <entry name="wide" type="Bool"><default>false</default></entry>
         <entry name="gestures" type="Bool"><default>true</default></entry>
         <entry name="levels" type="Bool"><default>false</default></entry>

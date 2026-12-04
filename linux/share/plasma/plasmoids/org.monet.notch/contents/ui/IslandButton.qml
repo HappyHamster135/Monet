@@ -14,6 +14,7 @@ C.AbstractButton {
     property bool prominent: false
     property real glyphSize: tile ? 21 : 15
     property bool solidGlyph: false
+    property real visualInset: 0
     implicitWidth: tile ? 95 : caption ? tag.implicitWidth + 25 : 32
     implicitHeight: tile ? IslandLayout.tileHeight : plain ? 29 : 32
     padding: 0
@@ -26,15 +27,20 @@ C.AbstractButton {
     Accessible.onPressAction: click()
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
-    scale: down ? 0.95 : 1
-    Behavior on scale { NumberAnimation { duration: K.Units.shortDuration; easing.type: Easing.OutCubic } }
+    // Animate the artwork, never the input target underneath the pointer.
     background: Rectangle {
+        x: button.visualInset; y: button.visualInset
+        width: button.width - 2 * button.visualInset; height: button.height - 2 * button.visualInset
+        scale: button.down ? 0.95 : 1
+        Behavior on scale { NumberAnimation { duration: K.Units.shortDuration; easing.type: Easing.OutCubic } }
         radius: button.tile ? 15 : height / 2
         color: button.down ? "#525258" : button.checked || button.prominent ? "#f3f3f5" : button.hovered ? "#3c3c41" : button.base
         border.width: button.visualFocus ? 1.5 : button.tile ? 1 : 0
         border.color: button.visualFocus ? "#a3ccff" : "#0cffffff"
     }
     contentItem: Item {
+        scale: button.down ? 0.95 : 1
+        Behavior on scale { NumberAnimation { duration: K.Units.shortDuration; easing.type: Easing.OutCubic } }
         Column {
             width: parent.width - 6
             anchors.centerIn: parent

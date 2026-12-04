@@ -213,10 +213,12 @@ class PanelLayouts(unittest.TestCase):
             with patch.object(self.quick, 'DATADIR', str(ROOT/'linux/share')), patch.object(self.quick, 'busjson', side_effect=bus):
                 return self.quick.panel_notch(str(self.js('right.id').toInt()), choice)
         self.assertFalse(notch('add')['options']['autoHide'])
-        for command in ('expandedWidth-550', 'toolHeight-500', 'size-560-520', 'rail-left-notes,time', 'rail-right-tools,mixer', 'reopen-last', 'openActivity-off', 'autoHide-on', 'tabs-time,notes,music'):
+        for command in ('expandedWidth-550', 'toolHeight-500', 'size-560-520', 'rail-left-notes,time', 'rail-right-tools,mixer', 'reopen-last', 'openActivity-off', 'autoHide-on', 'tabs-time,notes,music', 'compactTitle-off', 'compactControls-off', 'compactArtwork-off'):
             self.assertTrue(notch(command)['ok'], command)
         saved = notch()
         self.assertTrue(saved['options']['autoHide'])
+        for key in ('compactTitle', 'compactControls', 'compactArtwork', 'openActivity'):
+            self.assertFalse(saved['options'][key])
         self.assertEqual(saved['layout']['expandedWidth'], 560)
         self.assertEqual(saved['layout']['toolHeight'], 520)
         self.assertEqual(saved['layout']['leftRail'], 'notes,time')

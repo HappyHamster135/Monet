@@ -25,6 +25,8 @@ Exit 9 means the host did not have enough disk or memory headroom. The runner
 keeps the disposable disk in /var/tmp and removes it when QEMU stops. With
 --keep-disk it leaves the disk alongside the VM logs for inspection.
 Screenshots and logs stay. The look around prints what it saw.
+desktop-tour.json separately records verified app windows and incomplete checks;
+the install exit code does not qualify the optional desktop tour.
 """
 
 import argparse
@@ -53,6 +55,62 @@ VM_MEMORY_MIB = 8192
 DISK_RESERVE = 8 * GIB
 MEMORY_RESERVE = 4 * GIB
 DISK_SCRATCH = Path("/var/tmp")
+TERMINAL_WINDOWS = {"konsole", "org.kde.konsole"}
+RUNNER_WINDOWS = {"krunner", "org.kde.krunner"}
+SETTINGS_WINDOWS = {"monet-settings"}
+FILES_WINDOWS = {"dolphin", "org.kde.dolphin"}
+
+
+def active_window(serial):
+    """The observer's last activation, never a caption or a screenshot filename."""
+    for line in reversed(serial.splitlines()):
+        marker = 'MONET_VM_ACTIVE '
+        if marker not in line:
+            continue
+        try:
+            value = json.loads(line.split(marker, 1)[1])
+            if (isinstance(value, dict) and isinstance(value.get('resource'), str)
+                    and type(value.get('pid')) is int and value['pid'] > 0
+                    and value.get('minimized') is False
+                    and type(value.get('width')) in (int, float) and value['width'] > 0
+                    and type(value.get('height')) in (int, float) and value['height'] > 0):
+                return value
+        except (ValueError, TypeError):
+            pass
+        return {}  # A newer missing/invalid activation invalidates an older good one.
+    return {}
+
+
+def require_focus(vm, resources, seconds=15):
+    end = time.monotonic() + seconds
+    while True:
+        current = active_window(vm.serial())
+        if current.get('resource') in resources:
+            return current
+        if time.monotonic() >= end:
+            raise RuntimeError('Expected ' + '/'.join(sorted(resources)) + ' in front; observed '
+                               + (current.get('resource') or 'no verified app window'))
+        time.sleep(.5)
+
+
+def type_in(vm, resources, text):
+    require_focus(vm, resources)
+    vm.type(text)
+    # A first-run app can steal focus during typing. Never press Enter if it did.
+    require_focus(vm, resources, seconds=0)
+
+
+def open_shortcut(vm, shortcut, resources):
+    # First-run apps can interrupt one launch. Refocus with bounded retries,
+    # and keep input out of the wrong app if the desktop never becomes ready.
+    for attempt in range(3):
+        vm.keys(shortcut)
+        try:
+            return require_focus(vm, resources, seconds=10)
+        except RuntimeError:
+            if attempt == 2:
+                raise
+            vm.keys('esc')
 
 
 def host_capacity(paths, *, disk_reserve=DISK_RESERVE, starting=False):
@@ -109,10 +167,15 @@ class VM:
                "-qmp", f"unix:{self.sock},server,nowait", "-serial", f"file:{self.work / 'serial.log'}"]
         # The journal on the serial port too, so serial.log says why when a screen never comes.
         # systemd (256+) reads these credentials from the VM's firmware; the stick stays as it is.
+        observer = base64.b64encode(Path(__file__).with_name('vm-desktop-observer.py').read_bytes()).decode()
         for name, text in [
             ("systemd.extra-unit.monet-vm-journal.service",
              "[Service]\nExecStart=/bin/sh -c 'exec journalctl -b -f -o short-monotonic >/dev/ttyS0'\n"),
             ("systemd.unit-dropin.sysinit.target", "[Unit]\nWants=monet-vm-journal.service\n"),
+            ("systemd.extra-unit.monet-vm-desktop-observer.service",
+             '[Service]\nEnvironment=MONET_VM_TEST=1\nExecStart=/usr/bin/python3 -c "import base64;exec(base64.b64decode(\''
+             + observer + '\'))"\n'),
+            ("systemd.unit-dropin.multi-user.target", "[Unit]\nWants=monet-vm-desktop-observer.service\n"),
         ]:
             cmd += ["-smbios", f"type=11,value=io.systemd.credential.binary:{name}={base64.b64encode(text.encode()).decode()}"]
         with (self.work / "qemu.log").open("w") as log:
@@ -319,11 +382,11 @@ def tour(vm, run):
         time.sleep(2)
     # Only the processor draws this PC's screen, so Monet starts without glass;
     # the look around is to show the glass, so turn it on, as Settings would.
-    vm.keys("ctrl-alt-t")
-    time.sleep(8)
-    vm.type("/usr/libexec/monet-quick pref glass on")
+    open_shortcut(vm, "ctrl-alt-t", TERMINAL_WINDOWS)
+    type_in(vm, TERMINAL_WINDOWS, "/usr/libexec/monet-quick pref glass on")
     vm.keys("ret")
     time.sleep(10)
+    require_focus(vm, TERMINAL_WINDOWS, seconds=0)
     vm.keys("ctrl-d")
     time.sleep(3)
     desktop = settle(vm, 90) or vm.screen()
@@ -332,7 +395,7 @@ def tour(vm, run):
     time.sleep(4)
     run.shot("app-menu")
     # Typing goes straight into the menu's search.
-    vm.type("te")
+    type_in(vm, {"plasmashell", "org.kde.plasmashell"}, "te")
     time.sleep(4)
     run.shot("app-menu-search")
     vm.keys("esc")
@@ -346,11 +409,11 @@ def tour(vm, run):
     vm.keys("esc")
     time.sleep(3)
     # The widget gallery, opened the way Add Widgets… does, once Terminal has closed.
-    vm.keys("ctrl-alt-t")
-    time.sleep(8)
-    vm.type("setsid -f sh -c 'sleep 4; busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell toggleWidgetExplorer'")
+    open_shortcut(vm, "ctrl-alt-t", TERMINAL_WINDOWS)
+    type_in(vm, TERMINAL_WINDOWS, "setsid -f sh -c 'sleep 4; busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell toggleWidgetExplorer'")
     vm.keys("ret")
     time.sleep(1)
+    require_focus(vm, TERMINAL_WINDOWS, seconds=0)
     vm.keys("ctrl-d")
     time.sleep(10)
     run.shot("widget-gallery")
@@ -359,17 +422,17 @@ def tour(vm, run):
     vm.keys("meta_l-e")
     time.sleep(10)
     settle(vm, 60)
-    run.shot("files")
+    run.checked_shot("files", FILES_WINDOWS)
     vm.keys("alt-f4")
     time.sleep(3)
-    vm.keys("alt-spc")
+    open_shortcut(vm, "alt-spc", RUNNER_WINDOWS)
+    type_in(vm, RUNNER_WINDOWS, "monet-settings")
     time.sleep(3)
-    vm.type("Monet Settings")
-    time.sleep(3)
+    require_focus(vm, RUNNER_WINDOWS, seconds=0)
     vm.keys("ret")
     time.sleep(8)
     settle(vm, 60)
-    run.shot("settings")
+    run.checked_shot("settings", SETTINGS_WINDOWS)
     vm.keys("esc")
     time.sleep(3)
     vm.keys("meta_l-l")
@@ -392,6 +455,22 @@ class Run:
     def __init__(self, vm, out):
         self.vm, self.out, self.n = vm, Path(out), 0
         self.out.mkdir(parents=True, exist_ok=True)
+        self.tour_checks = {}
+
+    def checked_shot(self, name, resources):
+        before = require_focus(self.vm, resources)
+        picture = self.shot(name)
+        after = require_focus(self.vm, resources, seconds=0)
+        if before != after:
+            raise RuntimeError(name + ' changed during capture')
+        self.tour_checks[name] = dict(verified=True, window=after)
+        return picture
+
+    def tour_result(self, unlocked=False, error=None):
+        result = dict(complete=not error and unlocked and all(name in self.tour_checks for name in ('files', 'settings')),
+                      unlocked=unlocked, apps=self.tour_checks, error=error)
+        (self.out / 'desktop-tour.json').write_text(json.dumps(result, indent=2) + '\n')
+        print('tour: ' + ('complete' if result['complete'] else 'INCOMPLETE; see desktop-tour.json'), flush=True)
 
     def shot(self, name):
         self.n += 1
@@ -528,8 +607,10 @@ class Run:
         run.shot("monet-starting")
         try:
             unlocked = tour(vm, run)
+            run.tour_result(unlocked=unlocked)
             print("tour: the lock screen " + ("unlocked with the password" if unlocked else "did NOT unlock"), flush=True)
         except Exception as e:  # the look around never fails the install test
+            run.tour_result(error=str(e))
             print(f"tour: stopped ({e})", flush=True)
             run.shot("tour-stopped")
         return 0

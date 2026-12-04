@@ -490,8 +490,11 @@ Shared.MonetWindow {
         healthError = ""
         ask("troubleshooting", (out, code) => {
             sheet.healthBusy = false
-            const result = sheet.json(out, {ok: false})
-            if (result.ok && code === 0) sheet.health = result
+            const result = sheet.json(out, {}) || {}
+            if (result.ok === true && code === 0 && Array.isArray(result.services)
+                    && result.services.every(item => item && ["ready", "running", "failed", "unavailable"].includes(item.state))
+                    && typeof result.low === "boolean" && (result.rollback === null || typeof result.rollback === "boolean")
+                    && typeof result.report === "string") sheet.health = result
             else sheet.healthError = i18n("The recovery check could not finish. Try again.")
         })
     }
@@ -537,6 +540,7 @@ Shared.MonetWindow {
     property var printerInfo: ({})
     // The saved system: version, beta, build, localBuild, sameVersion, date, pending.
     property var previous: ({})
+    property string previousCheckState: "unknown"
     property bool rollbackBusy: false
     property string rollbackProblem: ""
     property int rollbackRevision: 0
@@ -694,22 +698,33 @@ Shared.MonetWindow {
     property bool updateStaged: false
     property int updateInstallRevision: 0
     readonly property bool updateRestartReady: updateStaged && ["done", "failed"].includes(updateState)
-        && betaState !== "installing" && !betaRestartReady
+        && !systemChangeBusy && previousCheckState === "ready" && previous.pending !== true && !betaRestartReady
     property var updateFound: ({})
     property string updateMessage: ""
     property string restartProblem: ""
     property var updateHistory: ({ ok: false, items: [], state: "unknown" })
     property bool updateHistoryBusy: false
+    property var updateBuilds: ({ ok: false })
+    property string autoUpdatesState: "unknown"
+    property bool autoUpdatesBusy: false
+    property string autoUpdatesProblem: ""
+    property int autoUpdatesRevision: 0
     // Betas, for whoever turns on Show beta versions: what the last check offered ({ version,
     // number, tag, notes }, or null), why it couldn't look, and installing it: "", "installing",
     // "done" or "failed". Only Install beta installs one; the release replaces it by itself.
     property bool showBetas: false
     property var betaFound: null
     property bool betaChecked: false
+    property string betaCheckState: ""
+    property string betaCheckProblem: ""
+    property int betaChoiceRevision: 0
     property string betaMessage: ""
     property string betaState: ""
     property bool betaStaged: false
     readonly property bool betaRestartReady: showBetas && betaState === "done" && betaStaged && updateStaged
+        && !systemChangeBusy && previousCheckState === "ready" && previous.pending !== true
+    readonly property bool localSystemChangeBusy: updateState === "installing" || betaState === "installing" || rollbackBusy
+    readonly property bool systemChangeBusy: localSystemChangeBusy || updateHistory.state === "running"
     // Firmware for the PC's own parts (fwupd): the same states, and the updates.
     // Security: what keeps the PC safe (monet-quick security), the fix that's running, asking
     // before the restart into the firmware settings, and Monet's key asked for.
@@ -1230,15 +1245,33 @@ Shared.MonetWindow {
 
     // When asked: first look, then install. By itself (once a day, unless that's off) the helper does both.
     function loadUpdateHistory() {
-        if (updateHistoryBusy) return
+        if (updateHistoryBusy || localSystemChangeBusy) return
         updateHistoryBusy = true
+        previousCheckState = "loading"
         const revision = updateInstallRevision
+        const automaticRevision = autoUpdatesRevision
         ask("update-history", (out, code) => {
             const found = sheet.json(out, {}) || {}
             sheet.updateHistoryBusy = false
             // A local status read can finish after an install has reported a newer state.
             if (revision === sheet.updateInstallRevision && code === 0 && typeof found.staged === "boolean") {
                 sheet.updateStaged = found.staged
+            }
+            if (revision === sheet.updateInstallRevision) {
+                sheet.updateBuilds = code === 0 && found.builds && found.builds.ok === true
+                    && found.builds.current && typeof found.builds.current === "object"
+                    && (found.builds.next === null || typeof found.builds.next === "object")
+                    ? found.builds : {ok: false}
+                const saved = sheet.updateBuilds.ok ? found.builds.previous : null
+                if (sheet.validPrevious(saved)) {
+                    sheet.previous = saved
+                    sheet.previousCheckState = "ready"
+                    if (saved.pending === true) sheet.rollbackProblem = ""
+                } else sheet.previousCheckState = "failed"
+            }
+            if (automaticRevision === sheet.autoUpdatesRevision && !sheet.autoUpdatesBusy) {
+                sheet.autoUpdatesState = code === 0 && ["on", "off", "unknown", "unavailable"].includes(found.automatic)
+                    ? found.automatic : "unknown"
             }
             sheet.updateHistory = code === 0 && typeof found.ok === "boolean" && Array.isArray(found.items)
                 && found.items.length <= 10 && found.items.every(item => item
@@ -1247,10 +1280,29 @@ Shared.MonetWindow {
                     && item.time <= 8640000000000000)
                 && ["unknown", "idle", "running", "retry"].includes(found.state)
                 ? found : { ok: false, items: [], state: "unknown" }
-            if (revision !== sheet.updateInstallRevision) sheet.loadUpdateHistory()
+            if (revision !== sheet.updateInstallRevision || automaticRevision !== sheet.autoUpdatesRevision)
+                sheet.loadUpdateHistory()
         })
     }
 
+    function validPrevious(saved) {
+        return saved && typeof saved === "object" && !Array.isArray(saved)
+            && (Object.keys(saved).length === 0 || (typeof saved.date === "string"
+                && typeof saved.version === "string" && typeof saved.pending === "boolean"))
+    }
+    function beginSystemChange() {
+        // Invalidate reads when the action begins, including reads completing
+        // while it is still running, rather than only when it finishes.
+        updateInstallRevision++
+        rollbackRevision++
+        previousCheckState = "loading"
+    }
+    Timer {
+        interval: 3000
+        repeat: true
+        running: sheet.pollingActive && sheet.page === "updates" && sheet.updateHistory.state === "running"
+        onTriggered: sheet.loadUpdateHistory()
+    }
     function updateHistoryDetail() {
         if (updateHistoryBusy && updateHistory.items.length === 0) return i18n("Loading…")
         if (updateHistory.state === "running") return i18n("An automatic update is in progress.")
@@ -1264,8 +1316,14 @@ Shared.MonetWindow {
     }
 
     function checkUpdates() {
+        if (updateState === "checking" || systemChangeBusy) return
         updateState = "checking"
         const betas = showBetas
+        const choice = betaChoiceRevision
+        if (betas) {
+            betaCheckState = "checking"
+            betaCheckProblem = ""
+        }
         ask("update-check" + (betas ? " beta" : ""), (out, code) => {
             const found = sheet.json(out, {}) || {}
             const valid = code === 0 && found.ok === true && typeof found.system === "boolean"
@@ -1273,22 +1331,39 @@ Shared.MonetWindow {
             sheet.updateFound = valid ? found : {}
             sheet.updateMessage = typeof found.message === "string" ? found.message : ""
             sheet.updateState = !valid ? "failed" : found.system || found.apps > 0 ? "available" : "none"
-            if (betas && sheet.showBetas && valid) {
-                sheet.betaFound = found.beta || null
-                sheet.betaMessage = found.betaMessage || ""
+            if (betas && sheet.showBetas && choice === sheet.betaChoiceRevision) {
+                const problem = valid ? (typeof found.betaMessage === "string" ? found.betaMessage : "")
+                    : sheet.updateMessage || i18n("Couldn't check for beta versions. Try again.")
+                const nextOffer = valid && !problem ? found.beta || null : null
+                if (!problem && (!nextOffer || !sheet.betaFound || nextOffer.tag !== sheet.betaFound.tag)) {
+                    sheet.betaState = ""
+                    sheet.betaMessage = ""
+                    sheet.betaStaged = false
+                }
+                sheet.betaFound = nextOffer
+                sheet.betaCheckProblem = problem
+                sheet.betaCheckState = problem ? "failed" : "ready"
                 sheet.betaChecked = true
             }
             sheet.loadUpdateHistory()
+            // Turning betas on during a release-only check still gets a beta
+            // lookup. An earlier choice's response must never revive its offer.
+            if (sheet.showBetas && (!betas || choice !== sheet.betaChoiceRevision))
+                Qt.callLater(sheet.checkUpdates)
         })
         checkFirmware()
     }
 
     // Show beta versions: turned on, it looks for one at once.
     function flipBetas() {
+        if (systemChangeBusy) return
+        betaChoiceRevision++
         showBetas = !showBetas
         if (!showBetas) {
             betaFound = null
             betaChecked = false
+            betaCheckState = ""
+            betaCheckProblem = ""
             betaMessage = ""
             if (betaState !== "installing") betaState = ""
         } else if (updateState !== "checking" && updateState !== "installing" && betaState !== "installing") {
@@ -1298,8 +1373,10 @@ Shared.MonetWindow {
 
     // Install beta: the one shown, and only from its own button.
     function installBeta() {
+        if (!showBetas || systemChangeBusy || updateState === "checking" || betaCheckState === "failed") return
         const beta = betaFound
         if (!beta || !/^\d{1,6}\.\d{1,6}\.\d{1,6}(-\d{1,6})?-beta\.[1-9]\d{0,5}$/.test(beta.tag || "")) return
+        beginSystemChange()
         betaState = "installing"
         ask("install-beta " + beta.tag, (out, code) => {
             const result = sheet.json(out, {}) || {}
@@ -1363,26 +1440,25 @@ Shared.MonetWindow {
     }
 
     function loadPrevious() {
-        if (rollbackBusy) return
-        const revision = rollbackRevision
-        ask("previous", out => {
-            if (!sheet.rollbackBusy && revision === sheet.rollbackRevision)
-                sheet.previous = sheet.json(out, {})
-        })
+        // Updates and recovery must describe the very same boot selection.
+        loadUpdateHistory()
     }
     function goBack() {
-        if (rollbackBusy || previous.pending === true) return
-        rollbackRevision += 1
+        if (systemChangeBusy || updateState === "checking" || previous.pending === true
+                || previous.date === undefined || previousCheckState !== "ready") return
+        beginSystemChange()
         rollbackBusy = true
         rollbackProblem = ""
         ask("rollback", (out, code) => {
-            const result = sheet.json(out, {})
+            const result = sheet.json(out, {}) || {}
             sheet.rollbackBusy = false
             if (code === 0 && result.ok === true && result.previous && result.previous.pending === true) {
                 sheet.previous = result.previous
             } else {
                 sheet.rollbackProblem = result.message || i18n("Couldn't choose the previous Monet. Try again.")
             }
+            sheet.updateInstallRevision++
+            sheet.loadUpdateHistory()
         })
     }
     function previousName() {
@@ -1405,9 +1481,40 @@ Shared.MonetWindow {
     }
 
     function flipAutoUpdates() {
-        const on = pc.autoUpdates === false
-        pc = changed(pc, ["autoUpdates"], on)
-        ask("auto-updates " + (on ? "on" : "off"), () => ask("about", out => sheet.pc = sheet.json(out, sheet.pc)))
+        if (autoUpdatesBusy || !["on", "off"].includes(autoUpdatesState)) return
+        const on = autoUpdatesState === "off"
+        autoUpdatesBusy = true
+        autoUpdatesProblem = ""
+        autoUpdatesRevision++
+        ask("auto-updates " + (on ? "on" : "off"), (out, code) => {
+            const result = sheet.json(out, {}) || {}
+            sheet.autoUpdatesBusy = false
+            sheet.autoUpdatesRevision++
+            if (code === 0 && ["on", "off", "unknown", "unavailable"].includes(result.state))
+                sheet.autoUpdatesState = result.state
+            sheet.autoUpdatesProblem = code === 0 && result.ok === true && result.state === (on ? "on" : "off")
+                ? "" : result.message || i18n("Couldn't change automatic updates. Try again.")
+            sheet.loadUpdateHistory()
+        })
+    }
+
+    function automaticUpdatesDetail() {
+        if (autoUpdatesBusy) return i18n("Saving the automatic update setting…")
+        if (autoUpdatesProblem) return autoUpdatesProblem
+        if (autoUpdatesState === "on") return i18n("Once a day, in the background: your apps right away, Monet at your next restart")
+        if (autoUpdatesState === "off") return i18n("Monet and your apps update only when you choose Check for updates")
+        if (autoUpdatesState === "unavailable") return i18n("Automatic updates are unavailable on this system.")
+        return updateHistoryBusy ? i18n("Checking the automatic update setting…")
+            : i18n("Couldn't read the automatic update setting. Refresh its status and try again.")
+    }
+
+    function buildName(build) {
+        return build && build.version ? i18n("Monet %1", monetVersion(build.version, build.beta, build.localBuild))
+            : i18n("Version unavailable")
+    }
+
+    function buildDetail(build) {
+        return build && build.build ? i18n("Build %1", build.build) : ""
     }
 
     function checkFirmware() {
@@ -1533,6 +1640,8 @@ Shared.MonetWindow {
     }
 
     function installUpdates() {
+        if (systemChangeBusy || updateState === "checking") return
+        beginSystemChange()
         updateState = "installing"
         ask("update", (out, code) => {
             const result = sheet.json(out, {}) || {}
@@ -1560,13 +1669,15 @@ Shared.MonetWindow {
         if (updateState === "available") {
             return i18np("%1 app update is ready", "%1 app updates are ready", found.apps || 0)
         }
-        if (updateRestartReady) return i18n("Restart to finish")
+        if (updateStaged) return i18n("Restart to finish")
         if (updateState === "done") return i18n("Monet and your apps are up to date.")
         return pc.monet ? i18n("Monet %1", monetVersion(pc.monet, pc.beta, pc.localBuild)) : i18n("Monet")
     }
 
     function updateDetail() {
         const found = updateFound
+        if (!localSystemChangeBusy && updateHistory.state === "running") return i18n("An automatic update is in progress.")
+        if (!localSystemChangeBusy && updateStaged && previousCheckState === "loading") return i18n("Checking the installed system…")
         if (updateRestartReady && updateState !== "failed") return i18n("The new Monet starts the next time you restart.")
         switch (updateState) {
         case "checking": return i18n("Looking for updates…")
@@ -1578,8 +1689,8 @@ Shared.MonetWindow {
         case "installing": return i18n("Downloading and installing. You can keep using your PC.")
         case "done": return ""
         case "failed": return updateMessage || i18n("Monet couldn't finish the update. Try again.")
-        default: return pc.autoUpdates === false ? i18n("Monet only updates when you ask it to.")
-            : i18n("Automatic updates are on. You can also check now.")
+        default: return autoUpdatesState === "off" ? i18n("Monet only updates when you ask it to.")
+            : autoUpdatesState === "on" ? i18n("Automatic updates are on. You can also check now.") : ""
         }
     }
 

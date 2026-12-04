@@ -57,6 +57,7 @@ ColumnLayout {
                 text: (sheet.health.low ? i18n("Storage is running low. Review Storage before installing updates.") : i18n("There is room on the system disk."))
                     + "\n" + (sheet.health.rollback === true ? i18n("An earlier system is available in Updates.") : sheet.health.rollback === false ? i18n("No earlier system is available yet.") : i18n("System rollback availability could not be checked."))
                     + "\n" + (sheet.health.services || []).filter(item => item.state === "failed").map(item => item.area === "updates" ? i18n("An update task failed. Open Updates to review and retry.") : i18n("A backup task failed. Open Backups to review it.")).join("\n")
+                    + ((sheet.health.services || []).some(item => item.state === "unavailable") ? "\n" + i18n("Some services could not be checked. Try the recovery check again.") : "")
             }
             Flow {
                 Layout.fillWidth: true; spacing: 8

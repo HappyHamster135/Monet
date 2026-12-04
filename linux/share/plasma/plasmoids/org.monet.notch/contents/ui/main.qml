@@ -8,6 +8,8 @@ import org.kde.plasma.plasma5support as P5
 PlasmoidItem {
     id: applet
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    // The top-edge face must receive input across the panel's theme margins.
+    Plasmoid.constraintHints: scene.ownEdge ? PlasmaCore.Applet.CanFillArea : PlasmaCore.Applet.NoHint
     fullRepresentation: Item {}
     preferredRepresentation: compactRepresentation
     compactRepresentation: Loader {

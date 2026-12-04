@@ -46,7 +46,7 @@ class NativeTitleGrabs(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="monet-title-grabs-") as folder:
             output = Path(folder)
             run = subprocess.run([sys.executable, str(ROOT / "tests/fixtures/title-drag-wayland.py"), folder],
-                                 capture_output=True, text=True, timeout=110)
+                                 capture_output=True, text=True, timeout=135)
             log = output / "kwin.log"
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr + (log.read_text()[-16000:] if log.exists() else ""))
             result = json.loads((output / "result.json").read_text())
@@ -57,6 +57,8 @@ class NativeTitleGrabs(unittest.TestCase):
             self.assertEqual({(c["platform"], c["inactive"]) for c in result["body_clicks"]},
                              {("wayland", False), ("wayland", True), ("xcb", False), ("xcb", True)})
             self.assertEqual({record["platform"] for record in result["drags"]}, {"wayland", "xcb"})
+            self.assertEqual({(c['platform'],c['command']) for c in result['overlaps']},
+                             {(p,c) for p in ('wayland','xcb') for c in ('minimize','maximize','close')})
             self.assertTrue(result["quick_release"])
             self.assertTrue(result["restored_and_snapped"])
 

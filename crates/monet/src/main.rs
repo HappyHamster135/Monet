@@ -1256,6 +1256,7 @@ fn switch_command(bootc: bool, image: &str) -> Command {
 fn helper_install_beta(wanted: Option<&str>) -> Res<()> {
     require_root()?;
     let _lock = update_lock()?;
+    require_update_selection()?;
     let image = followed_image().filter(beta::Image::official)
         .ok_or("Betas come only for Monet's own system images.")?;
     let offered = newest_beta(&image)?.ok_or("There's no newer beta right now.")?;
@@ -1362,6 +1363,13 @@ fn helper_rollback() -> Res<()> {
     Ok(())
 }
 
+fn require_update_selection() -> Res<()> {
+    rollback::require_running_default(|program, args| {
+        Command::new(program).args(args).env("LC_ALL", "C").output()
+            .map_err(|e| format!("Couldn't read the saved systems: {e}"))
+    })
+}
+
 /// Looks for updates, or installs them: when someone asks (Settings → Updates,
 /// `monet update`), and daily by itself unless that's turned off (monet-update.timer).
 fn helper_update(check: bool, json: bool, beta: bool) -> Res<()> {
@@ -1408,6 +1416,7 @@ fn helper_update(check: bool, json: bool, beta: bool) -> Res<()> {
         return Ok(());
     }
 
+    require_update_selection()?;
     progress("Downloading the newest Monet…");
     let bootc = has("bootc");
     let output = match followed_beta() {

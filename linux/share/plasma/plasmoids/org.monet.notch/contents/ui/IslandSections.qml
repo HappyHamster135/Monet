@@ -76,6 +76,10 @@ Item {
                     text: modelData.label
                     icon.name: modelData.icon
                     tint: modelData.color
+                    checked: modelData.checked === true
+                    enabled: modelData.enabled !== false
+                    Accessible.checkable: modelData.checked !== undefined
+                    Accessible.checked: checked
                     objectName: "island-section-" + modelData.key
                     Accessible.description: [detail, modelData.key === gridView.lastSection ? i18n("Selected") : ""].filter(Boolean).join(" · ")
                     Text {
