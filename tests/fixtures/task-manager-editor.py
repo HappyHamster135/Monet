@@ -96,7 +96,21 @@ for page in ('Applications', 'Processes'):
         # allow each independent sort action to settle before the next input.
         time.sleep(.5)
 press('Performance','list item')
-if not find('Edit Page','button'): press('More Actions','push button menu')
+# Kirigami moves actions into the overflow menu during page layout. Wait for
+# the visible choice and its geometry to settle before selecting a target;
+# an Edit Page button seen during that transition can disappear before input.
+last_toolbar = None
+toolbar_since = time.monotonic()
+def toolbar_ready():
+    global last_toolbar,toolbar_since
+    buttons = [(name,node) for name,role in [('Edit Page','button'),('More Actions','push button menu')]
+               if (node := find(name,role))]
+    state = [(name,tuple(node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS))) for name,node in buttons]
+    if state != last_toolbar:
+        last_toolbar,toolbar_since = state,time.monotonic()
+    return buttons if buttons and time.monotonic()-toolbar_since >= .3 else None
+toolbar = wait(toolbar_ready,'Performance toolbar did not settle')
+if not any(name == 'Edit Page' for name,_ in toolbar): press('More Actions','push button menu')
 press('Edit Page')
 wait(lambda:find('Add row','button'),'Editor help actions are missing')
 # Qt can keep the synchronous accessibility action pending while opening its

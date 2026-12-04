@@ -213,6 +213,19 @@ jobs:
           path: dist
           pattern: release-*
           merge-multiple: true
+      - name: Require every full release download
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          # Setup's jobs retain diagnostic artifacts on failure, but a full
+          # release must include its tested installer and every download.
+          for suffix in Setup.iso Installer.iso Make-USB-Stick.exe Linux.tar.gz Windows.zip; do
+            file="dist/Monet-$VERSION-$suffix"
+            if [ ! -s "$file" ]; then
+              echo "Missing or empty release download: $file" >&2
+              exit 1
+            fi
+          done
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

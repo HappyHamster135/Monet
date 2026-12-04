@@ -364,6 +364,30 @@ class Workflows(unittest.TestCase):
         self.build_text, self.build = workflow("build.yml")
         self.image_text, self.image = workflow("image.yml")
 
+    def test_full_release_requires_nonempty_downloads_before_publishing(self):
+        steps = self.build['release']['steps']
+        check = next(step for step in steps if step.get('name') == 'Require every full release download')
+        publish = next(step for step in steps if step.get('name') == 'Publish release')
+        self.assertLess(steps.index(check), steps.index(publish))
+        with tempfile.TemporaryDirectory() as folder:
+            dist = Path(folder) / 'dist'
+            dist.mkdir()
+            paths = [dist / ('Monet-test-' + suffix) for suffix in
+                     ('Setup.iso', 'Installer.iso', 'Make-USB-Stick.exe', 'Linux.tar.gz', 'Windows.zip')]
+            for path in paths:
+                path.write_bytes(b'candidate download')
+            def verify():
+                return subprocess.run(['bash', '-ec', check['run']], cwd=folder,
+                                      env=dict(os.environ, VERSION='test'), capture_output=True)
+            self.assertEqual(verify().returncode, 0)
+            for path in paths:
+                with self.subTest(download=path.name):
+                    path.unlink()
+                    self.assertNotEqual(verify().returncode, 0)
+                    path.touch()
+                    self.assertNotEqual(verify().returncode, 0)
+                    path.write_bytes(b'candidate download')
+
     def test_betas_come_only_from_the_beta_branch_after_the_checks(self):
         jobs = self.build
         self.assertEqual(jobs["beta"]["if"], "github.event_name != 'pull_request' && github.ref == 'refs/heads/beta'")

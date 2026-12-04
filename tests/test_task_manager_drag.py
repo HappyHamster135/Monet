@@ -44,6 +44,12 @@ ApplicationWindow {
  ListView { x: 450; y: 340; width: 300; height: 200; model: 2; clip: true
   delegate: Rectangle { width: 280; height: 40; color: "gray" }
  }
+ Item { x: 150; y: 400; width: 0; height: 0
+  Button { width: 180; height: 40; text: "Overflow action"; onClicked: app.clicks++ }
+ }
+ Item { x: 450; y: 550; width: 200; height: 10; clip: true
+  Button { y: 15; width: 180; height: 30; text: "Clipped action"; onClicked: app.clicks++ }
+ }
 }'''
         cls.engine = QQmlApplicationEngine()
         errors = []
@@ -65,11 +71,11 @@ ApplicationWindow {
         self.assertEqual(pressed, expected, (x, y))
 
     def test_blank_surfaces_take_the_press(self):
-        for point in [(50, 450), (400, 550), (200, 320), (550, 240), (550, 480)]:
+        for point in [(50, 450), (400, 550), (200, 320), (550, 240), (550, 480), (500, 580)]:
             with self.subTest(point=point): self.press(*point, True)
 
     def test_controls_rows_and_nested_controls_keep_the_press(self):
         before = self.window.property('clicks')
-        for point in [(200, 40), (200, 100), (200, 160), (200, 245), (550, 40), (550, 360)]:
+        for point in [(200, 40), (200, 100), (200, 160), (200, 245), (550, 40), (550, 360), (200, 420)]:
             with self.subTest(point=point): self.press(*point, False)
-        self.assertEqual(self.window.property('clicks') - before, 2)
+        self.assertEqual(self.window.property('clicks') - before, 3)

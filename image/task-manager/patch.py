@@ -30,18 +30,21 @@ def patch(source):
         function occupied(item, point) {
             if (item.objectName === "monetWindowBackgroundDrag" || !item.visible || !item.enabled) return false;
             const p = item.mapFromItem(windowDrag, point.x, point.y);
-            if (!item.contains(p)) return false;
-            if (item instanceof T.AbstractButton || item instanceof TextInput || item instanceof TextEdit
+            const inside = item.contains(p);
+            // Layout wrappers can have zero size while their visible controls
+            // extend outside them. Only clipping ancestors exclude a child.
+            if (!inside && item.clip) return false;
+            if (inside && (item instanceof T.AbstractButton || item instanceof TextInput || item instanceof TextEdit
                     || item instanceof T.Slider || item instanceof T.RangeSlider || item instanceof T.ScrollBar
-                    || item instanceof T.ComboBox || item instanceof T.SpinBox || item instanceof T.Dial) return true;
-            if (item instanceof TableView) {
+                    || item instanceof T.ComboBox || item instanceof T.SpinBox || item instanceof T.Dial)) return true;
+            if (inside && item instanceof TableView) {
                 const cell = item.cellAtPosition(Qt.point(p.x + item.contentX, p.y + item.contentY), false);
                 return cell.x >= 0 && cell.y >= 0;
             }
-            if (item instanceof ListView && item.indexAt(p.x + item.contentX, p.y + item.contentY) >= 0) return true;
+            if (inside && item instanceof ListView && item.indexAt(p.x + item.contentX, p.y + item.contentY) >= 0) return true;
             // ScrollView's content-wide focus area is empty space; its
             // children below still get checked for actual controls.
-            if (item instanceof MouseArea && (item.acceptedButtons & Qt.LeftButton)
+            if (inside && item instanceof MouseArea && (item.acceptedButtons & Qt.LeftButton)
                     && !(item.parent?.parent instanceof Flickable
                         && item.parent === item.parent.parent.contentItem)) return true;
             return Array.from(item.children).some(child => occupied(child, point));
