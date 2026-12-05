@@ -1,11 +1,36 @@
 """First boot must respect an empty choice without requiring a network."""
 import os
+import importlib.machinery
+import importlib.util
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class SteamStartup(unittest.TestCase):
+    def test_new_account_default_is_disabled_and_personal_choices_win(self):
+        loader = importlib.machinery.SourceFileLoader('steam_startup', str(ROOT / 'linux/libexec/monet-startup'))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            system, user = root / 'system', root / 'user'
+            for path in (system, user): (path / 'autostart').mkdir(parents=True)
+            default = (ROOT / 'linux/autostart/steam.desktop').read_bytes()
+            (system / 'autostart/steam.desktop').write_bytes(default)
+            with patch.object(module, 'CONFIG', user), patch.object(module, 'CONFIG_DIRS', [system]):
+                entry = module.listing()['items'][0]
+                self.assertFalse(entry['enabled'])
+                self.assertFalse(entry['managed'])  # Can still opt in through Startup apps.
+                personal = module.with_hidden(default, False)
+                (user / 'autostart/steam.desktop').write_bytes(personal)
+                entry = module.listing()['items'][0]
+                self.assertTrue(entry['enabled'] and entry['personal'])
+                self.assertEqual((system / 'autostart/steam.desktop').read_bytes(), default)
 
 
 class FirstBootApps(unittest.TestCase):

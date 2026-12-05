@@ -37,6 +37,8 @@ Item {
                 reveal.stop()
                 away.stop()
                 bar.close(true)
+            } else {
+                root.queueEvaluation()
             }
         }
     }
@@ -199,7 +201,9 @@ Item {
             settleEdge.stop()
             root.queueEvaluation()
         }
-        function onStackingOrderChanged() { root.queueEvaluation() }
+        // KWin exposes stackingOrder without a change signal. Its actual
+        // window lifecycle/activation signals below cover those transitions.
+        function onCurrentDesktopChanged() { root.queueEvaluation() }
         function onWindowAdded(w) {
             root.queueEvaluation()
             if (w && w.dock) bar.updatePanels(Workspace.stackingOrder)

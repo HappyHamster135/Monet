@@ -19,6 +19,7 @@ class DownloadPaths(unittest.TestCase):
         self.quick = quick_helper()
         self.quick.HOME, self.quick.CONFIG = self.home, self.config
         self.data = self.home / '.local/share'; self.data.mkdir(parents=True)
+        self.quick.DATA_HOME = self.data
         system = self.home / 'system-config'; system.mkdir()
         (system / 'user-dirs.defaults').write_text('DESKTOP=Desktop\nDOWNLOAD=Downloads\n')
         self.env = patch.dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.config),
@@ -58,6 +59,21 @@ class DownloadPaths(unittest.TestCase):
         self.quick.set_download_path(desktop)
         self.quick.files_defaults()
         self.assertEqual(self.quick.downloads_dir(), desktop)
+
+    def test_sidebar_repairs_even_after_migration_and_tracks_custom_destinations(self):
+        from tests.test_files_navigation import places
+        desktop = self.home / 'Desktop'; desktop.mkdir()
+        downloads = self.home / 'Downloads'; downloads.mkdir()
+        self.quick.set_download_path(downloads)
+        bookmark = self.data / 'user-places.xbel'
+        bookmark.write_text(places(desktop.as_uri()))
+        flags = self.config / 'monet'
+        (flags / 'downloads-v2').touch(); (flags / 'files-defaults-v1').touch()
+        self.quick.files_defaults()
+        self.assertIn('href="' + downloads.as_uri() + '"', bookmark.read_text())
+        custom = self.home / 'Incoming & å'; custom.mkdir()
+        self.quick.set_download_path(custom)
+        self.assertIn('href="' + custom.as_uri() + '"', bookmark.read_text())
 
     def test_custom_paths_are_literal_in_xdg_and_browser_and_other_prefs_stay(self):
         target = self.home / 'Work "quoted" $HOME $(touch NO) `echo x` \\ å'; target.mkdir()

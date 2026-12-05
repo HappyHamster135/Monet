@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,6 +23,76 @@ def load(name, filename):
 
 
 class NativePreview(unittest.TestCase):
+    def test_title_reload_waits_for_unload_and_starts_through_the_manager(self):
+        p = load('titles_reload', 'install-desktop-preview.py')
+        with tempfile.TemporaryDirectory() as folder:
+            p.PRIVATE = Path(folder)
+            revision = '1234567890abcdef'
+            source = p.PRIVATE / 'titles' / revision / 'contents/ui/main.qml'
+            source.parent.mkdir(parents=True); source.write_text('import QtQuick\nItem {}\n')
+            (p.PRIVATE / 'titles/current').write_text(revision + '\n')
+            scripting = Mock()
+            scripting.isScriptLoaded.side_effect = [True, True, False, True]
+            scripting.unloadScript.return_value = True
+            scripting.loadDeclarativeScript.return_value = 2  # May belong to another D-Bus object.
+            with patch.object(p.time, 'sleep'):
+                result = p.reload_titles(scripting)
+            self.assertTrue(result['reloaded'])
+            self.assertEqual(result['source'], str(source))
+            scripting.start.assert_called_once_with()
+            scripting.run.assert_not_called()
+            self.assertEqual((p.PRIVATE / 'titles/current').read_text(), revision + '\n')
+
+    def test_title_reload_preserves_an_inactive_script_and_rejects_bad_sources(self):
+        p = load('inactive_titles_reload', 'install-desktop-preview.py')
+        with tempfile.TemporaryDirectory() as folder:
+            p.PRIVATE = Path(folder)
+            revision = '1234567890abcdef'
+            source = p.PRIVATE / 'titles' / revision / 'contents/ui/main.qml'
+            source.parent.mkdir(parents=True); source.write_text('import QtQuick\nItem {}\n')
+            marker = p.PRIVATE / 'titles/current'; marker.write_text(revision + '\n')
+            scripting = Mock(); scripting.isScriptLoaded.return_value = False
+            self.assertFalse(p.reload_titles(scripting)['reloaded'])
+            scripting.unloadScript.assert_not_called(); scripting.start.assert_not_called()
+            marker.write_text('../unrelated')
+            with self.assertRaises(ValueError): p.reload_titles(scripting)
+            marker.write_text(revision); source.unlink()
+            with self.assertRaises(ValueError): p.reload_titles(scripting)
+            scripting.loadDeclarativeScript.assert_not_called()
+
+    def test_task_manager_preview_preserves_assets_and_scopes_its_helper(self):
+        p = load('task_manager_preview', 'install-desktop-preview.py')
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            base = Path(folder)
+            p.DATA, p.HELPERS, p.STATE = base / 'data', base / 'helpers', base / 'state'
+            system = base / 'system'
+            with self.assertRaises(ValueError): p.task_manager_plan(system)
+            for name in ('applications', 'performance', 'startup'):
+                package = system / 'ksysguard/sensorfaces' / ('org.monet.' + name)
+                (package / 'contents/ui').mkdir(parents=True)
+                (package / 'metadata.json').write_text('{}')
+                (package / 'contents/ui/kept.svg').write_text('installed asset')
+                (package / 'contents/ui/Startup.qmlc').write_text('old bytecode')
+            files = p.task_manager_plan(system)
+            destination = p.DATA / 'ksysguard/sensorfaces/org.monet.startup/contents/ui'
+            self.assertEqual(files[destination / 'kept.svg'][0], b'installed asset')
+            self.assertNotIn(destination / 'Startup.qmlc', files)
+            self.assertIn(str(p.HELPERS / 'monet-startup').encode(), files[destination / 'Startup.qml'][0])
+            names = p.DATA / 'ksysguard/sensorfaces/org.monet.performance/contents/ui/AppNames.qml'
+            self.assertIn(b'/usr/libexec/monet-quick', files[names][0])
+            self.assertEqual(files[p.HELPERS / 'monet-startup'][1], 0o755)
+            self.assertTrue(all(path.is_relative_to(p.DATA / 'ksysguard/sensorfaces') or path == p.HELPERS / 'monet-startup' for path in files))
+            destination.mkdir(parents=True)
+            old = destination / 'Startup.qml'; old.write_bytes(b'old startup')
+            (destination / 'Startup.qmlc').write_bytes(b'cached old startup')
+            p.apply(files)
+            self.assertEqual(old.read_bytes(), files[old][0])
+            self.assertFalse((destination / 'Startup.qmlc').exists())
+            receipt = next((p.STATE / 'monet/desktop-preview').glob('*/receipt.json'))
+            p.restore(receipt)
+            self.assertEqual(old.read_bytes(), b'old startup')
+            self.assertEqual((destination / 'Startup.qmlc').read_bytes(), b'cached old startup')
+
     def test_session_install_is_guarded_and_keeps_other_native_components(self):
         native = load('session_preview', 'desktop-preview-native.py')
         with tempfile.TemporaryDirectory() as folder:
@@ -60,14 +130,28 @@ class NativePreview(unittest.TestCase):
             p.PRIVATE = base / 'private'; p.DATA = base / 'data'; p.HELPERS = base / 'helpers'
             system = base / 'system'; (system / 'monet').mkdir(parents=True)
             (system / 'monet/existing-resource').write_text('keep')
-            files = p.settings_plan(system)
+            helpers = base / 'system-helpers'; helpers.mkdir()
+            (helpers / 'monet-resume').write_text('# installed sibling')
+            files = p.settings_plan(system, helpers)
             private = p.PRIVATE / 'settings-preview'
             for name in ('GuidedRestore.qml', 'VpnControls.qml', 'PrinterControls.qml'):
                 self.assertEqual(files[private / 'monet/settings-app' / name][0],
                                  (ROOT / 'linux/share/monet/settings-app' / name).read_bytes())
             helper = files[private / 'libexec/monet-quick'][0].decode()
             self.assertIn('DATADIR = "' + str(private) + '"', helper)
-            self.assertIn('LIBEXECDIR = "/usr/libexec"', helper)
+            self.assertIn('LIBEXECDIR = "' + str(helpers) + '"', helper)
+            self.assertIn('f"{LIBEXECDIR}/monet-files-tools"', helper)
+            self.assertNotIn(str(p.HELPERS / 'monet-files-tools'), helper)
+            self.assertNotIn(str(p.BIN / 'monet-files'), helper)
+            self.assertIn(str(private / 'libexec/monet-quick'), helper)
+            self.assertEqual(files[private / 'libexec/monet-resume'][0], helpers / 'monet-resume')
+            self.assertEqual(files[private / 'monet/monet_files/navigation.py'][0],
+                             (ROOT / 'linux/share/monet/monet_files/navigation.py').read_bytes())
+            self.assertIn(str(private / 'libexec/monet-quick').encode(),
+                          files[private / 'monet/settings-app/MixerModel.qml'][0])
+            for path, (data, _) in files.items():
+                if isinstance(data, bytes):
+                    self.assertFalse(any(token in data for token in (b'@DATADIR@', b'@LIBEXECDIR@', b'@BINDIR@')), path)
             self.assertEqual(files[private / 'monet/existing-resource'][0], system / 'monet/existing-resource')
             self.assertEqual(files[p.HELPERS / 'monet-settings'][0], private / 'libexec/monet-settings')
             self.assertEqual(files[p.HELPERS / 'layout-editor/monet-settings'][0], private / 'libexec/monet-settings')

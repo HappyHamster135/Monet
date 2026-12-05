@@ -20,6 +20,13 @@ reportActive();
 '''
 
 
+def lock_state(command, run=subprocess.run):
+    result = run(command + ['org.freedesktop.ScreenSaver', '/ScreenSaver',
+                           'org.freedesktop.ScreenSaver', 'GetActive'],
+                 capture_output=True, text=True, timeout=5)
+    return {'b true': 'true', 'b false': 'false'}.get(result.stdout.strip(), 'unknown') if result.returncode == 0 else 'unknown'
+
+
 def main():
     if os.environ.get('MONET_VM_TEST') != '1' or os.geteuid() != 0:
         raise SystemExit('Only for the marked disposable Setup VM')
@@ -38,21 +45,36 @@ def main():
             runtime = '/run/user/1000'
             if not Path(runtime, 'bus').is_socket():
                 raise RuntimeError('No signed-in session')
-            command = ['runuser', '-u', account.pw_name, '--', 'env',
+            session = ['runuser', '-u', account.pw_name, '--', 'env',
                        'XDG_RUNTIME_DIR=' + runtime, 'DBUS_SESSION_BUS_ADDRESS=unix:path=' + runtime + '/bus',
-                       'busctl', '--user', '--allow-interactive-authorization=no', 'call', 'org.kde.KWin']
+                       'busctl', '--user', '--allow-interactive-authorization=no', 'call']
+            command = session + ['org.kde.KWin']
             loaded = subprocess.run(command + ['/Scripting', 'org.kde.kwin.Scripting', 'loadScript', 'ss',
                                                str(script), 'monet-vm-desktop-observer'],
                                     capture_output=True, text=True, timeout=10, check=True)
             signature, value = loaded.stdout.split()
             if signature != 'i' or int(value) < 0:
                 raise ValueError('Observer not loaded')
-            subprocess.run(command + ['/Scripting/Script' + str(int(value)), 'org.kde.kwin.Script', 'run'],
+            subprocess.run(command + ['/Scripting', 'org.kde.kwin.Scripting', 'start'],
                            capture_output=True, timeout=10, check=True)
-            return
+            break
         except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError):
             time.sleep(5)
-    raise SystemExit('No installed desktop session became available')
+    else:
+        raise SystemExit('No installed desktop session became available')
+    # Read-only, VM-only lock evidence. Failed reads invalidate earlier evidence;
+    # the host must observe a real transition after each lock/unlock action.
+    previous = None
+    deadline = time.monotonic() + 1800
+    while time.monotonic() < deadline:
+        try:
+            state = lock_state(session)
+        except (OSError, subprocess.SubprocessError):
+            state = 'unknown'
+        if state != previous:
+            print('MONET_VM_LOCKED ' + state, flush=True)
+            previous = state
+        time.sleep(1)
 
 
 if __name__ == '__main__':

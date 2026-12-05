@@ -671,6 +671,11 @@ ABOUT
     # Settings have that covered.
     rm -f /etc/skel/.config/autostart/bazzite-portal.desktop /etc/xdg/autostart/bazzite-announcement.desktop \
         /etc/profile.d/user-motd.sh
+    # Steam's first-launch updater can take focus even with -silent. Leave setup
+    # until the person opens Steam. This image default is available before XDG
+    # autostart generation; explicit account-level startup choices still win.
+    put 644 "$SRC/autostart/steam.desktop" /etc/xdg/autostart/steam.desktop
+    rm -f /etc/skel/.config/autostart/steam.desktop
     # Input Remapper, a tool for remapping keys, isn't started at every boot and sign-in (it
     # held the start up for 45 seconds before giving up, in a test VM); it's out of the menu
     # too (monet-look), as Monet's other power tools are.

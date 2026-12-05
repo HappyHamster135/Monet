@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Steam
+Exec=steam -silent
+Icon=steam
+Hidden=true
+X-Monet=true

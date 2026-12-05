@@ -15,7 +15,7 @@ building them again; without a published beta of that source the release is buil
 
     beta-release.py reserve                         the next beta number, kept as its git tag
     beta-release.py promotion                       the beta to release as this version, if any
-    beta-release.py promote IMAGE VERSION TAG       that beta's signed image as VERSION, then latest
+    beta-release.py promote IMAGE VERSION TAG       that beta's signed image as VERSION (never latest)
     beta-release.py newest VERSION NUMBER           exit 3 when a newer beta or the release is out
     beta-release.py notes VERSION NUMBER NOTES.md   the beta's release notes
     beta-release.py publish VERSION NUMBER IMAGE... :beta to this beta; older betas' pages go
@@ -148,7 +148,7 @@ class Registry:
             raise RuntimeError(f"Unable to inspect {image}: {result.stderr.decode(errors='replace')}")
         return "sha256:" + hashlib.sha256(result.stdout).hexdigest()
 
-    def copy(self, source, target):
+    def copy(self, source, target, *, local=False):
         repository = re.split(r"[@:](?=[^/]*$)", source, maxsplit=1)[0]
         if repository in self.repositories and PUBLIC_KEY.is_file():
             rule = [{"type": "sigstoreSigned", "keyPath": str(PUBLIC_KEY),
@@ -164,25 +164,35 @@ class Registry:
         policy_file.write_text(json.dumps(policy))
         # The signature stays attached to the digest in the same repository: nothing to copy.
         self.run(["skopeo", "--registries.d", str(registries), "--policy", str(policy_file), "copy",
-                  "--preserve-digests", "--remove-signatures", "docker://" + source, "docker://" + target],
+                  "--preserve-digests", "--remove-signatures", "docker://" + source,
+                  target if local else "docker://" + target],
                  check=True)
 
+    def verify(self, source):
+        # Check each signature without changing any registry tag. Bound peak disk
+        # usage to one variant; these layers are disposable verification output.
+        with tempfile.TemporaryDirectory(prefix="monet-image-check-", dir=self.folder) as folder:
+            self.copy(source, f"oci:{folder}:verified", local=True)
 
-def promote(repository, version, tag, registry, released):
+
+def promote(repository, version, tag, registry, released, *, candidate_only=False):
     """Release a tested beta's image as `version`: its exact manifest, its signature checked,
-    copied to the version's tag and then to latest. Never replaces a version that's out."""
+    copied to the version's tag. The completed release owns the rolling channel.
+    candidate_only only records its digest for qualification, without changing tags."""
     if beta(tag) is None or beta(tag)[0] != version or tag.startswith("v"):
         raise ValueError(f"{tag} isn't a beta of {version}")
-    if released(version):
+    if not candidate_only and released(version):
         print(f"v{version} is released; keeping its qualified image.", flush=True)
         return None
     digest = registry.digest(f"{repository}:{tag}")
     if digest is None:
         raise RuntimeError(f"The tested beta isn't published: {repository}:{tag}")
+    if candidate_only:
+        return digest
     current = registry.digest(f"{repository}:{version}")
     if current not in (None, digest):
         raise RuntimeError(f"Refusing to replace an existing version: {repository}:{version}")
-    for target in ([version] if current is None else []) + ["latest"]:
+    for target in ([version] if current is None else []):
         registry.copy(f"{repository}@{digest}", f"{repository}:{target}")
         if registry.digest(f"{repository}:{target}") != digest:
             raise RuntimeError(f"Published manifest does not match: {repository}:{target}")
@@ -214,10 +224,19 @@ def publish(version, number, repositories, registry, releases, delete):
     pages go (their tags and images stay). One beta page at a time keeps the releases Bridge
     looks through (the newest ten) for releases."""
     tag = f"{version}-beta.{number}"
+    if "v" + tag not in releases:
+        raise RuntimeError("The complete beta release must be published before its update channel")
+    if not newest(version, number, releases)[0]:
+        raise RuntimeError("A newer beta or release is already published")
+    sources = []
     for repository in repositories:
         digest = registry.digest(f"{repository}:{tag}")
         if digest is None:
             raise RuntimeError(f"The beta isn't published: {repository}:{tag}")
+        sources.append((repository, digest))
+    for repository, digest in sources:
+        registry.verify(f"{repository}@{digest}")
+    for repository, digest in sources:
         registry.copy(f"{repository}@{digest}", f"{repository}:beta")
         if registry.digest(f"{repository}:beta") != digest:
             raise RuntimeError(f"Published manifest does not match: {repository}:beta")
@@ -281,6 +300,7 @@ def main(argv=None):
     command.add_argument("image")
     command.add_argument("version")
     command.add_argument("tag")
+    command.add_argument("--candidate-only", action="store_true")
     command = commands.add_parser("newest")
     command.add_argument("version")
     command.add_argument("number", type=int)
@@ -311,7 +331,8 @@ def main(argv=None):
         output(promote=found or "")
     elif args.command == "promote":
         with tempfile.TemporaryDirectory(prefix="monet-promote-") as folder:
-            digest = promote(args.image, args.version, args.tag, Registry(folder), is_released)
+            digest = promote(args.image, args.version, args.tag, Registry(folder), is_released,
+                             candidate_only=args.candidate_only)
         if digest:
             output(digest=digest)
     elif args.command == "newest":
@@ -325,6 +346,8 @@ def main(argv=None):
         def delete(tag):
             subprocess.run(["gh", "release", "delete", tag, "--yes"], check=True)
         with tempfile.TemporaryDirectory(prefix="monet-beta-") as folder:
+            runpy.run_path(str(ROOT / "tools/release-images.py"))["release_downloads"](
+                args.version, f"v{args.version}-beta.{args.number}", prerelease=True)
             publish(args.version, args.number, args.images, Registry(folder), published_releases(), delete)
     return 0
 

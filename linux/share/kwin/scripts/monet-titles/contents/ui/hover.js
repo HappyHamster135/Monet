@@ -115,12 +115,24 @@ function onBar(bar, p) {
 // app that draws its own title bar (GTK, Chromium, Zen, Monet's own apps) has none. Never a window
 // that's full screen (a game), minimized or hidden, nor Plasma's and KWin's own (panels, the
 // desktop, notifications, popups, the screen-edge outline).
+function ownControls(w) {
+    // CSD and explicitly undecorated windows own their top edge. Alpha alone
+    // does not distinguish them from Monet's transparent server-side frame.
+    if (w.noBorder === true || w.clientSideDecorated === true) return true
+    // Bambu's wxWidgets mainframe supplies BBLTopbar even when XWayland gives
+    // it a server-side frame. Its settings and other dialogs still need ours.
+    const ids = [w.resourceClass, w.desktopFileName].map(id => String(id || "").toLowerCase().replace(/\.desktop$/, ""))
+    const bambu = ids.some(id => ["bambustudio", "bambu-studio", "com.bambulab.bambustudio"].includes(id))
+    return bambu && w.normalWindow && !w.dialog && !w.transient && !w.modal
+        && (!w.windowRole || w.windowRole === "mainframe")
+}
+
 function titleless(w) {
     if (!w || w.deleted || !w.managed || w.minimized || w.hidden || w.fullScreen)
         return false
     if (!(w.normalWindow || w.dialog || w.utility) || w.specialWindow || w.popupWindow || w.outline)
         return false
-    if (!w.decorationHasAlpha)
+    if (!w.decorationHasAlpha || ownControls(w))
         return false
     var frame = w.frameGeometry, client = w.clientGeometry
     return client.y - frame.y <= BARE && client.width > 0 && client.height > 0

@@ -26,8 +26,9 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: content.implicitHeight
-    // The table's own background (KDE's View colors are the palette's base).
-    color: palette.base
+    // Use the same theme as the labels. Qt's inherited palette can still be
+    // dark while KDE's table and labels use a light View color set.
+    color: Kirigami.Theme.backgroundColor
     Accessible.role: Accessible.Row
     Accessible.name: title + ", " + subtitle
 

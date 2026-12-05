@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -81,7 +82,11 @@ class Jobs:
                     data = json.loads(self.status_file.read_text())
                     if data.get("state") in ("running", "starting"):
                         self.cleanup_staging(data.get("staging"))
-                        data.update(state="interrupted", message="Interrupted. Completed files are safe; you can preview and retry.")
+                        self.cleanup_pages(data.get("stagingDirectory"))
+                        message = ("Interrupted. Installed apps are kept; retry unfinished apps."
+                                   if data.get("operation") == "apps" else
+                                   "Interrupted. Completed files are safe; you can preview and retry.")
+                        data.update(state="interrupted", message=message)
                         atomic_json(self.status_file, data)
             except Problem:
                 pass
@@ -110,13 +115,38 @@ class Jobs:
     def update(self, **data):
         atomic_json(self.status_file, dict(ok=True, **data))
 
+    def cleanup_pages(self, path):
+        if self.kind != "scan" or not path:
+            return
+        path = Path(path)
+        if path.parent != self.root or not path.name.startswith(".monet-scan-pages-"):
+            return
+        try:
+            info = path.lstat()
+            if stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid():
+                shutil.rmtree(path)
+        except OSError:
+            pass
+
     def start(self, request):
         lock = self.lock()
         try:
+            try:
+                previous = json.loads(self.status_file.read_text())
+            except (OSError, ValueError):
+                previous = {}
+            if request.get("retryOf"):
+                if previous.get("id") != request["retryOf"]:
+                    raise Problem("The restore job changed. Refresh its status.")
+            if previous.get("state") in ("running", "starting"):
+                self.cleanup_staging(previous.get("staging"))
+                self.cleanup_pages(previous.get("stagingDirectory"))
             request_id = uuid.uuid4().hex
+            request = dict(request, id=request_id)
             atomic_json(self.root / "request.json", request)
             (self.root / "cancel").unlink(missing_ok=True)
-            self.update(state="starting", message="Starting…", completed=0, id=request_id)
+            detail = {"operation": "apps", "apps": request["apps"], "total": len(request["apps"])} if request.get("operation") == "apps" else {}
+            self.update(state="starting", message="Starting…", completed=0, id=request_id, **detail)
             # Inherit the held flock: status and a second Settings process cannot
             # race the worker's startup. No subprocess PID is used as authority.
             process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), self.kind,
@@ -144,15 +174,25 @@ def worker(kind, root, fd):
         try:
             request = json.loads((jobs.root / "request.json").read_text())
             if kind == "restore":
-                from guided_restore import restore
+                if request.get("operation") == "apps":
+                    from app_restore import restore
+                else:
+                    from guided_restore import restore
                 result = restore(request, jobs)
             else:
-                from printer_controls import scan
+                if request.get("operation") == "document":
+                    from scan_document import scan
+                else:
+                    from printer_controls import scan
                 result = scan(request, jobs)
-            jobs.update(state="done", **result)
+            jobs.update(**dict(result, state=result.get("state", "done")))
         except Exception as exc:
             cancelled = (jobs.root / "cancel").exists()
-            jobs.update(state="cancelled" if cancelled else "failed", message=str(exc)[:600])
+            current = jobs.status()
+            current.pop("ok", None)
+            current.pop("staging", None)
+            current.pop("stagingDirectory", None)
+            jobs.update(**dict(current, state="cancelled" if cancelled else "failed", message=str(exc)[:600]))
 
 
 if __name__ == "__main__":

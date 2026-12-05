@@ -341,6 +341,10 @@ class ProfileUpgrades(unittest.TestCase):
         }.items():
             file = tools / name; file.write_text("#!/bin/sh\n" + body + "\n"); file.chmod(0o755)
         self.env["PATH"] = str(tools) + os.pathsep + self.env["PATH"]
+        files = tools / 'monet-files'
+        files.write_text('#!/usr/bin/python3\nimport sys\nsys.path.insert(0, ' + repr(str(ROOT / 'linux/share/monet'))
+                         + ')\nfrom monet_files import main\nraise SystemExit(main(sys.argv[1:]))\n')
+        files.chmod(0o755)
         share = self.root / "share"; (share / "applications").mkdir(parents=True)
         (share / "monet").mkdir()
         (share / "monet/files-free-space-v1").touch()
@@ -362,7 +366,7 @@ class ProfileUpgrades(unittest.TestCase):
         prefs = self.config / "monet/prefs.json"; prefs.write_text('{"glass":"matte","dodge":false,"snap":false}')
         light = self.config / "monet/light"; light.write_text("smoke\n")
         look = self.root / "monet-look"
-        look.write_text((ROOT / "linux/libexec/monet-look").read_text().replace("@LIBEXECDIR@", str(self.root)).replace("@DATADIR@", str(share)).replace("/usr/share/applications", str(system)))
+        look.write_text((ROOT / "linux/libexec/monet-look").read_text().replace("@LIBEXECDIR@", str(self.root)).replace("@BINDIR@", str(tools)).replace("@DATADIR@", str(share)).replace("/usr/share/applications", str(system)))
         look.chmod(0o755)
         launcher = (local / "org.kde.dolphin.desktop").read_bytes()
         self.call("run", str(look), "--keep")

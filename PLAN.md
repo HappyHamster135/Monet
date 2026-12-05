@@ -1,5 +1,63 @@
 # Monet: Project Plan
 
+## 0.9.9-2 beta preparation — 5 December 2026
+
+The requested focus is reliability, measured responsiveness and completing
+existing features. The initial implementation is on `codex/0.9.9-2-beta`.
+See [the development and qualification record](docs/RELEASE-0.9.9-2.md) for all
+six workstreams, the source changes, evidence and remaining work.
+
+- Image builds stage candidates; installer and desktop-tour failures block
+  publication. Both graphics signatures are checked before either update tag
+  changes, and complete downloads precede channel promotion.
+- Steam's image startup default waits for an explicit launch. Personal startup
+  choices retain precedence. The VM tour requires fresh lock-service transitions
+  as well as verified Terminal, menu, Files and Settings windows.
+- Privacy adds individual folder grants and combined sound-server access, with
+  stale-review protection, confirmation and accessible controls. Actual Flatpak
+  read-only, write and revocation behavior has been exercised in a disposable app.
+- Spotify gains an opt-in frame/input timing report. Laptop comparisons and
+  power/reconnection/display qualification remain to be collected.
+- Guided restore now offers app selection with configured-source review, persistent
+  progress, cancellation and retry. A real disposable Flatpak installation verifies
+  partial recovery and retry across worker processes.
+- Scanning adds bounded multipage feeder PDFs and device-reported source/duplex
+  controls. Actual SANE worker tests and rendered PDFs cover completion, short
+  feeders and cancellation. Flatbed add-page/reordering and physical devices remain.
+- New recovery controls include keyboard operation, accessible names/check states,
+  large-text checks and job-state announcements. Broader screen-reader and contrast
+  qualification is still required.
+- Downloads now repairs a stale Desktop bookmark and follows destination changes.
+  New Files profiles use Details with readable columns. Startup has explicit states,
+  counts and filters. Applications adds missing open windows and stable window
+  actions; title controls respect CSD and Bambu's custom mainframe. There are 165
+  passing focused checks, including one-click navigation in actual Dolphin.
+- Continued native checks cover minimized windows on another desktop/output,
+  closing one sibling safely, late app rows and Bambu-like main/dialog identities.
+  Hidden-menu startup apps remain editable; minimal disabled overrides do not
+  raise false warnings. Light-theme process rows have readable backgrounds.
+- Installed locally for testing: Task Manager, title controls and Settings
+  (permissions, app restore and multipage scanning). All 219 preview files/links
+  match; the live title script reloaded. The actual apps pass private Wayland
+  checks in light/dark palettes. This follow-up has 80 focused checks and rollback
+  receipts in `target/0992-local-preview-verified.json` and the release record.
+- The dropdown regression led to a wider native audit: checkpoint capture,
+  memory window observation, app-based Keep awake and wheel placement now survive
+  KWin script-ID reuse. Dropdowns also react to preference/desktop changes at a
+  stationary pointer. Privacy no longer confirms failed helper operations.
+  This pass verifies 364 Python checks and 84 Spotify checks, plus actual Flatpak
+  permissions/recovery, SANE workers and native window actions. Dropdown/Privacy
+  previews are updated locally; the other helper fixes await the next image.
+
+The version and release notes now identify 0.9.9-2. The actual Bambu Studio
+2.9.2.62 AppImage passes fourteen window/dialog/Task Manager checks; its own
+restore button also fails under stock Breeze, documented separately. A manual
+Build preparation mode retains qualified downloads as a draft without advancing
+the public channels. Complete image builds, OS installation and update/rollback
+qualification still follow before publication. The current account's Downloads bookmark and Details view were
+repaired with backups; UI previews are installed for testing. The selected boot
+image and retained recovery systems are unchanged.
+
 ## Active polish continuation — 3 December 2026
 
 The user requested continued OS polish and feature implementation, prioritizing

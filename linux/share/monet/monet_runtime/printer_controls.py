@@ -1,4 +1,4 @@
-"""CUPS queues and single-page SANE scanning with bounded, atomic output."""
+"""CUPS queues and SANE scanning with bounded, atomic output."""
 import getpass
 import os
 from pathlib import Path
@@ -8,7 +8,6 @@ import signal
 import subprocess
 import tempfile
 import time
-import warnings
 from urllib.parse import urlsplit
 
 try:
@@ -121,14 +120,14 @@ def scanners(run=command):
     return {"ok": True, "devices": devices[:80], "message": "" if devices else "No scanners found. Connect and turn on your scanner, then refresh."}
 
 
-def prepare_scan(device, destination, dpi):
+def prepare_scan(device, destination, dpi, formats=(".png",)):
     if dpi not in ("150", "300"):
         raise Problem("Choose 150 or 300 dpi.")
     if not any(row["id"] == device for row in scanners()["devices"]):
         raise Problem("The scanner is no longer available. Refresh the device list.")
     path = Path(destination)
-    if not path.is_absolute() or path.suffix.lower() != ".png":
-        raise Problem("Choose a PNG file to save the scan.")
+    if not path.is_absolute() or path.suffix.lower() not in formats:
+        raise Problem("Choose a " + " or ".join(value[1:].upper() for value in formats) + " file to save the scan.")
     parent = path.parent.resolve(strict=True)
     path = parent / path.name
     if os.path.lexists(path):
@@ -172,16 +171,12 @@ def scan(request, jobs):
             if proc.returncode:
                 errors.seek(0)
                 raise Problem(errors.read(600).decode("utf-8", errors="replace") or "The scanner could not complete the page.")
-            from PIL import Image
             try:
-                # Verify the full PNG structure and CRCs, not only its signature.
-                # A duplicate descriptor leaves the publication descriptor open.
-                with warnings.catch_warnings(), os.fdopen(os.dup(fd), "rb") as image_file:
-                    warnings.simplefilter("error", Image.DecompressionBombWarning)
-                    with Image.open(image_file, formats=["PNG"]) as image:
-                        image.verify()
-            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning):
-                raise Problem("The scanner did not return a valid PNG image.") from None
+                from .scan_document import png_size
+            except ImportError:
+                from scan_document import png_size
+            with os.fdopen(os.dup(fd), "rb") as image_file:
+                png_size(image_file)
             jobs.check_cancel()
             os.fsync(fd)
             os.link(temporary, path.name, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
@@ -229,6 +224,16 @@ def dispatch(args):
             return Jobs("scan").cancel()
         if len(args) == 4 and args[0] == "scan":
             return Jobs("scan").start(prepare_scan(unhex(args[1]), unhex(args[2]), args[3]))
+        if args and args[0] in ("scan-options", "scan-document"):
+            try:
+                from . import scan_document
+            except ImportError:
+                import scan_document
+            if len(args) in (2, 3) and args[0] == "scan-options":
+                return scan_document.capabilities(unhex(args[1]), unhex(args[2]) if len(args) == 3 else "")
+            if len(args) == 7 and args[0] == "scan-document":
+                return Jobs("scan").start(scan_document.prepare(unhex(args[1]), unhex(args[2]), args[3],
+                    "" if args[4] == "default" else unhex(args[4]), args[5], args[6]))
         raise Problem("Unknown printer or scanner action.")
     except (Problem, OSError, ValueError) as exc:
         return {"ok": False, "message": str(exc)[:600]}

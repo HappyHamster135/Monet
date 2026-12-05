@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls as Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 ColumnLayout {
@@ -35,11 +36,12 @@ ColumnLayout {
         busy = true
         current = {}
         const request = ++revision
-        sheet.ask("app-permissions", out => {
+        sheet.ask("app-permissions", (out, code) => {
             if (!access || request !== access.revision) return
             const result = sheet.json(out, {})
-            access.apps = result.ok ? result.apps : []
-            access.message = result.ok ? (access.apps.length ? "" : i18n("No Flatpak apps are installed."))
+            const confirmed = code === 0 && result.ok === true && Array.isArray(result.apps)
+            access.apps = confirmed ? result.apps : []
+            access.message = confirmed ? (access.apps.length ? "" : i18n("No Flatpak apps are installed."))
                                       : i18n("App access could not be read. Try Refresh.")
             access.busy = false
         })
@@ -50,29 +52,43 @@ ColumnLayout {
         current = {}
         message = ""
         const request = ++revision
-        sheet.ask("app-permissions review " + app.id + " " + app.installation, out => {
+        sheet.ask("app-permissions review " + app.id + " " + app.installation, (out, code) => {
             if (!access || request !== access.revision) return
             const result = sheet.json(out, {})
-            access.current = result.ok ? result : {}
-            access.message = result.ok ? "" : i18n("This app's access could not be read. Try Refresh.")
+            const confirmed = code === 0 && result.ok === true
+            access.current = confirmed ? result : {}
+            access.message = confirmed ? "" : i18n("This app's access could not be read. Try Refresh.")
             access.busy = false
         })
     }
-    function toggleNetwork() {
+    function toggleNetwork() { change("network", current.network ? "off" : "on") }
+    function change(kind, arguments) {
         if (busy || !current.ok) return
         busy = true
         const request = ++revision
-        sheet.ask("app-permissions network " + current.id + " " + current.installation + " "
-                  + current.token + " " + (current.network ? "off" : "on"), out => {
+        sheet.ask("app-permissions " + kind + " " + current.id + " " + current.installation + " "
+                  + current.token + " " + arguments, (out, code) => {
             if (!access || request !== access.revision) return
             const result = sheet.json(out, {})
-            if (result.ok) access.current = result
-            access.message = result.ok
+            const confirmed = code === 0 && result.ok === true
+            if (confirmed) access.current = result
+            access.message = confirmed
                 ? (result.restartRequired ? i18n("Saved. Quit and reopen the app to apply this change.") : i18n("Already set."))
                 : result.problem === "changed" ? i18n("This app's permissions changed. Refresh before trying again.")
                 : i18n("The change could not be confirmed. Refresh to check the current access.")
             access.busy = false
         })
+    }
+    FolderDialog {
+        id: sharedFolder
+        title: i18n("Share a folder with this app (read only)")
+        property string reviewedApp: ""
+        property string reviewedToken: ""
+        onAccepted: {
+            if (access.current.id !== reviewedApp || access.current.token !== reviewedToken) return
+            const path = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, ""))
+            access.change("folder", sheet.hex(path) + " ro")
+        }
     }
     Component.onCompleted: refresh()
     Component.onDestruction: revision++
@@ -80,7 +96,7 @@ ColumnLayout {
     SettingsControls.Caption { tone: access.tone; text: i18n("App access") }
     SettingsControls.MaintenanceText {
         tone: access.tone
-        text: i18n("Review Flatpak apps and control their direct network access. Other desktop apps do not use these sandbox controls.")
+        text: i18n("Review Flatpak apps and control their direct network, folder and sound access. Changes apply to every installed copy of the app in this account. Other desktop apps do not use these sandbox controls.")
         color: access.tone.dim
     }
     RowLayout {
@@ -185,8 +201,14 @@ ColumnLayout {
         }
         SettingsControls.SettingRow {
             tone: access.tone
+            objectName: "appAudioPermission"
             title: i18n("Audio input and output")
-            detail: access.current.audio ? i18n("Direct sound-server access, including microphone recording") : i18n("No direct sound-server access")
+            detail: i18n("Sound-server access includes both playback and microphone recording. They cannot be switched separately here.")
+            tappable: !access.busy && access.current.ok === true
+            checkable: true
+            checked: access.current.audio === true
+            onTapped: access.change("audio", access.current.audio ? "off" : "on")
+            SettingsControls.Switch { tone: access.tone; active: access.current.audio === true }
         }
         SettingsControls.SettingRow {
             tone: access.tone
@@ -199,6 +221,52 @@ ColumnLayout {
             detail: access.current.sessionBus ? i18n("Unfiltered access to this session's desktop services")
                 : access.current.legacyDisplay ? i18n("Can use the older X11 display connection, which can expose other X11 apps")
                 : i18n("No unfiltered desktop bus or X11 display access")
+        }
+    }
+    SettingsControls.Caption { tone: access.tone; text: i18n("Shared folders"); visible: access.current.ok === true }
+    SettingsControls.MaintenanceText {
+        tone: access.tone; visible: access.current.ok === true
+        text: i18n("Change or remove individual folder grants. Other grants, including broader folders and specific subfolders, may still allow access. Files selected through a file picker and the app's own data are separate.")
+    }
+    Repeater {
+        model: access.current.ok ? (access.current.folderGrants || []) : []
+        ColumnLayout {
+            required property var modelData
+            Layout.fillWidth: true
+            SettingsControls.MaintenanceText {
+                tone: access.tone
+                text: access.folderLabel(modelData.mode === "off" ? "!" + modelData.path : modelData.path + ":" + modelData.mode)
+            }
+            Flow {
+                Layout.fillWidth: true; spacing: 8
+                SettingsControls.Pill {
+                    tone: access.tone; text: i18n("Read only"); kind: modelData.mode === "ro" ? "lily" : "plain"
+                    Accessible.name: i18n("Read only access to %1", modelData.path)
+                    enabledPill: !access.busy
+                    onClicked: access.change("folder", sheet.hex(modelData.path) + " ro")
+                }
+                SettingsControls.Pill {
+                    tone: access.tone; text: i18n("Read and write"); kind: modelData.mode === "rw" ? "lily" : "plain"
+                    Accessible.name: i18n("Read and write access to %1", modelData.path)
+                    enabledPill: !access.busy
+                    onClicked: access.change("folder", sheet.hex(modelData.path) + " rw")
+                }
+                SettingsControls.Pill {
+                    tone: access.tone; text: modelData.mode === "off" ? i18n("Grant removed") : i18n("Remove grant")
+                    Accessible.name: i18n("Remove direct access to %1", modelData.path)
+                    enabledPill: !access.busy && modelData.mode !== "off"
+                    onClicked: access.change("folder", sheet.hex(modelData.path) + " off")
+                }
+            }
+        }
+    }
+    SettingsControls.Pill {
+        objectName: "appShareFolder"
+        tone: access.tone; text: i18n("Share folder…"); visible: access.current.ok === true; enabledPill: !access.busy
+        onClicked: {
+            sharedFolder.reviewedApp = access.current.id
+            sharedFolder.reviewedToken = access.current.token
+            sharedFolder.open()
         }
     }
 }

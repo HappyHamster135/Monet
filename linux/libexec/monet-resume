@@ -226,7 +226,9 @@ def kwin_script(body):
             if ident < 0:
                 raise RuntimeError("Cannot load KWin checkpoint")
             try:
-                dbus("org.kde.KWin", f"/Scripting/Script{ident}", "org.kde.kwin.Script", "run")
+                # Numeric script IDs can collide after another script unloads.
+                # Start through the manager, then require our actual reply below.
+                dbus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "start")
                 timer = QTimer()
                 timer.setSingleShot(True)
                 timer.timeout.connect(loop.quit)

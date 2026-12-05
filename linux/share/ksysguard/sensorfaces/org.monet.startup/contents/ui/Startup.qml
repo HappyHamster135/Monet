@@ -20,7 +20,18 @@ ColumnLayout {
     readonly property color ink: dark ? "#F1EEE8" : "#1C1B19"
     readonly property color lily: dark ? "#62B6A6" : "#357F72"
     readonly property color wash: dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0.11, 0.106, 0.098, 0.035)
-    readonly property var filtered: entries.filter(item => item.name.toLocaleLowerCase().includes(search.text.toLocaleLowerCase()))
+    readonly property var apps: entries.filter(item => !item.managed)
+    readonly property var filtered: entries.filter(item => {
+        if (!item.name.toLocaleLowerCase().includes(search.text.toLocaleLowerCase())) return false
+        if (adding) return true
+        if (category.currentIndex === 4) return item.managed
+        if (item.managed) return false
+        if (category.currentIndex === 1) return item.enabled && item.available
+        if (category.currentIndex === 2) return !item.enabled
+        if (category.currentIndex === 3) return item.enabled && !item.available
+        return true
+    }).sort((a, b) => Number(b.enabled && b.available) - Number(a.enabled && a.available)
+        || a.name.localeCompare(b.name))
     Performance.WindowActivity { id: activity; item: startup }
     spacing: 14
 
@@ -55,6 +66,7 @@ ColumnLayout {
                 const changed = source.includes("' add ") || source.includes("' set ")
                 if (changed) {
                     startup.adding = false
+                    category.currentIndex = 0
                     startup.message = i18nd("monet", "Saved. This takes effect next time you sign in. Running apps stay open.")
                 }
                 startup.entries = result.items
@@ -85,13 +97,31 @@ ColumnLayout {
     }
     QQC2.Label {
         color: startup.ink
-        text: i18nd("monet", "Startup")
+        text: i18nd("monet", "Startup apps")
         font.family: "Fraunces 72pt SuperSoft"; font.pixelSize: 30; font.weight: Font.Light
+    }
+    QQC2.Label {
+        objectName: "startupCounts"
+        visible: startup.loaded && !startup.adding
+        Layout.fillWidth: true; wrapMode: Text.Wrap
+        text: i18nd("monet", "%1 enabled · %2 disabled · %3 unavailable")
+            .arg(startup.apps.filter(item => item.enabled && item.available).length)
+            .arg(startup.apps.filter(item => !item.enabled).length)
+            .arg(startup.apps.filter(item => item.enabled && !item.available).length)
+        color: startup.ink
+    }
+    QQC2.ComboBox {
+        id: category; objectName: "startupFilter"
+        visible: !startup.adding; enabled: !startup.busy
+        Layout.fillWidth: true
+        model: [i18nd("monet", "All startup apps"), i18nd("monet", "Enabled"), i18nd("monet", "Disabled"),
+            i18nd("monet", "Unavailable"), i18nd("monet", "Desktop components")]
+        Accessible.name: i18nd("monet", "Show startup entries")
     }
     QQC2.Label {
         color: startup.ink
         Layout.fillWidth: true; wrapMode: Text.Wrap
-        text: i18nd("monet", "Choose which apps open when you sign in. Restoring an earlier session is separate; switching an app off here does not close it or change its saved work.")
+        text: i18nd("monet", "Choose which apps open when you sign in. Disabling an entry leaves running apps open. Session restore is managed separately.")
     }
     Flow {
         Layout.fillWidth: true; spacing: 8
@@ -121,8 +151,10 @@ ColumnLayout {
         color: startup.ink
         objectName: "startupStatus"; Layout.fillWidth: true; wrapMode: Text.Wrap
         text: startup.busy ? i18nd("monet", "Loading…") : startup.problem || startup.message
-            || (startup.filtered.length ? (startup.adding ? i18nd("monet", "Adding an app schedules it for your next sign-in.") : i18nd("monet", "Desktop components are managed by Monet."))
-                : search.text ? i18nd("monet", "No matching apps.") : i18nd("monet", "No startup apps here yet."))
+            || (startup.filtered.length ? (startup.adding ? i18nd("monet", "Adding an app schedules it for your next sign-in.")
+                : category.currentIndex === 4 ? i18nd("monet", "Desktop components are managed by Monet.") : "")
+                : search.text || category.currentIndex !== 0 ? i18nd("monet", "No matching apps.") : i18nd("monet", "No startup apps here yet."))
+        visible: text.length > 0
     }
     QQC2.ScrollView {
         Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 180
@@ -136,29 +168,65 @@ ColumnLayout {
                 required property int index
                 width: list.width; height: contents.implicitHeight + 28
                 radius: 16; color: startup.wash
-                ColumnLayout {
+                RowLayout {
                     id: contents; anchors.left: parent.left; anchors.right: parent.right
-                    anchors.top: parent.top; anchors.margins: 14; spacing: 6
-                    QQC2.Label {
-                        color: startup.ink
-                        Layout.fillWidth: true; text: row.modelData.name; textFormat: Text.PlainText
-                        font.bold: true; wrapMode: Text.Wrap
+                    anchors.top: parent.top; anchors.margins: 14; spacing: 12
+                    Kirigami.Icon {
+                        source: row.modelData.icon || "application-x-executable"
+                        fallback: "application-x-executable"
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                        Layout.preferredHeight: Layout.preferredWidth
+                        Layout.alignment: Qt.AlignVCenter
+                        animated: false
+                        Accessible.ignored: true
                     }
-                    QQC2.Label {
-                        color: startup.ink
-                        Layout.fillWidth: true; wrapMode: Text.Wrap
-                        text: row.modelData.managed ? i18nd("monet", "Managed desktop component")
-                            : !row.modelData.available ? i18nd("monet", "Unavailable in this desktop or the app is missing")
-                            : row.modelData.conditional ? i18nd("monet", "Also follows the app's own startup preference")
-                            : row.modelData.enabled && !startup.adding ? i18nd("monet", "Opens at sign-in") : i18nd("monet", "Does not open at sign-in")
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 6
+                        QQC2.Label {
+                            color: startup.ink
+                            Layout.fillWidth: true; text: row.modelData.name; textFormat: Text.PlainText
+                            font.bold: true; wrapMode: Text.Wrap
+                        }
+                        QQC2.Label {
+                            color: startup.ink
+                            Layout.fillWidth: true; wrapMode: Text.Wrap
+                            text: row.modelData.managed ? i18nd("monet", "Managed desktop component")
+                                : startup.adding ? i18nd("monet", "Open automatically at sign-in")
+                                : !row.modelData.enabled ? i18nd("monet", "Does not open at sign-in")
+                                : !row.modelData.available ? i18nd("monet", "App missing or unavailable on this desktop")
+                                : row.modelData.conditional ? i18nd("monet", "Also follows the app's own startup preference")
+                                : i18nd("monet", "Opens at sign-in")
+                        }
+                        QQC2.Label {
+                            visible: !startup.adding && !row.modelData.managed
+                            color: startup.ink; font: Kirigami.Theme.smallFont
+                            Layout.fillWidth: true; wrapMode: Text.Wrap
+                            text: row.modelData.personal ? i18nd("monet", "Your startup settings") : i18nd("monet", "System startup entry")
+                        }
                     }
-                    Action { tone: startup;
-                        objectName: "startupToggle-" + row.index
-                        text: startup.adding ? i18nd("monet", "Add to startup") : row.modelData.enabled ? i18nd("monet", "Turn off") : i18nd("monet", "Turn on")
-                        visible: !row.modelData.managed
-                        enabled: !startup.busy && row.modelData.available
-                        Accessible.name: text + " · " + row.modelData.name
-                        onClicked: { list.currentIndex = row.index; startup.change(row.modelData) }
+                    ColumnLayout {
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        spacing: 6
+                        QQC2.Label {
+                            objectName: "startupState-" + row.index
+                            Layout.alignment: Qt.AlignRight
+                            visible: !startup.adding
+                            text: row.modelData.managed ? i18nd("monet", "Managed")
+                                : !row.modelData.enabled ? i18nd("monet", "Disabled")
+                                : !row.modelData.available ? i18nd("monet", "Unavailable") : i18nd("monet", "Enabled")
+                            color: startup.ink; font.bold: true
+                            padding: 6
+                            background: Rectangle { radius: 6; color: Qt.alpha(startup.lily, row.modelData.enabled && row.modelData.available ? 0.22 : 0.06) }
+                        }
+                        Action { tone: startup;
+                            Layout.alignment: Qt.AlignRight
+                            objectName: "startupToggle-" + row.index
+                            text: startup.adding ? i18nd("monet", "Add to startup") : row.modelData.enabled ? i18nd("monet", "Disable") : i18nd("monet", "Enable")
+                            visible: !row.modelData.managed
+                            enabled: !startup.busy && row.modelData.available
+                            Accessible.name: text + " · " + row.modelData.name
+                            onClicked: { list.currentIndex = row.index; startup.change(row.modelData) }
+                        }
                     }
                 }
             }

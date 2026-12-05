@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import shlex
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -140,7 +141,7 @@ class AppImageInstall(unittest.TestCase):
     @unittest.skipUnless(QApplication, "native Qt installer")
     def test_dialog_cancel_and_keyboard_install(self):
         from PySide6.QtCore import Qt
-        from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QLineEdit
+        from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QLabel, QLineEdit
         from PySide6.QtTest import QTest
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
         app = QApplication.instance() or QApplication([])
@@ -154,11 +155,14 @@ class AppImageInstall(unittest.TestCase):
         field = d.findChild(QLineEdit, 'shortcutName')
         field.setText('Example')
         QTest.keyClick(field, Qt.Key.Key_Return)
-        for _ in range(200):
-            if d.result() == QDialog.Accepted:
-                break
-            QTest.qWait(10)
-        self.assertEqual(d.result(), QDialog.Accepted)
+        deadline = time.monotonic() + 10
+        while d.result() != QDialog.Accepted and time.monotonic() < deadline:
+            app.processEvents()
+            # The installer is Python running in a QThread. Release the GIL
+            # while waiting; QTest.qWait can starve it on a busy Qt runner.
+            time.sleep(.01)
+        self.assertEqual(d.result(), QDialog.Accepted,
+                         d.findChild(QLabel, 'shortcutError').text())
         self.assertEqual(d.saved_name, 'Example')
         self.assertTrue(self.path.exists())
         self.assertEqual(len(list((self.q.DATA_HOME / 'applications').glob('*.desktop'))), 1)

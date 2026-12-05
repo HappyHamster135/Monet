@@ -75,8 +75,10 @@ def publish(record, layout, signer=None, *, promote=True):
         print(f"Verified {image} and {latest}: {info['manifest']}", flush=True)
 
 
-def promote_existing(record, previous, folder):
+def promote_existing(record, previous, folder, *, release_check=None):
     root = Path(__file__).resolve().parents[1]
+    if release_check:
+        release_check(record["version"])
     repositories = runpy.run_path(str(root / "image/install-update-trust.py"))["REPOSITORIES"]
     images = record["images"]
     old_images = previous["images"]
@@ -123,6 +125,8 @@ def promote_existing(record, previous, folder):
     for variant, (source, _, _, _) in sources.items():
         subprocess.run([*copy, f"docker://{source}", f"oci:{folder / 'verified'}:{variant}"], check=True)
         print(f"Verified signature for {source}", flush=True)
+    if release_check:
+        release_check(record["version"])
     for _, target, digest, old_digest in sources.values():
         check_rolling(target, digest, old_digest)
     for source, target, digest, old_digest in sources.values():
@@ -147,7 +151,8 @@ def main():
         raise ValueError("Release version mismatch")
     folder = args.folder
     if args.promote_existing_from:
-        promote_existing(record, json.loads(args.promote_existing_from.read_text()), folder)
+        release_check = runpy.run_path(str(Path(__file__).with_name("release-images.py")))["current_release"]
+        promote_existing(record, json.loads(args.promote_existing_from.read_text()), folder, release_check=release_check)
         return
     folder.mkdir(parents=True, exist_ok=True)
     subprocess.run(["gh", "release", "download", "v" + version, "--dir", str(folder),
@@ -171,7 +176,9 @@ def main():
         if "sha256:" + hashlib.sha256(raw).hexdigest() != info["manifest"]:
             raise ValueError(f"Unexpected archived manifest: {variant}")
     signer = Path(__file__).with_name("sign-release-image.py") if Path("image/monet-update.pub").is_file() else None
-    publish(record, layout, signer, promote=not args.versioned_only)
+    # Uploading qualified exports is staging. Moving the channel is a separate
+    # operation which requires the complete public release and both signatures.
+    publish(record, layout, signer, promote=False)
 
 
 if __name__ == "__main__":

@@ -62,7 +62,7 @@ def sample(program, workload, output, cache=None, timeout=15, library=None):
                     'ready:typeof w.readyForPainting === "boolean" ? w.readyForPainting : null})); });\nconsole.log("MONET_FILES_OBSERVER_READY");\n')
                 scripting = dbus.Interface(bus.get_object('org.kde.KWin','/Scripting'),'org.kde.kwin.Scripting')
                 ident = int(scripting.loadScript(str(script))); assert ident >= 0
-                dbus.Interface(bus.get_object('org.kde.KWin','/Scripting/Script'+str(ident)),'org.kde.kwin.Script').run()
+                scripting.start()
                 deadline = time.monotonic() + 5
                 while 'MONET_FILES_OBSERVER_READY' not in log_path.read_text():
                     assert time.monotonic() < deadline, 'Window observer did not become ready: '+log_path.read_text()

@@ -120,9 +120,19 @@ def preview(source, jobs, home=None):
     token = uuid.uuid4().hex
     plan = {"token": token, "source": str(source), "sourceIdentity": [root_info.st_dev, root_info.st_ino],
             "home": str(home), "created": time.time(), "entries": entries, "totals": totals}
+    # A bad inventory must not prevent recovery of personal files.
+    try:
+        try:
+            from .app_restore import review
+        except ImportError:
+            from app_restore import review
+        app_review = review(plan)
+    except Exception as exc:
+        app_review = {"apps": [], "appMessage": "App list unavailable: " + str(exc)[:400]}
+    plan.update(app_review)
     atomic_json(jobs.root / "preview.json", plan)
     return {"ok": True, "token": token, "source": str(source), "totals": totals,
-            "skipped": skipped, "free": shutil.disk_usage(home).free}
+            "skipped": skipped, "free": shutil.disk_usage(home).free, **app_review}
 
 
 def prepare(jobs, token, categories):
@@ -254,6 +264,15 @@ def dispatch(args):
             return preview(unhex(args[1]), jobs)
         if len(args) == 3 and args[0] == "start":
             return jobs.start(prepare(jobs, args[1], args[2]))
+        if args and args[0] in ("apps-start", "apps-retry"):
+            try:
+                from . import app_restore
+            except ImportError:
+                import app_restore
+            if len(args) == 3 and args[0] == "apps-start":
+                return jobs.start(app_restore.prepare(jobs, args[1], args[2]))
+            if len(args) == 2 and args[0] == "apps-retry":
+                return jobs.start(app_restore.retry(jobs, args[1]))
         raise Problem("Unknown restore action.")
     except (Problem, OSError, ValueError, KeyError) as exc:
         return {"ok": False, "message": str(exc)[:600]}

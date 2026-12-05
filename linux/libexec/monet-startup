@@ -23,6 +23,19 @@ DATA = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
 CONFIG_DIRS = [Path(p) for p in os.environ.get('XDG_CONFIG_DIRS', '/etc/xdg').split(':') if p.startswith('/')]
 DATA_DIRS = [Path(p) for p in os.environ.get('XDG_DATA_DIRS', '/usr/local/share:/usr/share').split(':') if p.startswith('/')]
 
+# NoDisplay only hides an app from menus; plenty of normal tray apps use it.
+# Protect identified session infrastructure, including entries without a KDE
+# startup phase, rather than treating every hidden-menu app as infrastructure.
+DESKTOP_COMPONENTS = frozenset({
+    'at-spi-dbus-bus.desktop', 'geoclue-demo-agent.desktop', 'orca-autostart.desktop',
+    'org.kde.foreground-booster.desktop', 'org.kde.plasma-fallback-session-restore.desktop',
+    'spice-vdagent.desktop', 'vboxclient.desktop', 'xapp-sn-watcher.desktop',
+})
+
+
+class HiddenOverride(ValueError):
+    """A valid suppression stub has no app metadata to display or re-enable."""
+
 
 def read(path):
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
@@ -50,12 +63,14 @@ def entry(name, path):
     data = read(path)
     info = fields(data)
     if info.get('Type') != 'Application' or not info.get('Name') or not (info.get('Exec') or info.get('DBusActivatable') == 'true'):
+        if info.get('Hidden') == 'true':
+            raise HiddenOverride('hidden override')
         raise ValueError('not an app')
     lang = (locale.getlocale()[0] or 'en_US').split('.')[0]
     title = info.get('Name[' + lang + ']', info.get('Name[' + lang.split('_')[0] + ']', info['Name']))
-    managed = (name.startswith(('monet-', 'org.kde.plasmashell', 'plasma-', 'polkit-'))
-               or info.get('X-KDE-autostart-phase', '2') != '2'
-               or info.get('NoDisplay') == 'true')
+    managed = (name in DESKTOP_COMPONENTS
+               or name.startswith(('monet-', 'org.kde.plasmashell', 'plasma-', 'polkit-', 'org.gnome.SettingsDaemon.'))
+               or info.get('X-KDE-autostart-phase', '2') != '2')
     desktop = set(os.environ.get('XDG_CURRENT_DESKTOP', 'KDE').split(':'))
     allowed = (not info.get('OnlyShowIn') or bool(desktop.intersection(info['OnlyShowIn'].split(';'))))
     allowed = allowed and not desktop.intersection(info.get('NotShowIn', '').split(';'))
@@ -63,6 +78,7 @@ def entry(name, path):
     return dict(id=name.encode().hex(), name=title[:160], icon=info.get('Icon', 'application-x-executable'),
                 token=token(name, data), enabled=info.get('Hidden') != 'true', managed=managed,
                 available=bool(available and allowed), conditional=bool(info.get('X-KDE-autostart-condition')),
+                menu_visible=info.get('NoDisplay') != 'true',
                 personal=path.parent == CONFIG / 'autostart')
 
 
@@ -101,9 +117,13 @@ def listing(available=False):
             continue
         try:
             item = entry(name, path)
-            if available and (item['managed'] or not item['available'] or not item['enabled']):
+            if available and (item['managed'] or not item['menu_visible'] or not item['available'] or not item['enabled']):
                 continue
             items.append(item)
+        except HiddenOverride:
+            # A minimal Hidden=true entry deliberately masks a system app. It
+            # is not corruption, and must never fall back to the enabled copy.
+            continue
         except (OSError, ValueError, KeyError, configparser.Error):
             unreadable += 1
     return dict(ok=True, items=sorted(items, key=lambda row: (row['managed'], row['name'].casefold())), unreadable=unreadable)
@@ -140,7 +160,8 @@ def change(command, ident, expected, setting='on'):
     path = paths[name]
     data = read(path)
     shown = entry(name, path)
-    if token(name, data) != expected or shown['token'] != expected or shown['managed'] or not shown['available']:
+    if (token(name, data) != expected or shown['token'] != expected or shown['managed'] or not shown['available']
+            or available and not shown['menu_visible']):
         raise ValueError('changed')
     updated = with_hidden(data, setting == 'off')
     folder = CONFIG / 'autostart'

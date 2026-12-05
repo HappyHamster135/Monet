@@ -4148,7 +4148,21 @@ def set_download_path(path, *, user_choice=True):
         choice.parent.mkdir(parents=True, exist_ok=True)
         choice.touch()
     sync_browser_downloads()
+    repair_download_place()
     return path
+
+
+def repair_download_place():
+    shared = Path(DATADIR) / 'monet' if Path(DATADIR).is_absolute() else Path(__file__).resolve().parents[1] / 'share/monet'
+    sys.path.insert(0, str(shared))
+    from monet_files.navigation import repair_downloads
+    try:
+        return repair_downloads(DATA_HOME / 'user-places.xbel', downloads_dir())
+    except (OSError, ValueError) as error:
+        # A concurrent KDE save or malformed bookmark must not undo the chosen
+        # XDG/browser destination or stop the other first-login defaults.
+        print('Downloads bookmark was left unchanged: ' + str(error), file=sys.stderr)
+        return False
 
 
 ARCHIVE_MIMES = ('application/zip', 'application/x-tar', 'application/x-compressed-tar',
@@ -4170,6 +4184,7 @@ def files_defaults():
             set_download_path(target, user_choice=False)
         migration.parent.mkdir(parents=True, exist_ok=True)
         migration.touch()
+    repair_download_place()
     if receipt.exists():
         return
     # Explicit alternatives such as another archive manager remain available.
@@ -11045,13 +11060,16 @@ def backup_run():
         return False
     # A small, portable inventory accompanies future backups. This contains no
     # account credentials and does not try to restore downloaded application code.
-    apps = run("flatpak", "list", "--app", "--columns=application,name,installation")
+    apps = run("flatpak", "list", "--app", "--columns=application,name,installation,origin,branch,arch")
     if apps is not None:
         inventory = HOME / ".local/share/monet/backup-apps.json"
         inventory.parent.mkdir(parents=True, exist_ok=True)
-        inventory.write_text(json.dumps({"format": 1, "apps": [
-            dict(zip(("id", "name", "installation"), line.split("\t")))
-            for line in apps.splitlines() if len(line.split("\t")) == 3]}, ensure_ascii=False))
+        shared = Path(DATADIR) / "monet" if Path(DATADIR).is_absolute() else Path(__file__).resolve().parents[1] / "share/monet"
+        sys.path.insert(0, str(shared))
+        from monet_runtime.control_jobs import atomic_json
+        atomic_json(inventory, {"format": 2, "apps": [
+            dict(zip(("id", "name", "installation", "origin", "branch", "arch"), line.split("\t")))
+            for line in apps.splitlines() if len(line.split("\t")) == 6]})
     args = ["rsync", "-rlt" if drive["fstype"] in LINKS_OK else "-rt", "--delete", "--backup",
             f"--backup-dir={earlier / today}", "--modify-window=2", "--info=progress2", "--no-inc-recursive"]
     args += [f"--exclude={x}" for x in NOT_COPIED] + [f"{Path.home()}/", f"{dest}/"]
@@ -12152,6 +12170,7 @@ def main(argv):
                 map_wine_drive(prefix)
             ubisoft_share(prefixes)
     elif cmd == "files-place":
+        repair_download_place()
         files_place(shared_here() and os.path.ismount(FILES))
         hide_system_root()
         receipt = CONFIG / "monet/this-pc-place-v1"

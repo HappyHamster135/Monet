@@ -66,8 +66,9 @@ exit "$PUSH_STATUS"
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
                        GIT_STATUS=str(git_status), PUSH_STATUS=str(push_status), CALLS=str(calls),
                        PUSH_DIGEST=digest, ROLLING_STATUS=str(rolling_status), TMPDIR=folder,
-                       INSPECT_STATUS=str(inspect_status), INSPECT_ERROR=inspect_error)
-            arguments = [str(output)] if record_digest or beta is not None else []
+                       INSPECT_STATUS=str(inspect_status), INSPECT_ERROR=inspect_error,
+                       GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="2")
+            arguments = [str(output)]
             if beta is not None:
                 arguments.append(beta)
             result = subprocess.run(["bash", str(ROOT / "tools/push-image.sh"),
@@ -76,40 +77,31 @@ exit "$PUSH_STATUS"
             commands = calls.read_text().splitlines() if calls.exists() else []
             return result.returncode, commands, output.read_text() if output.exists() else ""
 
-    def test_released_version_is_never_overwritten(self):
-        self.assertEqual(self.publish(0), (0, ["podman push ghcr.io/example/monet:latest"], ""))
+    def test_all_builds_stage_only_a_unique_candidate(self):
+        for git_status in (0, 2, 128):
+            with self.subTest(git_status=git_status):
+                status, calls, output = self.publish(git_status)
+                self.assertEqual(status, 0)
+                self.assertEqual(calls[:2], [
+                    "skopeo inspect --raw docker://ghcr.io/example/monet:candidate-123-2",
+                    "podman tag ghcr.io/example/monet:0.9.6 ghcr.io/example/monet:candidate-123-2"])
+                self.assertRegex(calls[2], r"^podman push --format oci --digestfile=.+ ghcr\.io/example/monet:candidate-123-2$")
+                self.assertEqual(len(calls), 3)
+                self.assertEqual(output, "digest=sha256:" + "a" * 64 + "\n")
 
-    def test_new_version_precedes_rolling_update(self):
-        self.assertEqual(self.publish(2), (0, ["podman push ghcr.io/example/monet:0.9.6",
-                                              "podman push ghcr.io/example/monet:latest"], ""))
+    def test_existing_or_unreadable_candidate_is_never_overwritten(self):
+        for options in ({"inspect_status": 0}, {"inspect_error": "connection refused"}):
+            status, calls, output = self.publish(2, **options)
+            self.assertNotEqual(status, 0)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(output, "")
 
-    def test_remote_failure_publishes_nothing(self):
-        self.assertEqual(self.publish(128), (128, [], ""))
-
-    def test_failed_version_push_does_not_move_latest(self):
-        self.assertEqual(self.publish(2, 1), (1, ["podman push ghcr.io/example/monet:0.9.6"], ""))
-
-    def test_installer_digest_comes_from_the_versioned_oci_push(self):
-        digest = "sha256:" + "b" * 64
-        status, calls, output = self.publish(2, record_digest=True, digest=digest)
-        self.assertEqual(status, 0)
-        self.assertRegex(calls[0], r"^podman push --format oci --digestfile=.+ ghcr\.io/example/monet:0\.9\.6$")
-        self.assertEqual(calls[1:], ["podman push ghcr.io/example/monet:latest"])
-        self.assertEqual(output, f"digest={digest}\n")
-
-    def test_already_released_images_produce_no_installer_digest(self):
-        self.assertEqual(self.publish(0, record_digest=True), (0, ["podman push ghcr.io/example/monet:latest"], ""))
-
-    def test_invalid_digest_or_failed_publication_produces_no_installer_digest(self):
-        status, calls, output = self.publish(2, record_digest=True, digest="sha256:broken")
-        self.assertNotEqual(status, 0)
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(output, "")
-        for options in ({"push_status": 1}, {"rolling_status": 1}):
-            with self.subTest(options=options):
-                status, _, output = self.publish(2, record_digest=True, **options)
-                self.assertNotEqual(status, 0)
-                self.assertEqual(output, "")
+    def test_invalid_digest_or_failed_push_never_records_a_candidate(self):
+        for options in ({"push_status": 1}, {"digest": "sha256:broken"}):
+            status, calls, output = self.publish(2, **options)
+            self.assertNotEqual(status, 0)
+            self.assertEqual(output, "")
+            self.assertFalse(any(call.endswith(":latest") for call in calls))
 
 
 class BetaPublication(unittest.TestCase):

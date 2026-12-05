@@ -4,6 +4,13 @@ import sys
 
 
 def main(args):
+    if args in (['navigation-defaults'], ['details-layout']):
+        import os
+        from pathlib import Path
+        from .navigation import details_layout
+        details_layout(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')),
+                       os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')), force=args == ['details-layout'])
+        return 0
     if args == ['rename-shortcut']:
         from .rename_shortcut import main as edit_shortcut
         return edit_shortcut()

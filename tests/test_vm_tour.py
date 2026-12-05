@@ -18,6 +18,42 @@ def activation(resource='monet-settings', **values):
 
 
 class DesktopTour(unittest.TestCase):
+    def test_lock_requires_a_new_transition_and_rejects_later_read_failures(self):
+        machine = Mock()
+        previous = 'MONET_VM_LOCKED false\n'
+        machine.serial.return_value = previous
+        with self.assertRaises(RuntimeError): vm.require_lock(machine, False, len(previous), seconds=0)
+        machine.serial.return_value = previous + 'MONET_VM_LOCKED true\n'
+        vm.require_lock(machine, True, len(previous), seconds=0)
+        machine.serial.return_value += 'MONET_VM_LOCKED unknown\n'
+        with self.assertRaises(RuntimeError): vm.require_lock(machine, True, len(previous), seconds=0)
+        mark = len(machine.serial.return_value)
+        machine.serial.return_value += 'MONET_VM_LOCKED false\n'
+        vm.require_lock(machine, False, mark, seconds=0)
+
+    def test_guest_observer_treats_failed_or_malformed_lock_reads_as_unknown(self):
+        import subprocess
+        spec = importlib.util.spec_from_file_location('desktop_observer', ROOT / 'tools/vm-desktop-observer.py')
+        observer = importlib.util.module_from_spec(spec); spec.loader.exec_module(observer)
+        for output, code, expected in [('b true\n', 0, 'true'), ('b false\n', 0, 'false'),
+                                        ('b true\n', 1, 'unknown'), ('', 0, 'unknown')]:
+            invoke = Mock(return_value=subprocess.CompletedProcess([], code, output))
+            self.assertEqual(observer.lock_state(['busctl', '--user', 'call'], invoke), expected)
+            self.assertEqual(invoke.call_args.args[0][-1], 'GetActive')
+
+    def test_incomplete_or_interrupted_tour_blocks_the_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run = vm.Run(Mock(), folder)
+            with patch.object(vm, 'tour', return_value=True):
+                self.assertEqual(run.desktop_tour(), 10)  # unlock alone is insufficient
+            run.tour_checks = {name: {'verified': True} for name in ('terminal', 'app-menu', 'files', 'settings', 'lock', 'unlock')}
+            with patch.object(vm, 'tour', return_value=False):
+                self.assertEqual(run.desktop_tour(), 10)
+            with patch.object(vm, 'tour', side_effect=RuntimeError('Steam stole focus')):
+                self.assertEqual(run.desktop_tour(), 10)
+            with patch.object(vm, 'tour', return_value=True):
+                self.assertEqual(run.desktop_tour(), 0)
+
     def test_only_latest_verified_app_identity_counts(self):
         self.assertEqual(vm.active_window(activation())['resource'], 'monet-settings')
         for later in ('{}', 'null', 'broken', '{"resource":"monet-settings"}'):
@@ -65,9 +101,11 @@ class DesktopTour(unittest.TestCase):
             result = json.loads((Path(folder) / 'desktop-tour.json').read_text())
             self.assertFalse(result['complete'])
             machine.serial.side_effect = None
-            for name, resources in (('files', vm.FILES_WINDOWS), ('settings', vm.SETTINGS_WINDOWS)):
+            for name, resources in (('files', vm.FILES_WINDOWS), ('settings', vm.SETTINGS_WINDOWS),
+                                    ('terminal', vm.TERMINAL_WINDOWS), ('app-menu', {'plasmashell'})):
                 machine.serial.return_value = activation(sorted(resources)[0])
                 run.checked_shot(name, resources)
+            run.tour_checks.update(lock={'verified': True}, unlock={'verified': True})
             run.tour_result(unlocked=True)
             self.assertTrue(json.loads((Path(folder) / 'desktop-tour.json').read_text())['complete'])
             run.tour_result(unlocked=True, error='Lock test interrupted')

@@ -56,6 +56,35 @@ class Coverage(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "linux", "Linux process and bus isolation")
 class Isolation(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'Qt local sockets')
+    def test_native_single_instance_socket_cannot_reach_another_session(self):
+        code = '''import json,sys
+from PySide6.QtCore import QCoreApplication
+from PySide6.QtNetwork import QLocalServer,QLocalSocket
+app=QCoreApplication([]);socket=QLocalSocket();socket.connectToServer('monet-isolation-fixture')
+assert not socket.waitForConnected(100), 'Another fixture session was reached'
+server=QLocalServer();assert server.listen('monet-isolation-fixture'),server.errorString()
+print(json.dumps(server.fullServerName()),flush=True)
+if len(sys.argv)>1:sys.stdin.readline()
+server.close()
+'''
+        with runner.private_session() as first, runner.private_session() as second:
+            process = subprocess.Popen([sys.executable, '-c', code, 'hold'], env=first,
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            try:
+                import select
+                self.assertTrue(select.select([process.stdout], [], [], 5)[0])
+                original = Path(json.loads(process.stdout.readline()))
+                self.assertTrue(original.is_relative_to(first['TMPDIR']))
+                result = subprocess.run([sys.executable, '-c', code], env=second,
+                                        capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                other = Path(json.loads(result.stdout))
+                self.assertTrue(other.is_relative_to(second['TMPDIR']))
+                self.assertNotEqual(original, other)
+            finally:
+                process.communicate('\n', timeout=5)
+
     def test_private_shell_keeps_binary_and_subprocess_execution(self):
         import shutil
         with runner.private_session() as env:

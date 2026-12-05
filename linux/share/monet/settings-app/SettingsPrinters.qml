@@ -19,7 +19,7 @@ ColumnLayout {
         entry: sheet.entry("printers")
         art: sheet.art
         text: i18n("Printers & scanners")
-        detail: i18n("Set up devices, manage print jobs and scan a page.")
+        detail: i18n("Set up devices, manage print jobs and scan documents.")
     }
     PrinterControls { tone: look }
 }

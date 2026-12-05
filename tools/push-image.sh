@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Released version tags stay fixed; rebuilt bases update only the rolling tag.
+# Stage signed images. Only the final, qualified publication job moves update tags.
 #
-#   push-image.sh IMAGE VERSION [DIGEST_OUTPUT] [BETA_TAG]
+#   push-image.sh IMAGE VERSION DIGEST_OUTPUT [BETA_TAG]
 set -euo pipefail
 IMAGE=${1:?image name required}
 VERSION=${2:?version required}
-DIGEST_OUTPUT=${3:-}
+DIGEST_OUTPUT=${3:?digest output required}
 BETA=${4:-}
 digest=
 
@@ -65,30 +65,27 @@ if [ -n "$BETA" ]; then
     exit 0
 fi
 
-if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
-    echo "v$VERSION is released; keeping its qualified image."
-else
-    status=$?
-    # Git returns 2 only when the requested ref does not exist. Network or
-    # authentication failures must not be mistaken for an unreleased version.
-    if [ "$status" != 2 ]; then
-        echo "Could not determine whether v$VERSION is released." >&2
-        exit "$status"
-    fi
-    if [ -n "$DIGEST_OUTPUT" ]; then
-        digestfile=$(mktemp)
-        trap 'rm -f -- "$digestfile"' EXIT
-        push "$VERSION" "$digestfile"
-        digest=$(<"$digestfile")
-        if ! [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "Could not record the published OCI digest for $IMAGE:$VERSION." >&2
-            exit 1
-        fi
-    else
-        push "$VERSION"
-    fi
+# A distinct candidate for every workflow attempt, including weekly rebuilds.
+# The installer pins this digest; neither VERSION nor latest is exposed yet.
+if ! [[ ${GITHUB_RUN_ID:-} =~ ^[1-9][0-9]*$ && ${GITHUB_RUN_ATTEMPT:-} =~ ^[1-9][0-9]*$ ]]; then
+    echo "Staging requires a workflow run ID and attempt." >&2
+    exit 1
 fi
-push latest
-if [ -n "$digest" ]; then
-    printf 'digest=%s\n' "$digest" >> "$DIGEST_OUTPUT"
+candidate="candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+if found=$(sudo skopeo inspect --raw "docker://$IMAGE:$candidate" 2>&1 >/dev/null); then
+    echo "$IMAGE:$candidate is already staged; use a new workflow attempt." >&2
+    exit 1
+elif [[ ${found,,} != *"manifest unknown"* ]]; then
+    echo "Could not check the candidate: $found" >&2
+    exit 1
 fi
+sudo podman tag "$IMAGE:$VERSION" "$IMAGE:$candidate"
+digestfile=$(mktemp)
+trap 'rm -f -- "$digestfile"' EXIT
+push "$candidate" "$digestfile"
+digest=$(<"$digestfile")
+if ! [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "Could not record the staged OCI digest for $IMAGE:$candidate." >&2
+    exit 1
+fi
+printf 'digest=%s\n' "$digest" >> "$DIGEST_OUTPUT"

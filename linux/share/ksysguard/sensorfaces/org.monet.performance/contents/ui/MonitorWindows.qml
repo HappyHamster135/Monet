@@ -10,6 +10,22 @@ QtObject {
     id: state
     property bool minimized: false
     property var windows: []
+    function identity(index) {
+        // X11 IDs and Wayland UUIDs both survive row insertion/reordering.
+        const ids = tasks.data(index, TaskManager.AbstractTasksModel.WinIdList)
+        return ids && ids.length ? JSON.stringify(Array.from(ids, id => String(id)).sort()) : ""
+    }
+    function act(key, close) {
+        if (!key) return false
+        for (let row = 0; row < tasks.rowCount(); ++row) {
+            const index = tasks.index(row, 0)
+            if (tasks.data(index, TaskManager.AbstractTasksModel.IsWindow) !== true || identity(index) !== key) continue
+            if (close) tasks.requestClose(index)
+            else tasks.requestActivate(index)
+            return true
+        }
+        return false // The window closed while its button was being pressed.
+    }
     function allMinimized(windows) {
         const matches = windows.filter(window => window.isWindow
             && ["org.kde.plasma-systemmonitor", "plasma-systemmonitor"].includes(String(window.appId).replace(/\.desktop$/, "")))
@@ -27,7 +43,7 @@ QtObject {
                 minimized: tasks.data(index, TaskManager.AbstractTasksModel.IsMinimized)}
             all.push(window)
             if (window.isWindow !== true) continue
-            const seen = {pid: Number(tasks.data(index, TaskManager.AbstractTasksModel.AppPid)) || 0,
+            const seen = {key: identity(index), pid: Number(tasks.data(index, TaskManager.AbstractTasksModel.AppPid)) || 0,
                 title: String(tasks.data(index, Qt.DisplayRole) || ""),
                 appId: String(window.appId || ""),
                 appName: String(tasks.data(index, TaskManager.AbstractTasksModel.AppName) || ""),
@@ -48,6 +64,12 @@ QtObject {
     property string shownKey: ""
     property QtObject tasks: TaskManager.TasksModel {
         groupMode: TaskManager.TasksModel.GroupDisabled
+        filterByVirtualDesktop: false
+        filterByCurrentVirtualDesktop: false
+        filterByScreen: false
+        filterByActivity: false
+        filterMinimized: false
+        filterHidden: false
     }
     property QtObject updates: Connections {
         target: state.tasks
@@ -55,6 +77,7 @@ QtObject {
         function onRowsInserted() { scanLater.restart() }
         function onRowsRemoved() { scanLater.restart() }
         function onModelReset() { scanLater.restart() }
+        function onLayoutChanged() { scanLater.restart() }
     }
     property Timer scanLater: Timer { interval: 25; onTriggered: state.scan() }
     Component.onCompleted: scanLater.start()

@@ -61,6 +61,10 @@ class FakeRegistry:
     def digest(self, image):
         return self.tags.get(image)
 
+    def verify(self, source):
+        if source in self.refuse:
+            raise subprocess.CalledProcessError(1, ["skopeo", "copy", source])
+
     def copy(self, source, target):
         if source in self.refuse:
             raise subprocess.CalledProcessError(1, ["skopeo", "copy", source, target])
@@ -196,12 +200,12 @@ class Promote(unittest.TestCase):
         self.registry = FakeRegistry({f"{NVIDIA}:0.9.8-7-beta.2": digest("b"), f"{NVIDIA}:latest": digest("6"),
                                       f"{NVIDIA}:0.9.8-6": digest("6")})
 
-    def test_the_tested_digest_becomes_the_version_then_latest(self):
+    def test_the_tested_digest_becomes_only_the_version(self):
         found = betas.promote(NVIDIA, "0.9.8-7", "0.9.8-7-beta.2", self.registry, lambda version: False)
         self.assertEqual(found, digest("b"))
-        self.assertEqual(self.registry.copies, [f"{NVIDIA}:0.9.8-7", f"{NVIDIA}:latest"])
+        self.assertEqual(self.registry.copies, [f"{NVIDIA}:0.9.8-7"])
         self.assertEqual(self.registry.tags[f"{NVIDIA}:0.9.8-7"], digest("b"))
-        self.assertEqual(self.registry.tags[f"{NVIDIA}:latest"], digest("b"))
+        self.assertEqual(self.registry.tags[f"{NVIDIA}:latest"], digest("6"))
         self.assertEqual(self.registry.tags[f"{NVIDIA}:0.9.8-7-beta.2"], digest("b"))
 
     def test_an_existing_version_is_never_replaced(self):
@@ -211,10 +215,10 @@ class Promote(unittest.TestCase):
         self.assertEqual(self.registry.copies, [])
         self.assertEqual(self.registry.tags[f"{NVIDIA}:latest"], digest("6"))
 
-    def test_a_rerun_after_the_version_tag_only_moves_latest(self):
+    def test_a_rerun_after_the_version_tag_changes_nothing(self):
         self.registry.tags[f"{NVIDIA}:0.9.8-7"] = digest("b")
         betas.promote(NVIDIA, "0.9.8-7", "0.9.8-7-beta.2", self.registry, lambda version: False)
-        self.assertEqual(self.registry.copies, [f"{NVIDIA}:latest"])
+        self.assertEqual(self.registry.copies, [])
 
     def test_a_released_version_keeps_its_image(self):
         self.assertIsNone(betas.promote(NVIDIA, "0.9.8-7", "0.9.8-7-beta.2", self.registry, lambda version: True))
@@ -259,7 +263,7 @@ class Publish(unittest.TestCase):
         registry = FakeRegistry({f"{NVIDIA}:0.9.8-7-beta.2": digest("b")})
         deleted = []
         with self.assertRaisesRegex(RuntimeError, "isn't published"):
-            betas.publish("0.9.8-7", 2, [AMD, NVIDIA], registry, {"v0.9.8-7-beta.1"}, deleted.append)
+            betas.publish("0.9.8-7", 2, [AMD, NVIDIA], registry, {"v0.9.8-7-beta.1", "v0.9.8-7-beta.2"}, deleted.append)
         self.assertEqual((registry.copies, deleted), ([], []))
 
     def test_the_notes_say_its_a_beta_then_carry_this_versions_notes(self):
@@ -388,29 +392,32 @@ class Workflows(unittest.TestCase):
                     self.assertNotEqual(verify().returncode, 0)
                     path.write_bytes(b'candidate download')
 
-    def test_betas_come_only_from_the_beta_branch_after_the_checks(self):
+    def test_betas_are_prepared_explicitly_and_publication_stays_on_the_beta_branch(self):
         jobs = self.build
-        self.assertEqual(jobs["beta"]["if"], "github.event_name != 'pull_request' && github.ref == 'refs/heads/beta'")
+        self.assertEqual(jobs["beta"]["if"], "github.event_name != 'pull_request' && (github.ref == 'refs/heads/beta' || inputs.prepare_beta)")
+        self.assertEqual(jobs['beta-release']['if'], '${{ !inputs.prepare_beta }}')
+        self.assertEqual(jobs['beta-prepared']['if'], 'inputs.prepare_beta')
+        self.assertEqual(jobs['beta-prepared']['needs'], '[beta, linux, windows, beta-os]')
+        prepared = '\n'.join(step.get('run', '') for step in jobs['beta-prepared']['steps'])
+        self.assertIn('--draft-only', prepared)
+        self.assertNotIn('beta-release.py publish', prepared)
+        self.assertNotIn('release-images.py rolling', prepared)
         self.assertEqual(jobs["beta"]["needs"], "[test, desktop]")
         self.assertEqual(jobs["beta-os"]["with"], {"beta": "${{ needs.beta.outputs.tag }}"})
         self.assertEqual(jobs["beta-release"]["needs"], "[beta, linux, windows, beta-os]")
         # The release path is the default branch's, as before; it only learns which beta to promote.
         self.assertEqual(jobs["check"]["if"],
-                         "github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch")
+                         "github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && !inputs.prepare_beta")
         self.assertEqual(jobs["os"]["with"], {"promote": "${{ needs.check.outputs.promote }}"})
         self.assertEqual(jobs["os"]["if"], "needs.check.outputs.new == 'true'")
         self.assertEqual(jobs["release"]["if"], "needs.check.outputs.new == 'true'")
         self.assertEqual([step.get("if") for step in jobs["check"]["steps"]],
                          [None, None, "steps.version.outputs.new == 'true'"])
         release = "\n".join(step.get("run", "") for step in jobs["release"]["steps"])
-        self.assertIn('gh release create "v$VERSION" dist/*', release)
-        self.assertIn('if gh release view "v$VERSION" >/dev/null 2>&1; then', release)
-        self.assertIn('--prerelease=false --latest', release)
+        self.assertIn('release-images.py downloads "$VERSION" "$GITHUB_SHA" dist this-release.md', release)
         beta_release = "\n".join(step.get("run", "") for step in jobs["beta-release"]["steps"])
-        self.assertIn('gh release create "$RELEASE"', beta_release)
-        self.assertIn('--title "Monet $VERSION beta $NUMBER"', beta_release)
-        self.assertIn("--prerelease", beta_release)
-        self.assertLess(beta_release.index("gh release create"), beta_release.index("beta-release.py publish"))
+        self.assertIn('release-images.py downloads "$VERSION" "$GITHUB_SHA" dist this-release.md --beta "$NUMBER"', beta_release)
+        self.assertLess(beta_release.index("release-images.py downloads"), beta_release.index("beta-release.py publish"))
         self.assertNotIn("latest", beta_release)
 
     def test_a_beta_never_pushes_latest_or_the_version(self):
@@ -428,7 +435,7 @@ class Workflows(unittest.TestCase):
             for step in ("Push the beta (its own tag only)", "Promote the tested beta", "Push"):
                 self.assertIn("python3 tools/require-release-checks.py", steps[step]["run"])
         for job in ("iso", "setup"):
-            self.assertIn("github.event_name != 'schedule'", self.image[job]["if"])
+            self.assertNotIn("github.event_name != 'schedule'", self.image[job]["if"])
             run = "\n".join(step.get("run", "") for step in self.image[job]["steps"])
             self.assertIn("TAG=${BETA:-$VERSION}", run)
             self.assertNotIn('"$IMAGE" "$VERSION" "$NVIDIA_DIGEST"', run)

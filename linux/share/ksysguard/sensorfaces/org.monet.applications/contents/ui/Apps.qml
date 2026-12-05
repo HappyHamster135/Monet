@@ -44,7 +44,8 @@ Item {
         if (header) header.delegate = headingDelegate
         chooser = chooserComponent.createObject(apps, {kde: found.delegate})
         found.delegate = chooser
-        pinned = [otherComponent.createObject(found.parent, {table: found}), systemComponent.createObject(found.parent, {table: found})]
+        pinned = [windowsComponent.createObject(found.parent, {table: found}),
+            otherComponent.createObject(found.parent, {table: found}), systemComponent.createObject(found.parent, {table: found})]
         return true
     }
 
@@ -103,6 +104,10 @@ Item {
             }
             DelegateChoice { delegate: kde }
         }
+    }
+    Component {
+        id: windowsComponent
+        OpenWindows { names: appNames; active: apps.active }
     }
     Component {
         id: otherComponent

@@ -174,6 +174,17 @@ class Arithmetic(unittest.TestCase):
         self.assertFalse(titleless(normalWindow=False))                  # docks, the desktop, menus
         self.assertFalse(self.run_js("titleless(null)"))
 
+    def test_client_controls_and_bambu_mainframe_do_not_get_an_extra_bar(self):
+        for flag in ('noBorder', 'clientSideDecorated'):
+            self.assertFalse(self.run_js(f'titleless({self.window(**{flag: True})})'))
+        for identity in ({'resourceClass': 'BambuStudio'}, {'desktopFileName': 'com.bambulab.BambuStudio.desktop'}):
+            for role in ('', 'mainframe'):
+                self.assertFalse(self.run_js(f'titleless({self.window(**identity, windowRole=role)})'))
+            for dialog in ({'dialog': True, 'normalWindow': False}, {'windowRole': 'settings_dialog'}, {'transient': True}):
+                self.assertTrue(self.run_js(f'titleless({self.window(**identity, **dialog)})'))
+        # Similar names/captions are not an app identity or evidence of CSD.
+        self.assertTrue(self.run_js(f'titleless({self.window(resourceClass="BambuStudio-other", caption="Bambu Studio")})'))
+
     def test_nothing_is_covered(self):
         bar = "rect(100, 100, 800, 40)"
         js = self.js
@@ -622,6 +633,24 @@ class Behaviour(unittest.TestCase):
         self.js("Options.configChanged()")
         QTest.qWait(400)
         self.assertIsNone(self.shown_for())
+
+    def test_reenabling_titles_at_a_stationary_pointer_reveals_controls(self):
+        self.reveal()
+        self.js("KWin.config = { Hover: false }; Options.configChanged()")
+        QTest.qWait(350)
+        self.assertIsNone(self.shown_for())
+        self.js("KWin.config = { Hover: true }; Options.configChanged()")
+        QTest.qWait(350)
+        self.assertEqual(self.shown_for(), "Files")
+
+    def test_switching_desktops_rechecks_a_stationary_pointer(self):
+        self.stack("app")
+        self.js("scene.app.onAllDesktops = false; scene.app.desktops = ['one']; Workspace.currentDesktop = 'two'")
+        self.point(500, 102, 400)
+        self.assertIsNone(self.shown_for())
+        self.js("Workspace.currentDesktop = 'one'")
+        QTest.qWait(350)
+        self.assertEqual(self.shown_for(), "Files")
 
     def reveal(self):
         self.stack("app")

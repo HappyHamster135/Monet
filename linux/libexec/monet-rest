@@ -289,7 +289,8 @@ def windows():
             if ident < 0:
                 return None
             try:
-                call(f"/Scripting/Script{ident}", "org.kde.kwin.Script", "run")
+                # KWin can reuse another live script's numeric D-Bus path.
+                call("/Scripting", "org.kde.kwin.Scripting", "start")
                 timer = QTimer()
                 timer.setSingleShot(True)
                 timer.timeout.connect(loop.quit)

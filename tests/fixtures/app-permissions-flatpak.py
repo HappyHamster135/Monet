@@ -59,6 +59,25 @@ with private_session() as env, tempfile.TemporaryDirectory(prefix="monet-permiss
     assert namespace() == host
     assert allowed["filesystems"] == before["filesystems"]
     assert "KEPT=yes" in command("flatpak", "info", "--user", "--show-permissions", APP)
+    shared = Path(env["HOME"]) / "Shared folder"
+    shared.mkdir()
+    (shared / "marker").write_text("folder fixture")
+    read_only = permissions.set_folder(command, APP, "user", allowed["token"], str(shared), "ro")
+    assert read_only["ok"], read_only
+    assert command("flatpak", "run", "--user", "--command=cat", APP, str(shared / "marker")) == "folder fixture"
+    def can_write():
+        return subprocess.run(["flatpak", "run", "--user", "--command=touch", APP, str(shared / "new")],
+                              env=env, capture_output=True, timeout=30).returncode == 0
+    assert not can_write()
+    writable = permissions.set_folder(command, APP, "user", read_only["token"], str(shared), "rw")
+    assert writable["ok"] and can_write(), writable
+    revoked = permissions.set_folder(command, APP, "user", writable["token"], str(shared), "off")
+    assert revoked["ok"], revoked
+    assert subprocess.run(["flatpak", "run", "--user", "--command=cat", APP, str(shared / "marker")],
+                          env=env, capture_output=True, timeout=30).returncode != 0
+    assert revoked["network"] and "xdg-music:ro" in revoked["filesystems"]
+    assert "KEPT=yes" in command("flatpak", "info", "--user", "--show-permissions", APP)
     print(json.dumps(dict(ok=True, deniedNetworkIsolated=True, deniedNetworkSurvivesUpgrade=True,
                          allowedNetworkRestored=True, unrelatedPermissionsPreserved=True,
+                         readOnlyFolderVerified=True, writableFolderVerified=True, folderGrantRevoked=True,
                          installation="disposable user installation")))

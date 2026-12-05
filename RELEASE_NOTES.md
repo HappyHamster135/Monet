@@ -2,6 +2,20 @@ One USB stick installs everything: Monet, and a games-only Windows that sets its
 
 **Start here: [Install Monet](https://github.com/JonathanWenell/Monet/blob/HEAD/docs/INSTALL.md)**
 
+### New in 0.9.9-2: Reliability and everyday consistency
+
+- **A complete update before it is offered.** Signed image candidates wait for both installers and the required installed-desktop walkthrough. Release downloads are assembled and checked in a draft before the update channel advances.
+- **Open the folder you chose.** Downloads repairs a stale built-in bookmark that could open Desktop. New Files profiles use a familiar Details view with folders first and Name, Size, Type and Modified columns.
+- **See what starts and what is running.** Task Manager's Startup page shows application icons, explicit statuses, counts and filters. Applications also lists windows from terminal-launched programs and AppImages, including minimized windows.
+- **Reach the right window controls.** Monet's dropdown starts reliably after reloading and reacts when changing desktops or enabling hover controls. Apps with their own controls, including Bambu Studio's main window, avoid a duplicate bar; ordinary dialogs retain their controls.
+- **A quieter first boot.** Steam waits for you to open it instead of launching its updater automatically. Explicit personal startup choices are preserved.
+- **Choose an app's folder access.** Privacy adds read-only and writable folder grants, removal of grants and Flatpak's combined audio access control, with confirmation of the saved result.
+- **Restore applications with your files.** Backups lets you select Flatpak apps from a saved inventory and reinstall from configured sources, with per-app progress, cancellation and retry.
+- **Scan multiple pages.** Scanning can save multipage PDFs and use feeder and duplex options reported by the scanner. Failed or cancelled jobs leave existing documents intact.
+- **Measure responsiveness.** An opt-in Spotify collector records frame timing and input delay for repeatable comparisons. This beta does not claim measured improvements across untested laptops.
+
+See the [0.9.9-2 qualification notes](docs/RELEASE-0.9.9-2.md) for tested behavior and remaining hardware coverage. Scanner compatibility, physical battery drain, sleep/wake, wireless reconnection and mixed-monitor scaling require checks on the actual hardware.
+
 ### New in 0.9.9-1: Recovery and everyday controls
 
 - **Keep updates and rollback in agreement.** Both read the same saved-system state and refresh after every installation or rollback attempt. Restart actions wait for confirmation. A rollback waiting for restart is protected from later automatic or manual updates.

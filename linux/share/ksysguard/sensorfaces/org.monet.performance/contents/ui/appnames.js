@@ -56,6 +56,36 @@ function rowKey(name, menuId, found) {
     return String(name || "")
 }
 
+// Cgroups omit terminal-launched apps and can put a child GUI app in its
+// parent's row. A PID match alone is therefore not evidence of a visible app
+// row. Match its desktop identity/name as well, and ignore empty/stale rows.
+function representedWindow(window, row) {
+    const pids = row.pids || []
+    if (!pids.length) return false
+    const pid = Number(window.pid) || 0
+    const ownsProcess = pid > 0 && pids.some(value => Number(value) === pid)
+    if (window.appId && same(window.appId, row.key)) {
+        // A second instance can share the desktop ID but run in a terminal's
+        // scope. Its window is not part of this row's processes or subtitle.
+        return pid <= 0 || ownsProcess
+    }
+    // A name is only an alias when it also belongs to this process. Two
+    // unrelated apps can have the same localized display name.
+    return ownsProcess && !webAppId(String(window.appId || ""))
+        && window.appName && same(window.appName, row.name)
+}
+
+function missingWindows(windows, rows, search) {
+    const query = String(search || "").toLocaleLowerCase()
+    const parts = query.split(",").map(part => part.trim()).filter(part => part.length > 0)
+    return (windows || []).filter(window => {
+        const name = window.appName || window.appId || window.title || ""
+        if (query && !parts.some(part => (name + " " + window.title).toLocaleLowerCase().includes(part))) return false
+        return !(rows || []).some(row => representedWindow(window, row))
+    }).sort((a, b) => String(a.appName || a.appId || a.title).localeCompare(String(b.appName || b.appId || b.title))
+        || String(a.title).localeCompare(String(b.title)))
+}
+
 // What KDE adds up over an app's processes for its row, and so Monet can add to.
 const ADDABLE = ["usage", "userUsage", "sysUsage", "vmPSS", "memory", "vmURSS", "vmRSS", "swap",
     "ioCharactersReadRate", "ioCharactersWrittenRate", "ioCharactersActuallyReadRate", "ioCharactersActuallyWrittenRate",

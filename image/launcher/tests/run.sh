@@ -1,10 +1,13 @@
 #!/bin/sh
 set -eu
-work="$(mktemp -d "${TMPDIR:-/tmp}/monet-launch-tests.XXXXXX")"
+# Keep the root short and recognizable to the native fixtures even when the
+# outer Python runner already supplies a private TMPDIR.
+work="$(mktemp -d /tmp/monet-launch-tests.XXXXXX)"
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 export HOME="$work/home" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data"
 export XDG_STATE_HOME="$work/state" XDG_CACHE_HOME="$work/cache" XDG_RUNTIME_DIR="$work/runtime"
-mkdir -m 700 "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"
+export TMPDIR="$work/tmp"
+mkdir -m 700 "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR" "$TMPDIR"
 export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent
 unset DISPLAY WAYLAND_DISPLAY SESSION_MANAGER
 # Do not activate unrelated desktop daemons in a native unit-test session.

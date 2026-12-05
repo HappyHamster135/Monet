@@ -242,7 +242,8 @@ class RuleMonitor:
             ident, = self.backend.call(endpoint, 'loadScript', '(ss)', (str(path), SCRIPT))
             if ident < 0:
                 raise RuntimeError('KWin could not load the window observer')
-            self.backend.call((self.kwin_owner, f'/Scripting/Script{ident}', 'org.kde.kwin.Script'), 'run', '()', ())
+            # A reused numeric script path may refer to another live script.
+            self.backend.call(endpoint, 'start', '()', ())
         except (OSError, RuntimeError):
             self.stop_windows()
 

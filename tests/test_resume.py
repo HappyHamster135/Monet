@@ -4,6 +4,9 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -12,6 +15,21 @@ ROOT = Path(__file__).resolve().parents[1]
 loader = importlib.machinery.SourceFileLoader("resume_test", str(ROOT / "linux/libexec/monet-resume"))
 r = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
 loader.exec_module(r)
+
+
+@unittest.skipUnless(shutil.which('kwin_wayland') and all(importlib.util.find_spec(p) for p in
+                     ('PySide6', 'dbus')), 'requires native KWin and Qt')
+class NativeWindowScripts(unittest.TestCase):
+    def test_helpers_survive_script_id_reuse(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = subprocess.run([sys.executable, str(ROOT / 'tests/fixtures/kwin-script-reuse.py'), folder],
+                                    capture_output=True, text=True, timeout=70)
+            log = Path(folder) / 'kwin.log'
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr +
+                             (log.read_text()[-8000:] if log.exists() else ''))
+            receipt = json.loads((Path(folder) / 'result.json').read_text())
+            self.assertTrue(receipt['ok'])
+            self.assertEqual(len(receipt['checks']), 3)
 
 
 class WorkCheckpoint(unittest.TestCase):

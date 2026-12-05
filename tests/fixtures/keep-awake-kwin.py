@@ -40,6 +40,16 @@ def exercise():
             time.sleep(.025)
         raise AssertionError('Private desktop did not reach the expected awake state')
 
+    # Session helpers may have been unloaded before Keep awake starts. Retain a
+    # later script so KWin's next numeric ID collides with its live D-Bus object.
+    scripting = dbus.Interface(bus.get_object('org.kde.KWin', '/Scripting'), 'org.kde.kwin.Scripting')
+    sentinel = Path.home() / 'sentinel.js'; sentinel.write_text('var retained = true;\n')
+    for name in ('awake-hole', 'awake-retained-a', 'awake-retained-b'):
+        assert scripting.loadScript(str(sentinel), name, signature='ss') >= 0
+    scripting.start()
+    assert scripting.unloadScript('awake-hole')
+    wait(lambda: not scripting.isScriptLoaded('awake-hole'))
+
     try:
         children.append(subprocess.Popen([sys.executable, str(Path(__file__).with_name('keep-awake-native.py')), 'fake'],
                                          start_new_session=True))
@@ -69,7 +79,6 @@ def exercise():
         settings.sync()
         control.ReloadRules()
         wait(lambda: children[-1].poll() == 0)
-        scripting = dbus.Interface(bus.get_object('org.kde.KWin', '/Scripting'), 'org.kde.kwin.Scripting')
         assert not scripting.isScriptLoaded('monet-keep-awake-windows')
         (Path.home() / 'passed').touch()
     finally:

@@ -735,7 +735,8 @@ case "$(hostnamectl chassis 2>/dev/null)" in
     desktop|server) kw_default kcminputrc Keyboard NumLock 0 ;;
 esac
 
-# Files: big painted folders with previews, on paper; a calm sidebar.
+# Files: a predictable list with visible type, size and date columns.
+"@BINDIR@/monet-files" navigation-defaults || failed=1
 kw --file kcminputrc --group Libinput --group Defaults --key NaturalScroll true
 # Dolphin keeps its native tab/session restoration and any chosen start folder.
 if "@BINDIR@/monet-files" this-pc; then
@@ -749,9 +750,11 @@ kw_default kwinrc MouseBindings CommandAll1 Move
 kw_default dolphinrc IconsMode IconSize 80
 kw_default dolphinrc IconsMode PreviewSize 96
 kw_default dolphinrc PlacesPanel IconSize 22
+kw_default dolphinrc DetailsMode IconSize 22
+kw_default dolphinrc DetailsMode ExpandableFolders false
 kw_default dolphinrc General ShowZoomSlider false
 kw_default dolphinrc General AlwaysShowTabBar true
-kw_default dolphinrc General ShowFullPath true
+kw_default dolphinrc General ShowFullPath false
 # Folder sizes remain available on demand in Properties. Reuse Files for
 # externally opened locations and leave slow remote previews on demand.
 kw_default dolphinrc ContentDisplay DirectorySizeMode None

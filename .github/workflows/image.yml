@@ -11,6 +11,10 @@ name: Monet OS
 on:
   workflow_call:
     inputs:
+      defer_publication:
+        description: "The calling release job publishes only after all downloads are ready"
+        type: boolean
+        default: true
       beta:
         description: "A beta's image tag (VERSION-beta.N): publish only that tag, never latest or VERSION"
         type: string
@@ -21,6 +25,13 @@ on:
         type: string
         required: false
         default: ""
+    outputs:
+      nvidia_digest:
+        description: "Qualified NVIDIA image digest"
+        value: ${{ jobs.image.outputs.digest }}
+      amd_digest:
+        description: "Qualified AMD/Intel image digest"
+        value: ${{ jobs.image-amd.outputs.digest }}
     secrets:
       MONET_SIGNING_KEY:
         required: false
@@ -106,14 +117,12 @@ jobs:
       # system it runs on, not from the image it installs: Monet Setup's USB stick
       # carries this image's own (image/setup/build.sh).
       - name: bootc's install settings, for Monet Setup
-        continue-on-error: true
         env:
           IMAGE: ${{ steps.build.outputs.image || steps.tested.outputs.image }}
         run: |
           sudo podman run --rm --entrypoint sh "$IMAGE:latest" -c 'cd / && tar -cf - $(ls -d usr/lib/ostree/prepare-root.conf etc/ostree/prepare-root.conf usr/lib/bootc/install usr/lib/bootc/bound-images.d 2>/dev/null)' > bootc-settings.tar
           tar -tvf bootc-settings.tar
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        continue-on-error: true
         with:
           name: bootc-settings
           path: bootc-settings.tar
@@ -163,7 +172,7 @@ jobs:
           python3 tools/require-release-checks.py
           trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
           printf '%s' "$GH_TOKEN" | skopeo login --authfile "$REGISTRY_AUTH_FILE" --username "$GITHUB_ACTOR" --password-stdin ghcr.io
-          python3 tools/beta-release.py promote "$IMAGE" "$(cat VERSION)" "$PROMOTE"
+          python3 tools/beta-release.py promote "$IMAGE" "$(cat VERSION)" "$PROMOTE" --candidate-only
 
   # The same Monet on Bazzite's AMD and Intel desktop (Mesa, no NVIDIA driver):
   # for Radeon and Intel graphics, and older GeForce cards. Built beside the other.
@@ -256,11 +265,11 @@ jobs:
           python3 tools/require-release-checks.py
           trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
           printf '%s' "$GH_TOKEN" | skopeo login --authfile "$REGISTRY_AUTH_FILE" --username "$GITHUB_ACTOR" --password-stdin ghcr.io
-          python3 tools/beta-release.py promote "$IMAGE" "$(cat VERSION)" "$PROMOTE"
+          python3 tools/beta-release.py promote "$IMAGE" "$(cat VERSION)" "$PROMOTE" --candidate-only
 
   iso:
     needs: [image, image-amd]
-    if: github.event_name != 'schedule' && needs.image.outputs.digest != '' && needs.image-amd.outputs.digest != ''
+    if: needs.image.outputs.digest != '' && needs.image-amd.outputs.digest != ''
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -358,9 +367,9 @@ jobs:
           sudo chown "$(id -u)" "Monet-$VERSION-Installer.iso"
           ls -lh "Monet-$VERSION-Installer.iso"
       - name: Check that Microsoft's Windows download still answers
+        continue-on-error: true
         # Informational: Microsoft often blocks data centers, so a failure
         # here doesn't mean it fails at home.
-        continue-on-error: true
         run: |
           python3 - <<'PY'
           import importlib.machinery, importlib.util
@@ -383,8 +392,7 @@ jobs:
   # It's released only after it has installed Monet in a VM (setup-vm).
   setup:
     needs: [image, image-amd]
-    if: github.event_name != 'schedule' && needs.image.outputs.digest != '' && needs.image-amd.outputs.digest != ''
-    continue-on-error: true
+    if: needs.image.outputs.digest != '' && needs.image-amd.outputs.digest != ''
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -420,7 +428,6 @@ jobs:
 
   setup-vm:
     needs: setup
-    continue-on-error: true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -440,14 +447,8 @@ jobs:
       # and the lock screen, unlocked with the password.
       - name: Install Monet with Monet Setup, then look around it
         run: |
-          set +e -o pipefail
+          set -e -o pipefail
           python3 tools/vm-test.py Monet-*-Setup.iso screens --install | tee vm-test.log
-          code=$?
-          # 6: Setup installed Monet, but Continue boot on the blue screen didn't bring it back.
-          # Setup still ships (a skipped blue screen is then as it was before the fallback),
-          # and the summary says so.
-          [ "$code" = 6 ] && exit 0
-          exit "$code"
       - name: Keep the screenshots
         if: always()
         env:
@@ -469,3 +470,29 @@ jobs:
           path: Monet-*-Setup.iso
           if-no-files-found: error
           compression-level: 0
+
+  rolling:
+    needs: [image, image-amd, iso, setup-vm]
+    if: ${{ !inputs.defer_publication && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: monet-image-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The released source for a weekly rebuild
+        if: github.event_name == 'schedule'
+        run: git fetch --depth=1 origin "refs/tags/v$(cat VERSION)" && git checkout FETCH_HEAD
+      - name: Advance the qualified rolling images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NVIDIA_DIGEST: ${{ needs.image.outputs.digest }}
+          AMD_DIGEST: ${{ needs.image-amd.outputs.digest }}
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/monet-registry-auth.json
+        run: |
+          tools/configure-ci-apt.sh
+          sudo apt-get update -q
+          sudo apt-get install -y -q skopeo
+          trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
+          printf '%s' "$GH_TOKEN" | skopeo login --authfile "$REGISTRY_AUTH_FILE" --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          python3 tools/release-images.py rolling "$(cat VERSION)" "$NVIDIA_DIGEST" "$AMD_DIGEST"

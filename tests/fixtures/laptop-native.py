@@ -633,9 +633,34 @@ def startup():
     QMetaObject.invokeMethod(find('startupToggle-0'), 'clicked')
     wait(lambda: (folder/'second.desktop').exists() and not view.property('busy'))
     assert not view.property('adding')
+    (folder/'conditional.desktop').write_text(desktop.replace('Example', 'Conditional')
+        + 'Hidden=true\nX-KDE-autostart-condition=example,General,AutoStart,true\n')
+    (folder/'missing.desktop').write_text(desktop.replace('Example', 'Missing') + 'TryExec=/nonexistent/startup-fixture\n')
+    (folder/'monet-managed.desktop').write_text(desktop.replace('Example', 'Desktop service'))
+    QMetaObject.invokeMethod(find('startupRefresh'), 'clicked')
+    wait(lambda: not view.property('busy'))
+    assert find('startupCounts').property('text') == '1 enabled · 2 disabled · 1 unavailable'
+    category = find('startupFilter')
+    category.setProperty('currentIndex', 2); QTest.qWait(50)
+    assert len(view.property('filtered').toVariant()) == 2
+    assert find('startupState-0').property('text') == 'Disabled'  # Conditions cannot hide a disabled state.
+    category.setProperty('currentIndex', 1); QTest.qWait(50)
+    assert [row['name'] for row in view.property('filtered').toVariant()] == ['Second']
+    category.setProperty('currentIndex', 3); QTest.qWait(50)
+    assert find('startupState-0').property('text') == 'Unavailable'
+    assert not find('startupToggle-0').isEnabled()
+    category.setProperty('currentIndex', 4); QTest.qWait(50)
+    assert find('startupState-0').property('text') == 'Managed'
+    assert not find('startupToggle-0').isVisible()
+    category.setProperty('currentIndex', 0); QTest.qWait(50)
+    if os.environ.get('MONET_DESKTOP_CAPTURE'):
+        dest = Path(os.environ['MONET_DESKTOP_CAPTURE']); dest.mkdir(parents=True, exist_ok=True)
+        assert window.grabWindow().save(str(dest / 'startup-wide.png'))
     # Narrow layout, search, failed reader and no polling while hidden.
     window.setWidth(380); QTest.qWait(80)
-    find('startupSearch').setProperty('text', 'missing'); QTest.qWait(30)
+    if os.environ.get('MONET_DESKTOP_CAPTURE'):
+        assert window.grabWindow().save(str(dest / 'startup-narrow.png'))
+    find('startupSearch').setProperty('text', 'no-such-startup-app'); QTest.qWait(30)
     assert 'No matching' in find('startupStatus').property('text')
     find('startupSearch').setProperty('text', '')
     view.setProperty('helper', '/nonexistent/monet-startup')

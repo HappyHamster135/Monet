@@ -14,6 +14,7 @@ import os
 import stat
 from pathlib import Path
 import shutil
+import time
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -180,6 +181,61 @@ def titles_plan():
     return files
 
 
+def reload_titles(scripting=None):
+    """Refresh an active title preview without trusting KWin's numeric IDs."""
+    tag = (PRIVATE / 'titles/current').read_text().strip()
+    if len(tag) != 16 or any(char not in '0123456789abcdef' for char in tag):
+        raise ValueError('Invalid installed title-preview revision')
+    source = PRIVATE / 'titles' / tag / 'contents/ui/main.qml'
+    if not source.is_file():
+        raise ValueError('The installed title preview is incomplete')
+    if scripting is None:
+        import dbus
+        scripting = dbus.Interface(dbus.SessionBus().get_object('org.kde.KWin', '/Scripting'),
+                                   'org.kde.kwin.Scripting')
+    # Preserve a deliberately inactive script and every titlebar preference.
+    if not scripting.isScriptLoaded('monet-titles'):
+        return dict(reloaded=False, reason='The title script is not active')
+    if not scripting.unloadScript('monet-titles'):
+        raise RuntimeError('KWin could not unload the previous title script')
+    deadline = time.monotonic() + 3
+    while scripting.isScriptLoaded('monet-titles'):
+        if time.monotonic() >= deadline:
+            raise RuntimeError('KWin did not finish unloading the title script')
+        time.sleep(.02)
+    ident = scripting.loadDeclarativeScript(str(source), 'monet-titles', signature='ss')
+    # KWin assigns IDs from the current script count. After removal, that ID
+    # can collide with another script's D-Bus object. Its per-ID run() can then
+    # succeed without running our script. The manager starts the actual objects.
+    scripting.start()
+    if ident < 0 or not scripting.isScriptLoaded('monet-titles'):
+        raise RuntimeError('KWin could not register the refreshed title script')
+    return dict(reloaded=True, source=str(source))
+
+
+def task_manager_plan(system_share=Path('/usr/share')):
+    """Install just the app/startup faces and their account-scoped startup helper."""
+    files = {}
+    for name in ('applications', 'performance', 'startup'):
+        package = Path('ksysguard/sensorfaces') / ('org.monet.' + name)
+        installed = system_share / package
+        if not (installed / 'metadata.json').is_file():
+            raise ValueError('Install Monet before applying a Task Manager preview')
+        # A face is resolved as a package; retain installed supporting assets.
+        for folder in (installed, ROOT / 'linux/share' / package):
+            for source in folder.rglob('*'):
+                if not source.is_file() or source.suffix in {'.qmlc', '.jsc', '.pyc'} or '__pycache__' in source.parts:
+                    continue
+                data = source.read_bytes()
+                if source.suffix in {'.qml', '.js'}:
+                    data = data.replace(b'@LIBEXECDIR@/monet-startup', str(HELPERS / 'monet-startup').encode())
+                    data = data.replace(b'@LIBEXECDIR@', b'/usr/libexec').replace(b'@BINDIR@', b'/usr/bin')
+                    data = data.replace(b'@DATADIR@', str(system_share).encode())
+                files[DATA / package / source.relative_to(folder)] = (data, 0o644)
+    files[HELPERS / 'monet-startup'] = ((ROOT / 'linux/libexec/monet-startup').read_bytes(), 0o755)
+    return files
+
+
 def panel_editor_preview_plan(bundle):
     import importlib.util
     source = ROOT / 'image/panel-editor/bundle.py'
@@ -323,29 +379,40 @@ def editor_plan(system_share=Path('/usr/share')):
     return files
 
 
-def settings_plan(system_share=Path('/usr/share')):
+def settings_plan(system_share=Path('/usr/share'), system_helpers=Path('/usr/libexec')):
     """Refresh only Settings and its user-scoped backend, with rollback receipts."""
     files = {}
     private = PRIVATE / 'settings-preview'
+    helpers = private / 'libexec'
     def put(path, data, mode=0o644):
         files[path] = (data, mode)
     for folder in ('widgets', 'games', 'window-buttons', 'settings', 'textures'):
         put(private / 'monet' / folder, system_share / 'monet' / folder)
-    for folder in ('settings-app', 'monet_runtime'):
+    for folder in ('settings-app', 'monet_runtime', 'monet_files'):
         for source in (ROOT / 'linux/share/monet' / folder).rglob('*'):
             if source.is_file() and source.suffix not in ('.pyc', '.qmlc', '.jsc'):
-                put(private / 'monet' / folder / source.relative_to(ROOT / 'linux/share/monet' / folder), source.read_bytes())
+                data = source.read_bytes()
+                if source.suffix in ('.qml', '.js'):
+                    data = data.replace(b'@LIBEXECDIR@/monet-quick', str(helpers / 'monet-quick').encode())
+                    data = data.replace(b'@DATADIR@', str(private).encode()).replace(b'@LIBEXECDIR@', str(system_helpers).encode()).replace(b'@BINDIR@', b'/usr/bin')
+                put(private / 'monet' / folder / source.relative_to(ROOT / 'linux/share/monet' / folder), data)
     # Other quick-helper resources continue to resolve to the installed OS.
     for source in (system_share / 'monet').iterdir():
         target = private / 'monet' / source.name
-        if source.suffix not in ('.qmlc', '.jsc', '.pyc') and source.name not in ('settings-app', 'monet_runtime', 'widgets', 'games', 'window-buttons', 'settings', 'textures'):
+        if source.suffix not in ('.qmlc', '.jsc', '.pyc') and source.name not in ('settings-app', 'monet_runtime', 'monet_files', 'widgets', 'games', 'window-buttons', 'settings', 'textures'):
             put(target, source)
     # These scripts are consumed by the matching Settings helper/controller.
     for name in ('panel-notch.js', 'panel-layout.js', 'panel-items.js', 'desktop-layouts.js'):
         put(private / 'monet' / name, (ROOT / 'linux/share/monet' / name).read_bytes())
-    helpers = private / 'libexec'
-    quick = render(ROOT / 'linux/libexec/monet-quick', private_data=True).replace(str(PRIVATE).encode(), str(private).encode())
-    quick = quick.replace(str(HELPERS / 'monet-quick').encode(), str(helpers / 'monet-quick').encode())
+    # Quick also imports a few sibling helpers by __file__. Keep those installed
+    # implementations available without requiring an unrelated desktop preview.
+    for source in system_helpers.glob('monet*'):
+        if source.is_file():
+            put(helpers / source.name, source)
+    quick = (ROOT / 'linux/libexec/monet-quick').read_bytes()
+    quick = quick.replace(b'@DATADIR@', str(private).encode()).replace(b'@LIBEXECDIR@', str(system_helpers).encode()).replace(b'@BINDIR@', b'/usr/bin')
+    for name in ('monet-quick', 'monet-settings'):
+        quick = quick.replace(('{LIBEXECDIR}/' + name).encode(), str(helpers / name).encode())
     put(helpers / 'monet-quick', quick, 0o755)
     launcher = (ROOT / 'linux/libexec/monet-settings').read_text().replace('@DATADIR@', str(private)).replace('@LIBEXECDIR@', '/usr/libexec')
     launcher = launcher.replace('_loader.exec_module(games)', '_loader.exec_module(games)\ngames.PROGRAMS["helper"] = ' + repr(str(helpers / 'monet-quick')))
@@ -835,6 +902,7 @@ if __name__ == '__main__':
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--apply', action='store_true')
     group.add_argument('--restore', type=Path)
+    group.add_argument('--reload-titles', action='store_true', help='Reload an installed, active title preview in the running desktop')
     parser.add_argument('--retire', action='store_true', help='Retire recorded account previews; combine with --apply to make changes')
     parser.add_argument('--launchers-only', action='store_true', help='With --retire: keep live desktop payloads until the next sign-in')
     parser.add_argument('--after-version', help='With --retire: defer until this Monet VERSION is running')
@@ -848,24 +916,29 @@ if __name__ == '__main__':
     parser.add_argument('--window-frames', action='store_true', help='Update Monet window shadows without changing the selected theme; may be combined with --notch')
     parser.add_argument('--window-placement', action='store_true', help='Update window geometry and restart checkpoints; KWin loads the script at the next sign-in')
     parser.add_argument('--titles', action='store_true', help='Update the dropdown window controls')
+    parser.add_argument('--task-manager', action='store_true', help='Update only Task Manager app/startup views and startup controls')
     parser.add_argument('--pointer-shortcuts-bundle', type=Path, help='Runtime-checked mouse shortcut preview bundle')
     parser.add_argument('--panel-editor-bundle', type=Path, help='Runtime-checked inline widget settings module; requires --editor')
     parser.add_argument('--monet-prefix', type=Path, help='Root-owned tested CLI preview; remembered for future previews')
     args = parser.parse_args()
+    if args.reload_titles and any(value for name, value in vars(args).items() if name != 'reload_titles'):
+        parser.error('--reload-titles runs separately from installation')
     if args.notification_bundle and not args.settings: parser.error('--notification-bundle requires --settings')
-    if args.settings and (args.restore or args.retire or args.notch or args.editor or args.titles or args.window_frames or args.window_placement or args.native_bundles or args.monet_prefix or args.panel_editor_bundle or args.pointer_shortcuts_bundle or args.task_manager_bundle or args.dock_bundle):
+    if args.settings and (args.restore or args.retire or args.notch or args.editor or args.titles or args.task_manager or args.window_frames or args.window_placement or args.native_bundles or args.monet_prefix or args.panel_editor_bundle or args.pointer_shortcuts_bundle or args.task_manager_bundle or args.dock_bundle):
         parser.error('--settings cannot be combined with another preview target')
     if args.panel_editor_bundle and not args.editor: parser.error('--panel-editor-bundle requires --editor')
     if args.retire and args.restore: parser.error('--retire cannot be combined with --restore')
     if args.launchers_only and not args.retire: parser.error('--launchers-only requires --retire')
     if args.after_version and not args.retire: parser.error('--after-version requires --retire')
-    if (args.notch or args.window_frames or args.editor or args.titles or args.pointer_shortcuts_bundle) and (args.retire or args.restore or args.task_manager_bundle or args.dock_bundle or args.native_bundles or args.monet_prefix):
-        parser.error('--notch, --editor and --window-frames cannot be combined with other preview targets or restoration')
-    if args.after_version and not running_monet_version(args.after_version):
+    if (args.notch or args.window_frames or args.editor or args.titles or args.task_manager or args.pointer_shortcuts_bundle) and (args.retire or args.restore or args.task_manager_bundle or args.dock_bundle or args.native_bundles or args.monet_prefix):
+        parser.error('Scoped desktop previews cannot be combined with native bundles or restoration')
+    if args.reload_titles:
+        print(json.dumps(reload_titles(), indent=2))
+    elif args.after_version and not running_monet_version(args.after_version):
         print(json.dumps({'deferred': True, 'version': args.after_version}))
     elif args.retire: retire(args.apply, args.launchers_only)
     elif args.restore: restore(args.restore)
-    elif args.notch or args.window_frames or args.window_placement or args.editor or args.titles or args.pointer_shortcuts_bundle:
+    elif args.notch or args.window_frames or args.window_placement or args.editor or args.titles or args.task_manager or args.pointer_shortcuts_bundle:
         files = notch_plan() if args.notch else {}
         if args.window_frames: files.update(window_frames_plan())
         if args.window_placement: files.update(window_placement_plan())
@@ -878,9 +951,10 @@ if __name__ == '__main__':
             files.update(panel_editor_preview_plan(bundle))
             files.update(editor_plan())
         if args.titles: files.update(titles_plan())
+        if args.task_manager: files.update(task_manager_plan())
         if args.pointer_shortcuts_bundle: files.update(pointer_preview_plan(args.pointer_shortcuts_bundle))
         if args.apply: apply(files)
-        else: print(json.dumps({'files': len(files), 'data': str(DATA), 'targets': [name for name, active in [('notch', args.notch), ('editor', args.editor), ('window-frames', args.window_frames), ('window-placement', args.window_placement), ('titles',args.titles), ('mouse-shortcuts',bool(args.pointer_shortcuts_bundle))] if active]}, indent=2))
+        else: print(json.dumps({'files': len(files), 'data': str(DATA), 'targets': [name for name, active in [('notch', args.notch), ('editor', args.editor), ('window-frames', args.window_frames), ('window-placement', args.window_placement), ('titles',args.titles), ('task-manager',args.task_manager), ('mouse-shortcuts',bool(args.pointer_shortcuts_bundle))] if active]}, indent=2))
     elif args.settings:
         files = settings_plan()
         if args.notification_bundle:

@@ -61,6 +61,47 @@ class Startup(unittest.TestCase):
         (self.user/'example.desktop').write_bytes(self.data+b'\n[Desktop Entry]\nTryExec=/nonexistent/monet-test-app\n')
         item, = self.s.listing()['items']; self.assertFalse(item['available'])
 
+    def test_hidden_menu_app_is_still_editable_in_startup(self):
+        path = self.system / 'example.desktop'
+        path.write_bytes(self.data + b'\n[Desktop Entry]\nNoDisplay=true\n')
+        item, = self.s.listing()['items']
+        self.assertFalse(item['managed']); self.assertFalse(item['menu_visible'])
+        off, = self.s.change('set', item['id'], item['token'], 'off')['items']
+        self.assertFalse(off['enabled'])
+        self.assertIn('NoDisplay=true', (self.user / 'example.desktop').read_text())
+        self.assertNotIn(b'Hidden=', path.read_bytes().split(b'[Other]')[0])
+
+    def test_minimal_hidden_override_is_not_corruption_or_an_enabled_fallback(self):
+        path = self.user / 'example.desktop'
+        path.write_text('[Desktop Entry]\nHidden=true\n')
+        self.assertEqual(self.s.listing(), dict(ok=True, items=[], unreadable=0))
+        with self.assertRaises(self.s.HiddenOverride):
+            self.s.change('set', path.name.encode().hex(), self.s.token(path.name, path.read_bytes()), 'on')
+        self.assertEqual(path.read_text(), '[Desktop Entry]\nHidden=true\n')
+        apps = self.s.DATA / 'applications'; apps.mkdir(parents=True)
+        (apps / path.name).write_bytes(self.data)
+        (apps / 'removed.desktop').write_text('[Desktop Entry]\nHidden=true\n')
+        self.assertEqual(self.s.listing(True), dict(ok=True, items=[], unreadable=0))
+        path.write_text('[Desktop Entry]\nHidden=false\n')
+        self.assertEqual(self.s.listing()['unreadable'], 1)
+
+    def test_identified_desktop_components_remain_protected_without_nodisplay(self):
+        for name in self.s.DESKTOP_COMPONENTS:
+            (self.system / name).write_bytes(self.data)
+        for item in self.s.listing()['items']:
+            if bytes.fromhex(item['id']).decode() == 'example.desktop': continue
+            self.assertTrue(item['managed'])
+            with self.assertRaises(ValueError): self.s.change('set', item['id'], item['token'], 'off')
+        self.assertFalse(list(self.user.iterdir()))
+
+    def test_hidden_menu_launcher_is_not_offered_or_added_as_a_new_app(self):
+        apps = self.s.DATA / 'applications'; apps.mkdir(parents=True)
+        path = apps / 'helper.desktop'; path.write_bytes(self.data + b'\n[Desktop Entry]\nNoDisplay=true\n')
+        self.assertEqual(self.s.listing(True)['items'], [])
+        item = self.s.entry(path.name, path)
+        with self.assertRaises(ValueError): self.s.change('add', item['id'], item['token'])
+        self.assertFalse(list(self.user.iterdir()))
+
     def test_add_an_installed_app_with_no_execution(self):
         apps = self.s.DATA/'applications'; apps.mkdir(parents=True)
         (apps/'second.desktop').write_bytes(self.data.replace(b'Example', b'Second'))

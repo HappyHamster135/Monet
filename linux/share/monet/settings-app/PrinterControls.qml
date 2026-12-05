@@ -13,6 +13,11 @@ ColumnLayout {
     property var scan: ({})
     property string scanner: ""
     property string dpi: "150"
+    property var scanOptions: ({})
+    property string scanSource: ""
+    property bool duplex: false
+    property string scanFormat: "png"
+    property string pageCount: "1"
     property string message: ""
     property string scanError: ""
     property string statusError: ""
@@ -27,6 +32,11 @@ ColumnLayout {
     readonly property bool scanning: scan.state === "running" || scan.state === "starting"
     spacing: 12
     Layout.fillWidth: true
+    function acceptScan(result) {
+        if (sheet.pollingActive && result.state !== scan.state && result.message && typeof devices.Accessible.announce === "function")
+            devices.Accessible.announce(result.message, Accessible.Polite)
+        if (JSON.stringify(scan) !== JSON.stringify(result)) scan = result
+    }
     function acceptStatus(result) {
         // Passive refresh must not replace unchanged rows or steal keyboard focus.
         if (Array.isArray(result.printers) && JSON.stringify(printers) !== JSON.stringify(result.printers)) printers = result.printers
@@ -56,7 +66,7 @@ ColumnLayout {
             if (ticket !== devices.revision) return
             const result = sheet.json(out, {}) || {}
             if (code === 0 && result.ok === true && typeof result.state === "string") {
-                devices.scan = result
+                devices.acceptScan(result)
                 devices.scanLoaded = true
                 devices.scanStatusError = ""
             } else devices.scanStatusError = (result.ok !== true && result.message) || i18n("Scan status is unavailable. Try Refresh.")
@@ -72,14 +82,14 @@ ColumnLayout {
             if (!devices || ticket !== devices.revision) return
             const result = sheet.json(out, {}) || {}
             devices.busy = false
-            const scanAction = action === "scan-status" || action === "scan-cancel" || action.startsWith("scan ")
+            const scanAction = action.startsWith("scan-") || action.startsWith("scan ")
             const ok = code === 0 && result.ok === true
             const error = ok ? "" : ((result.ok !== true && result.message) || i18n("The device service is unavailable. Try Refresh."))
             if (scanAction) devices.scanError = error
             else devices.message = ok ? (result.message || "") : error
             if (ok) {
                 devices.acceptStatus(result)
-                if (scanAction) { devices.scanLoaded = true; devices.scanStatusError = "" }
+                if (scanAction && typeof result.state === "string") { devices.scanLoaded = true; devices.scanStatusError = "" }
                 if (callback) callback(result)
             }
         })
@@ -92,7 +102,20 @@ ColumnLayout {
         })
     }
     function scanTo(path) {
-        request("scan " + sheet.hex(scanner) + " " + sheet.hex(path) + " " + dpi, result => devices.scan = result)
+        if (scanSource || scanFormat === "pdf")
+            request("scan-document " + sheet.hex(scanner) + " " + sheet.hex(path) + " " + dpi + " "
+                    + (scanSource ? sheet.hex(scanSource) : "default") + " " + (duplex ? "on" : "off") + " "
+                    + (scanFormat === "pdf" && scanOptions.feeder ? pageCount : "1"), result => devices.acceptScan(result))
+        else request("scan " + sheet.hex(scanner) + " " + sheet.hex(path) + " " + dpi, result => devices.acceptScan(result))
+    }
+    function readScanOptions(source) {
+        request("scan-options " + sheet.hex(scanner) + (source ? " " + sheet.hex(source) : ""), result => {
+            devices.scanOptions = result; devices.scanSource = result.source || ""; devices.duplex = false
+            if (!result.feeder) devices.pageCount = "1"
+        })
+    }
+    onScannerChanged: {
+        scanOptions = {}; scanSource = ""; duplex = false; pageCount = "1"
     }
     // Scanning uses SANE and remains available even when CUPS is offline.
     Component.onCompleted: refresh()
@@ -111,10 +134,10 @@ ColumnLayout {
     }
     FileDialog {
         id: scanFile
-        title: i18n("Save scanned page")
+        title: devices.scanFormat === "pdf" ? i18n("Save scanned document") : i18n("Save scanned page")
         fileMode: FileDialog.SaveFile
-        nameFilters: [i18n("PNG image (*.png)")]
-        defaultSuffix: "png"
+        nameFilters: devices.scanFormat === "pdf" ? [i18n("PDF document (*.pdf)")] : [i18n("PNG image (*.png)")]
+        defaultSuffix: devices.scanFormat
         onAccepted: devices.scanTo(decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")))
     }
     SettingsControls.Card {
@@ -203,7 +226,7 @@ ColumnLayout {
     SettingsControls.Caption { tone: devices.tone; text: i18n("Scanners") }
     SettingsControls.MaintenanceText {
         tone: devices.tone
-        text: i18n("Scan one page to a PNG image. Choose a scanner and resolution, then choose where to save. Existing files are never replaced.")
+        text: i18n("Save one page as PNG or PDF, or a chosen number of feeder pages as one PDF. Read the scanner's options to choose its source and supported duplex mode. Existing files are never replaced.")
     }
     SettingsControls.Pill {
         tone: devices.tone; text: i18n("Find scanners"); enabledPill: devices.scanLoaded && !devices.busy && !devices.scanning
@@ -225,10 +248,57 @@ ColumnLayout {
         }
     }
     Flow {
+        Layout.fillWidth: true; spacing: 8; visible: devices.scanner !== ""
+        SettingsControls.Pill {
+            tone: devices.tone; text: i18n("Read scanner options"); enabledPill: !devices.busy && !devices.scanning
+            onClicked: devices.readScanOptions("")
+        }
+        SettingsControls.Pill { tone: devices.tone; text: i18n("PNG image"); kind: devices.scanFormat === "png" ? "lily" : "plain"; enabledPill: !devices.busy && !devices.scanning; onClicked: devices.scanFormat = "png" }
+        SettingsControls.Pill { tone: devices.tone; text: i18n("PDF document"); kind: devices.scanFormat === "pdf" ? "lily" : "plain"; enabledPill: !devices.busy && !devices.scanning; onClicked: devices.scanFormat = "pdf" }
+    }
+    SettingsControls.Card {
+        tone: devices.tone; visible: (devices.scanOptions.sources || []).length > 0
+        Repeater {
+            model: devices.scanOptions.sources || []
+            SettingsControls.SettingRow {
+                id: sourceRow
+                required property var modelData
+                required property int index
+                tone: devices.tone; title: modelData.value; divider: index > 0
+                checkable: true; checked: devices.scanSource === modelData.value
+                tappable: !devices.busy && !devices.scanning
+                onTapped: devices.readScanOptions(modelData.value)
+                SettingsControls.Check { tone: devices.tone; active: sourceRow.checked }
+            }
+        }
+        SettingsControls.SettingRow {
+            tone: devices.tone; title: i18n("Scan both sides"); visible: devices.scanOptions.duplex === true
+            checkable: true; checked: devices.duplex; tappable: !devices.busy && !devices.scanning
+            onTapped: devices.duplex = !devices.duplex
+            SettingsControls.Check { tone: devices.tone; active: devices.duplex }
+        }
+    }
+    SettingsControls.MaintenanceText {
+        tone: devices.tone; visible: devices.scanOptions.feeder === true && devices.scanFormat === "pdf"
+        text: i18n("Enter 1–50 pages. Count each side for duplex scanning. Load that many pages before starting. If the feeder stops early, jams or is cancelled, no document is saved; reload the paper and try again. Pages stay in the order supplied by the scanner.")
+    }
+    SettingsControls.Field {
+        objectName: "scanPageCount"
+        tone: devices.tone; text: devices.pageCount; hint: i18n("Number of pages (1–50)")
+        visible: devices.scanOptions.feeder === true && devices.scanFormat === "pdf"
+        enabled: !devices.busy && !devices.scanning
+        onTextChanged: devices.pageCount = text
+    }
+    Flow {
         Layout.fillWidth: true;  spacing: 8; visible: devices.scanner !== ""
         SettingsControls.Pill { tone: devices.tone; text: i18n("150 dpi"); kind: devices.dpi === "150" ? "lily" : "plain"; enabledPill: !devices.scanning; onClicked: devices.dpi = "150" }
         SettingsControls.Pill { tone: devices.tone; text: i18n("300 dpi"); kind: devices.dpi === "300" ? "lily" : "plain"; enabledPill: !devices.scanning; onClicked: devices.dpi = "300" }
-        SettingsControls.Pill { tone: devices.tone; text: i18n("Scan and save…"); enabledPill: devices.scanLoaded && !devices.busy && !devices.scanning; onClicked: scanFile.open() }
+        SettingsControls.Pill {
+            tone: devices.tone; text: i18n("Scan and save…")
+            enabledPill: devices.scanLoaded && !devices.busy && !devices.scanning
+                && (devices.scanFormat !== "pdf" || !devices.scanOptions.feeder || (/^[1-9][0-9]?$/.test(devices.pageCount) && Number(devices.pageCount) <= 50))
+            onClicked: scanFile.open()
+        }
     }
     SettingsControls.MaintenanceText {
         tone: devices.tone; visible: devices.scanStatusError !== "" || (!devices.scanLoaded && devices.scanReading)
@@ -238,6 +308,6 @@ ColumnLayout {
     SettingsControls.Pill {
         objectName: "scanCancel"
         tone: devices.tone; text: i18n("Cancel scan"); visible: devices.scanning; enabledPill: !devices.busy
-        onClicked: devices.request("scan-cancel", result => devices.scan = result)
+        onClicked: devices.request("scan-cancel", result => devices.acceptScan(result))
     }
 }

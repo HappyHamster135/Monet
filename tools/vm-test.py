@@ -18,15 +18,15 @@ desktop, the app menu, Files and Settings, then locks the screen, wakes it
 and unlocks it with the password (which says whether Monet's lock screen
 really lets people back in).
 Screenshots go to SCREENS/ (NN-name.png); the exit code says how far the
-install got: 0 Monet started; 4 the install didn't finish; 5 no blue screen;
+install got: 0 Monet started and the desktop tour completed; 4 the install didn't finish; 5 no blue screen;
 6 neither the fallback nor the stick brought the blue screen back (Monet was
-installed; Setup still ships); 8 Monet didn't start after the blue screen.
+installed, but unqualified); 8 Monet didn't start after the blue screen.
 Exit 9 means the host did not have enough disk or memory headroom. The runner
 keeps the disposable disk in /var/tmp and removes it when QEMU stops. With
 --keep-disk it leaves the disk alongside the VM logs for inspection.
 Screenshots and logs stay. The look around prints what it saw.
-desktop-tour.json separately records verified app windows and incomplete checks;
-the install exit code does not qualify the optional desktop tour.
+desktop-tour.json records verified app windows and incomplete checks;
+exit 10 means the required desktop tour failed or did not finish.
 """
 
 import argparse
@@ -90,6 +90,17 @@ def require_focus(vm, resources, seconds=15):
         if time.monotonic() >= end:
             raise RuntimeError('Expected ' + '/'.join(sorted(resources)) + ' in front; observed '
                                + (current.get('resource') or 'no verified app window'))
+        time.sleep(.5)
+
+
+def require_lock(vm, locked, since, seconds=15):
+    end = time.monotonic() + seconds
+    while True:
+        readings = re.findall(r'MONET_VM_LOCKED (true|false|unknown)\b', vm.serial()[since:])
+        if readings and readings[-1] == ('true' if locked else 'false'):
+            return
+        if time.monotonic() >= end:
+            raise RuntimeError('No verified screen-lock ' + ('activation' if locked else 'unlock'))
         time.sleep(.5)
 
 
@@ -383,6 +394,7 @@ def tour(vm, run):
     # Only the processor draws this PC's screen, so Monet starts without glass;
     # the look around is to show the glass, so turn it on, as Settings would.
     open_shortcut(vm, "ctrl-alt-t", TERMINAL_WINDOWS)
+    run.checked_shot("terminal", TERMINAL_WINDOWS)
     type_in(vm, TERMINAL_WINDOWS, "/usr/libexec/monet-quick pref glass on")
     vm.keys("ret")
     time.sleep(10)
@@ -397,7 +409,7 @@ def tour(vm, run):
     # Typing goes straight into the menu's search.
     type_in(vm, {"plasmashell", "org.kde.plasmashell"}, "te")
     time.sleep(4)
-    run.shot("app-menu-search")
+    run.checked_shot("app-menu", {"plasmashell", "org.kde.plasmashell"})
     vm.keys("esc")
     time.sleep(1)
     vm.keys("esc")
@@ -435,20 +447,26 @@ def tour(vm, run):
     run.checked_shot("settings", SETTINGS_WINDOWS)
     vm.keys("esc")
     time.sleep(3)
+    lock_mark = len(vm.serial())
     vm.keys("meta_l-l")
     time.sleep(8)
     settle(vm, 60)
+    require_lock(vm, True, lock_mark)
+    run.tour_checks['lock'] = dict(verified=True)
     run.shot("lock-screen")
     vm.keys("shift_r")
     time.sleep(3)
     awake = run.shot("lock-screen-awake")
+    require_lock(vm, True, lock_mark, seconds=0)
+    unlock_mark = len(vm.serial())
     vm.type(PASSWORD)
     vm.keys("ret")
     time.sleep(8)
     back = settle(vm, 60) or vm.screen()
     run.shot("unlocked")
-    # Unlocked looks like the desktop again; still locked looks like the lock screen.
-    return changed(back, desktop) < changed(back, awake)
+    require_lock(vm, False, unlock_mark)
+    run.tour_checks['unlock'] = dict(verified=True)
+    return True
 
 
 class Run:
@@ -467,10 +485,25 @@ class Run:
         return picture
 
     def tour_result(self, unlocked=False, error=None):
-        result = dict(complete=not error and unlocked and all(name in self.tour_checks for name in ('files', 'settings')),
+        required = ('terminal', 'app-menu', 'files', 'settings', 'lock', 'unlock')
+        result = dict(complete=not error and unlocked and all(self.tour_checks.get(name, {}).get('verified') is True for name in required),
                       unlocked=unlocked, apps=self.tour_checks, error=error)
         (self.out / 'desktop-tour.json').write_text(json.dumps(result, indent=2) + '\n')
         print('tour: ' + ('complete' if result['complete'] else 'INCOMPLETE; see desktop-tour.json'), flush=True)
+        return result['complete']
+
+    def desktop_tour(self):
+        """An installed desktop must also complete the everyday walkthrough."""
+        try:
+            unlocked = tour(self.vm, self)
+            complete = self.tour_result(unlocked=unlocked)
+            print("tour: the lock screen " + ("unlocked with the password" if unlocked else "did NOT unlock"), flush=True)
+            return 0 if complete else 10
+        except Exception as error:
+            self.tour_result(error=str(error))
+            print(f"tour: stopped ({error})", flush=True)
+            self.shot("tour-stopped")
+            return 10
 
     def shot(self, name):
         self.n += 1
@@ -605,15 +638,7 @@ class Run:
         print("monet: " + ("its journal says it started" if monet_started(vm.serial()[mark:])
                            else "its screen is up (no journal on the serial port)"), flush=True)
         run.shot("monet-starting")
-        try:
-            unlocked = tour(vm, run)
-            run.tour_result(unlocked=unlocked)
-            print("tour: the lock screen " + ("unlocked with the password" if unlocked else "did NOT unlock"), flush=True)
-        except Exception as e:  # the look around never fails the install test
-            run.tour_result(error=str(e))
-            print(f"tour: stopped ({e})", flush=True)
-            run.shot("tour-stopped")
-        return 0
+        return run.desktop_tour()
 
 
 def exercise(args, work, paths, runtime):

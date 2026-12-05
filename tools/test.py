@@ -58,11 +58,14 @@ def private_session():
     if not shutil.which("dbus-daemon"):
         raise RuntimeError("dbus-daemon is required to isolate tests from the desktop session")
     import select
-    with tempfile.TemporaryDirectory(prefix="monet-tests-") as folder:
+    # Keep nested fixture roots short enough for Unix sockets. Child apps also
+    # need their own temp directory: QLocalServer uses TMPDIR, not XDG_RUNTIME_DIR.
+    with tempfile.TemporaryDirectory(prefix="monet-tests-", dir="/tmp") as folder:
         root = Path(folder)
         paths = {key: str(root / leaf) for key, leaf in (
             ("HOME", "home"), ("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"),
-            ("XDG_STATE_HOME", "state"), ("XDG_CACHE_HOME", "cache"), ("XDG_RUNTIME_DIR", "runtime"))}
+            ("XDG_STATE_HOME", "state"), ("XDG_CACHE_HOME", "cache"), ("XDG_RUNTIME_DIR", "runtime"),
+            ("TMPDIR", "tmp"))}
         for path in [*paths.values(), str(root / "artifacts")]:
             Path(path).mkdir(mode=0o700)
         env = dict(os.environ, **paths, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
@@ -82,7 +85,7 @@ def private_session():
             env["MONET_PASSWORDS_PRIVATE_BUS"] = "1"
         else:
             env.pop("MONET_PASSWORDS_PRIVATE_BUS", None)
-        for key in ("DISPLAY", "WAYLAND_DISPLAY", "SESSION_MANAGER", "DBUS_SESSION_BUS_ADDRESS",
+        for key in ("DISPLAY", "WAYLAND_DISPLAY", "SESSION_MANAGER", "DBUS_SESSION_BUS_ADDRESS", "QT_STYLE_OVERRIDE",
                     "MONET_NOTIFICATION_TEST_BUS", "MONET_NATIVE_SYSTEMD_TESTS"):
             env.pop(key, None)
         # No system service directories: Qt must not activate a desktop wallet

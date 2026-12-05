@@ -72,6 +72,84 @@ class AppAccess(unittest.TestCase):
         self.assertEqual(self.window.property("page"), "sound")
         self.assertFalse(warnings, warnings)
 
+    def test_failed_helper_exit_cannot_confirm_permission_changes(self):
+        app = dict(id="org.monet.Fixture", name="Fixture", installation="user")
+        data = dict(app, ok=True, token="a" * 64, network=True, audio=True,
+                    folderGrants=[dict(path="xdg-music", mode="ro")])
+        self.helper.replies["app-permissions"] = json.dumps(dict(ok=True, apps=[app]))
+        select_settings_page(self.window, "privacy")
+        page = self.window.findChild(QObject, "appPermissions")
+        self.wait_for(lambda: not page.property("busy"))
+        self.helper.replies["app-permissions"] = json.dumps(data)
+        page.select(app)
+        self.wait_for(lambda: not page.property("busy"))
+        self.helper.held_commands.add("app-permissions")
+        for kind, args in [("network", "off"), ("audio", "off"), ("folder", "xdg-music".encode().hex() + " off")]:
+            page.change(kind, args)
+            changed = dict(data, network=False, audio=False, folderGrants=[], restartRequired=True)
+            self.helper.done.emit(self.helper.pending_commands.pop(), json.dumps(changed), 1, "Interrupted")
+            self.wait_for(lambda: not page.property("busy"))
+            self.assertTrue(self.window.findChild(QObject, "appNetworkPermission").property("checked"))
+            self.assertTrue(self.window.findChild(QObject, "appAudioPermission").property("checked"))
+            self.assertIn("could not be confirmed", page.property("message"))
+        page.select(app)
+        self.helper.done.emit(self.helper.pending_commands.pop(), json.dumps(data), 1, "Interrupted")
+        self.wait_for(lambda: not page.property("busy"))
+        self.assertIn("could not be read", page.property("message"))
+        self.assertFalse(self.window.findChild(QObject, "appNetworkPermission").property("tappable"))
+
+    def test_failed_or_malformed_inventory_can_be_refreshed(self):
+        warnings = []
+        self.engine.warnings.connect(lambda errors: warnings.extend(str(e) for e in errors))
+        self.helper.held_commands.add("app-permissions")
+        select_settings_page(self.window, "privacy")
+        page = self.window.findChild(QObject, "appPermissions")
+        for index, (payload, code) in enumerate([('{"ok":true,"apps":[]}', 1), ('{"ok":true}', 0),
+                                                ('{"ok":true,"apps":null}', 0), ('null', 0)]):
+            if index: page.refresh()
+            self.helper.done.emit(self.helper.pending_commands.pop(), payload, code, "")
+            self.wait_for(lambda: not page.property("busy"))
+            self.assertIn("could not be read", page.property("message"))
+        page.refresh()
+        self.helper.done.emit(self.helper.pending_commands.pop(), '{"ok":true,"apps":[]}', 0, "")
+        self.wait_for(lambda: not page.property("busy"))
+        self.assertIn("No Flatpak apps", page.property("message"))
+        self.assertFalse(warnings, warnings)
+
+    def test_folder_change_and_combined_audio_control_are_keyboard_accessible(self):
+        app = dict(id="org.monet.Fixture", name="Fixture", installation="user")
+        data = dict(app, ok=True, token="a" * 64, network=True, audio=True,
+                    filesystems=["xdg-music:ro"], folderGrants=[dict(path="xdg-music", mode="ro")])
+        self.helper.replies["app-permissions"] = json.dumps(dict(ok=True, apps=[app]))
+        warnings = []
+        self.engine.warnings.connect(lambda errors: warnings.extend(str(e) for e in errors))
+        select_settings_page(self.window, "privacy")
+        page = self.window.findChild(QObject, "appPermissions")
+        self.wait_for(lambda: not page.property("busy"))
+        self.helper.replies["app-permissions"] = json.dumps(data)
+        page.select(app)
+        self.wait_for(lambda: not page.property("busy"))
+        self.helper.held_commands.add("app-permissions")
+        row = self.window.findChild(QObject, "appAudioPermission")
+        row.forceActiveFocus()
+        QTest.keyClick(self.window, Qt.Key_Space)
+        self.assertEqual(self.helper.commands[-1][-2:], ["a" * 64, "off"])
+        self.assertEqual(self.helper.commands[-1][2], "audio")
+        self.assertTrue(row.property("checked"))
+        self.helper.done.emit(self.helper.pending_commands.pop(), json.dumps(dict(data, audio=False)), 0, "")
+        self.wait_for(lambda: not page.property("busy"))
+        self.assertFalse(row.property("checked"))
+        page.change("folder", "xdg-music".encode().hex() + " off")
+        self.assertEqual(self.helper.commands[-1], ["helper", "app-permissions", "folder", app["id"], "user", "a" * 64, "xdg-music".encode().hex(), "off"])
+        self.helper.done.emit(self.helper.pending_commands.pop(), '{"ok":false,"problem":"unconfirmed"}', 0, "")
+        self.wait_for(lambda: not page.property("busy"))
+        self.assertIn("could not be confirmed", page.property("message"))
+        for width in (680, 1200):
+            self.window.setWidth(width)
+            QTest.qWait(50)
+            self.assertLessEqual(page.width(), page.parentItem().width() + 1)
+        self.assertFalse(warnings, warnings)
+
     def test_long_app_list_stays_bounded_and_keyboard_reaches_last_app(self):
         warnings = []
         self.engine.warnings.connect(lambda errors: warnings.extend(str(e) for e in errors))

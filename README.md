@@ -91,8 +91,14 @@ development packages (`qt6-base-dev` on Debian/Ubuntu, `qt6-qtbase-devel` on Fed
 the installed OS does not need these development packages. For a source install,
 run `bash tools/build-settings-style.sh linux/lib/monet/qt` before `linux/install.sh`.
 
-Pushing a new version number in `VERSION` builds everything (the apps, the
+Pushing a new version number in `VERSION` to the default branch builds everything (the apps, the
 Monet OS image, and the installer ISO) and publishes a release.
+Image jobs first upload signed candidates. Both installers and the required
+installed-desktop VM walkthrough must pass before publication. The release job
+requires all five downloads, verifies both image signatures, publishes the
+release from a completed draft, and then advances the update channel. Failed
+uploads remain in the draft for retry. Weekly base rebuilds pass the
+same installer and VM checks before moving `latest`.
 Released image version tags stay fixed; scheduled base updates move only
 `latest`. Installers use their versioned images. A locally qualified release
 can instead publish its exact verified artifacts before advancing the default
@@ -105,6 +111,13 @@ signed images under their own tag (`0.9.8-7-beta.1`, then `beta`), never
 with the same downloads. Each push makes the next beta. When that same source
 reaches the default branch, its release ships the beta's tested images instead
 of building them again.
+
+To prepare without publishing, run **Build** manually on the candidate branch
+with `prepare_beta` enabled. It reserves a beta number, runs the same checks,
+builds the signed images and installers, and uploads all five downloads plus
+checksums to a **draft** release. Its `prepared-beta` artifact records the source
+commit and both image digests. Neither `beta` nor `latest` moves. Keep this draft
+and its qualification receipts together when reviewing the final publication.
 
 ## Principles
 

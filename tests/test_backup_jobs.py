@@ -112,6 +112,18 @@ class ExternalCopies(unittest.TestCase):
         self.assertEqual(state['error'], '')
         self.assertFalse(self.old.exists())
 
+    def test_backup_inventory_retains_app_source_branch_and_architecture(self):
+        def run(*args, **kwargs):
+            if args[:2] == ('flatpak', 'list'):
+                return 'org.monet.Test\tTest App\tsystem\tflathub\tbeta\tx86_64\n'
+            return None
+        with patch.object(self.q, 'run', side_effect=run):
+            self.assertTrue(self.copy_result(0))
+        path = self.home / '.local/share/monet/backup-apps.json'
+        self.assertEqual(json.loads(path.read_text()), dict(format=2, apps=[dict(id='org.monet.Test', name='Test App',
+            installation='system', origin='flathub', branch='beta', arch='x86_64')]))
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
     def test_launch_failure_keeps_previous_success(self):
         with patch.object(self.q.subprocess, 'Popen', side_effect=FileNotFoundError('fixture')):
             self.assertFalse(self.q.backup_run())

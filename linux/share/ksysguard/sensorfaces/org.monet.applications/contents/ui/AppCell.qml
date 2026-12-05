@@ -30,7 +30,10 @@ Table.FirstCellDelegate {
     }
     readonly property string appIcon: { cell.name; return attribute("iconName", Qt.DisplayRole) }
     readonly property string menuId: { cell.name; return attribute("menuId", Process.ProcessDataModel.Value) }
-    readonly property var windows: Names.windowsOf(pids, Performance.MonitorWindows.windows)
+    readonly property var windows: Names.windowsOf(pids, Performance.MonitorWindows.windows).filter(window =>
+        !window.appName || !window.appId || Names.webAppId(window.appId)
+        || Names.same(window.appId, names ? names.key(name, menuId) : menuId || name)
+        || Names.same(window.appName, name))
     // Until monet-quick names a row KDE couldn't, its own windows may.
     readonly property var windowName: Names.unresolved(name, menuId, appIcon) ? Names.windowName({"id": name, "name": name}, windows) : null
     readonly property string shownName: windowName ? windowName.name : name
@@ -62,6 +65,7 @@ Table.FirstCellDelegate {
                 id: title
                 Layout.fillWidth: true
                 text: cell.shownName
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -81,6 +85,7 @@ Table.FirstCellDelegate {
                     id: subtitle
                     Layout.fillWidth: true
                     text: cell.detail
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     maximumLineCount: 1
                     font: Kirigami.Theme.smallFont

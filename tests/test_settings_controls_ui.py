@@ -8,7 +8,7 @@ from tests.settings_support import select_settings_page, visual_item
 
 if feedback.QT:
     from PySide6.QtCore import QObject, Qt
-    from PySide6.QtGui import QWindow
+    from PySide6.QtGui import QAccessible, QWindow
     from PySide6.QtQml import QQmlEngine, QQmlExpression
     from PySide6.QtTest import QTest
     from shiboken6 import isValid
@@ -176,6 +176,40 @@ class SettingsControls(unittest.TestCase):
         self.assertIn('Authentication', page.property('message'))
         self.layouts(page, 'vpn')
 
+    def test_restore_apps_require_selection_and_retry_survives_reopening(self):
+        page = self.load('guided-restore', 'backups', 'guidedRestore', dict(ok=True, state='idle'))
+        app = dict(key='0', id='org.monet.Test', name='Test App', available=True, origin='flathub',
+                   branch='stable', arch='x86_64', legacy=False, reason='',
+                   remote=dict(scope='user', url='https://dl.flathub.org/repo/'))
+        self.helper.replies['guided-restore'] = json.dumps(dict(ok=True, token='b'*32, source='/saved',
+            totals=dict(apps=dict(files=1)), apps=[app]))
+        page.review('/saved')
+        self.wait_for(lambda: not page.property('busy'))
+        button = visual_item(self.window, 'restoreAppsStart')
+        self.assertFalse(button.property('enabledPill'))
+        row = visual_item(self.window, 'restoreApp_0')
+        row.forceActiveFocus(); QTest.keyClick(self.window, Qt.Key_Space)
+        self.assertTrue(button.property('enabledPill'))
+        self.helper.held_commands.add('guided-restore')
+        button.forceActiveFocus(); QTest.keyClick(self.window, Qt.Key_Space)
+        self.assertEqual(self.helper.commands[-1][2:], ['apps-start', 'b'*32, '0'])
+        status = dict(ok=True, operation='apps', id='job1', state='partial', completed=0, total=1,
+                      apps=[dict(app, state='failed', message='Network unavailable', percent=10)],
+                      message='Some apps could not be installed.')
+        self.answer(self.helper.pending_commands.pop(), status)
+        self.helper.held_commands.clear()
+        self.helper.replies['guided-restore'] = json.dumps(status)
+        select_settings_page(self.window, 'look')
+        page = self.load('guided-restore', 'backups', 'guidedRestore', status)
+        retry = visual_item(self.window, 'restoreAppsRetry')
+        self.assertTrue(retry.property('visible'))
+        self.assertIn('Network unavailable', visual_item(self.window, 'restoreAppResults').property('text'))
+        QTest.qWait(80)
+        retry.forceActiveFocus(); QTest.keyClick(self.window, Qt.Key_Space)
+        self.assertIn(['helper', 'guided-restore', 'apps-retry', 'job1'], self.helper.commands)
+        self.wait_for(lambda: not page.property('busy'))
+        self.layouts(page, 'restore-apps')
+
     def test_printer_setup_queue_scanner_and_async_failure(self):
         page = self.load('printer-controls', 'printers', 'printerControls', dict(ok=True,
             state='idle',
@@ -204,6 +238,86 @@ class SettingsControls(unittest.TestCase):
         self.helper.done.emit(self.helper.pending_commands.pop(), '{"ok":true,"state":"done","message":"Scan saved"}', 0, '')
         self.wait_for(lambda: not page.property('busy'))
         self.layouts(page, 'printers')
+
+    def test_scanner_sources_duplex_and_pdf_page_count_follow_device_reply(self):
+        page = self.load('printer-controls', 'printers', 'printerControls', dict(ok=True, state='idle', printers=[], jobs=[]))
+        page.setProperty('scanner', 'test:0')
+        options = dict(ok=True, source='ADF Duplex', feeder=True, duplex=False,
+                       sources=[dict(value='Flatbed', feeder=False), dict(value='ADF Duplex', feeder=True)])
+        self.helper.replies['printer-controls'] = json.dumps(options)
+        page.readScanOptions('')
+        self.wait_for(lambda: not page.property('busy'))
+        self.assertEqual(page.property('scanSource'), 'ADF Duplex')
+        self.assertFalse(page.property('duplex'))
+        self.control('PDF document').forceActiveFocus(); QTest.keyClick(self.window, Qt.Key_Space)
+        field = visual_item(self.window, 'scanPageCount')
+        self.assertTrue(field.property('visible'))
+        field.setProperty('text', '51')
+        self.assertFalse(self.control('Scan and save…').property('enabledPill'))
+        field.setProperty('text', '4')
+        self.assertTrue(self.control('Scan and save…').property('enabledPill'))
+        self.helper.held_commands.add('printer-controls')
+        page.scanTo('/tmp/document.pdf')
+        self.assertEqual(self.helper.commands[-1][2:], ['scan-document', 'test:0'.encode().hex(), '/tmp/document.pdf'.encode().hex(),
+                                                      '150', 'ADF Duplex'.encode().hex(), 'off', '4'])
+        self.answer(self.helper.pending_commands.pop(), dict(ok=False, message='The feeder stopped. No document was saved.'))
+        self.assertIn('No document', page.property('scanError'))
+        field.focusInput()
+        self.layouts(page, 'scanner-pdf')
+
+    def test_new_restore_and_scanner_controls_have_accessible_names_at_large_text(self):
+        def enlarge(page):
+            # Kirigami's cached system font does not follow QGuiApplication's
+            # font in the generic/offscreen platform. Enlarge rendered text
+            # directly and assert actual pixel sizes, rather than a no-op font
+            # request that would falsely qualify the layout.
+            expression = QQmlExpression(QQmlEngine.contextForObject(page), page, '''
+                (function() {
+                    const pending = [this]; let count = 0;
+                    while (pending.length) {
+                        const item = pending.pop();
+                        if (item.font !== undefined && item.text !== undefined && item.font.pixelSize > 0) {
+                            const before = item.font.pixelSize;
+                            item.font.pixelSize = Math.round(before * 1.5);
+                            if (item.font.pixelSize <= before) throw new Error("Text size did not change");
+                            count++;
+                        }
+                        for (const child of item.children || []) pending.push(child);
+                    }
+                    return count;
+                }).call(this)
+            ''')
+            count, _ = expression.evaluate()
+            self.assertFalse(expression.hasError(), expression.error().toString())
+            self.assertGreater(count, 5)
+            QTest.qWait(80)
+        page = self.load('guided-restore', 'backups', 'guidedRestore', dict(ok=True, state='idle'))
+        entry = dict(key='0', id='org.monet.Test', name='A very long saved application name', available=True,
+                     origin='flathub', branch='stable', arch='x86_64', legacy=False, reason='',
+                     remote=dict(scope='user', url='https://dl.flathub.org/repo/'))
+        self.helper.replies['guided-restore'] = json.dumps(dict(ok=True, token='c'*32, source='/saved', apps=[entry], totals={}))
+        page.review('/saved'); self.wait_for(lambda: not page.property('busy'))
+        enlarge(page)
+        row = visual_item(self.window, 'restoreApp_0')
+        face = QAccessible.queryAccessibleInterface(row)
+        self.assertIsNotNone(face)
+        self.assertEqual(face.text(QAccessible.Name), entry['name'])
+        self.assertTrue(face.state().checkable)
+        row.forceActiveFocus(); QTest.keyClick(self.window, Qt.Key_Space)
+        self.assertTrue(face.state().checked)
+        self.layouts(page, 'restore-apps-large-text')
+        page = self.load('printer-controls', 'printers', 'printerControls', dict(ok=True, state='idle', printers=[], jobs=[]))
+        page.setProperty('scanner', 'test:0')
+        self.helper.replies['printer-controls'] = json.dumps(dict(ok=True, source='ADF', feeder=True, duplex=True,
+            sources=[dict(value='ADF', feeder=True)]))
+        page.readScanOptions(''); self.wait_for(lambda: not page.property('busy'))
+        self.control('PDF document').forceActiveFocus(); QTest.keyClick(self.window, Qt.Key_Space)
+        enlarge(page)
+        field = visual_item(self.window, 'scanPageCount')
+        field.focusInput()
+        focused = self.window.activeFocusItem()
+        self.assertEqual(QAccessible.queryAccessibleInterface(focused).text(QAccessible.Name), 'Number of pages (1–50)')
+        self.layouts(page, 'scanner-pdf-large-text')
 
     def test_leaving_each_page_ignores_late_responses(self):
         warnings = []

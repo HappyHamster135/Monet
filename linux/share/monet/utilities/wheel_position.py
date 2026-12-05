@@ -46,7 +46,8 @@ class WheelPlacement(QObject):
         if reply.type() == QDBusMessage.ErrorMessage or not result or int(result[0]) < 0:
             self.finish()
             return
-        self.call(f"/Scripting/Script{int(result[0])}", "run")
+        # Numeric IDs are reused after unload, even if that D-Bus path is occupied.
+        self.call("/Scripting", "start")
 
     def finish(self):
         # If KWin is unavailable the chooser can still open at the compositor's default.

@@ -8,7 +8,7 @@ RUN dnf -y install python3 python3-pyside6 python3-gobject python3-dbus python3-
     kf6-kirigami kf6-kconfig plasma-integration kvantum rsms-inter-fonts \
     pipewire pipewire-pulseaudio pipewire-utils pulseaudio-utils wireplumber python3-pulsectl \
     util-linux procps-ng ntfsprogs dosfstools wimlib-utils cryptsetup openssl \
-    diffutils findutils which git rsync dolphin baloo-widgets ark 7zip \
+    diffutils findutils which git rsync dolphin baloo-widgets ark 7zip poppler-utils \
     NetworkManager-openvpn cups cups-client cups-ipptool cups-printerapp wireguard-tools sane-backends sane-backends-drivers-scanners sane-airscan \
     hunspell-en-US hunspell-en-GB hunspell-en-CA hunspell-en-AU kf6-sonnet-hunspell \
     gstreamer1-plugins-good gstreamer1-plugins-bad-free \

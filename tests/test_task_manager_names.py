@@ -399,6 +399,34 @@ class Logic(unittest.TestCase):
         self.assertEqual(merged, {"services": {"appName": "Background Services"},
                                   "app1": {"appName": "R.E.P.O.", "iconName": "/i.jpg"}})
 
+    def test_open_app_coverage_includes_children_and_ignores_stale_rows(self):
+        rows = [dict(key='org.kde.konsole.desktop', name='Konsole', pids=[10, 20]),
+                dict(key='com.bambulab.BambuStudio.desktop', name='Bambu Studio', pids=[])]
+        terminal = dict(appId='org.kde.konsole', appName='Konsole', pid=10, title='Shell')
+        child = dict(appId='com.bambulab.BambuStudio', appName='Bambu Studio', pid=20, title='My plate', minimized=True)
+        orphan = dict(appId='', appName='Downloaded App', pid=50, title='Report')
+        self.assertEqual(self.call('missingWindows', [terminal, child, orphan], rows, ''), [child, orphan])
+        self.assertEqual(self.call('missingWindows', [terminal, child, orphan], rows, 'PLATE'), [child])
+        self.assertEqual(self.call('missingWindows', [terminal, child, orphan], rows, 'plate, report'), [child, orphan])
+        self.assertEqual(self.call('missingWindows', [child], rows, 'absent'), [])
+        rows[1]['pids'] = [20]
+        self.assertEqual(self.call('missingWindows', [child], rows, ''), [])
+        # A window-manager alias still matches the app's human-readable name.
+        child['appId'] = 'bambustudio'
+        self.assertEqual(self.call('missingWindows', [child], rows, ''), [])
+
+    def test_separate_instances_and_matching_names_do_not_hide_open_windows(self):
+        row = dict(key='org.example.Editor.desktop', name='Editor', pids=[10])
+        same = dict(appId='org.example.Editor', appName='Editor', pid=10, title='First')
+        extra = dict(same, pid=20, title='From terminal')
+        collision = dict(same, appId='org.other.Editor', pid=30, title='Other editor')
+        self.assertEqual(self.call('missingWindows', [same, extra, collision], [row], ''), [extra, collision])
+        self.assertTrue(self.call('representedWindow', dict(same, pid=0), row))
+        self.assertFalse(self.call('representedWindow', dict(collision, pid=0), row))
+        self.assertTrue(self.call('representedWindow', dict(same, appId='editor'), row))
+        web = dict(same, appId='chrome-cadlkienfkclaiaibeoongdcgmdikeeg-Default')
+        self.assertFalse(self.call('representedWindow', web, row))
+
     def test_windows_front_first(self):
         windows = [{"pid": 7, "title": "Back", "order": 1}, {"pid": 7, "title": "Hidden", "minimized": True, "order": 9},
                    {"pid": 7, "title": "Top", "order": 5}, {"pid": 8, "title": "Other app", "active": True},
@@ -613,20 +641,29 @@ QtObject {
 """,
     "org/kde/taskmanager/qmldir": "module org.kde.taskmanager\nTasksModel 1.0 TasksModel.qml\nAbstractTasksModel 1.0 AbstractTasksModel.qml\n"
                                   "singleton Windows 1.0 Windows.qml\n",
-    "org/kde/taskmanager/Windows.qml": "pragma Singleton\nimport QtQuick\nQtObject { property var list: [] }\n",
+    "org/kde/taskmanager/Windows.qml": "pragma Singleton\nimport QtQuick\nQtObject { property var list: []; property var actions: [] }\n",
     "org/kde/taskmanager/AbstractTasksModel.qml": "import QtQuick\nQtObject { enum AdditionalRoles { AppId = 257, AppName, "
-                                                  "IsWindow, IsActive, IsMinimized, AppPid, StackingOrder } }\n",
+                                                  "IsWindow, IsActive, IsMinimized, AppPid, StackingOrder, WinIdList } }\n",
     "org/kde/taskmanager/TasksModel.qml": """import QtQuick
 QtObject {
     id: tasks
     enum GroupMode { GroupDisabled, GroupApplications }
     property int groupMode
+    property bool filterByVirtualDesktop
+    property bool filterByCurrentVirtualDesktop
+    property bool filterByScreen
+    property bool filterByActivity
+    property bool filterMinimized
+    property bool filterHidden
     signal dataChanged(var topLeft, var bottomRight, var roles)
     signal rowsInserted()
     signal rowsRemoved()
     signal modelReset()
+    signal layoutChanged()
     function rowCount() { return Windows.list.length }
     function index(row, column) { return {row: row} }
+    function requestActivate(index) { Windows.actions = Windows.actions.concat([{action: "activate", ids: Windows.list[index.row].ids}]) }
+    function requestClose(index) { Windows.actions = Windows.actions.concat([{action: "close", ids: Windows.list[index.row].ids}]) }
     function data(index, role) {
         const w = Windows.list[index.row]
         switch (role) {
@@ -639,6 +676,7 @@ QtObject {
         case AbstractTasksModel.IsMinimized: return !!w.minimized
         case AbstractTasksModel.AppPid: return w.pid
         case AbstractTasksModel.StackingOrder: return w.order || 0
+        case AbstractTasksModel.WinIdList: return w.ids || []
         }
         return undefined
     }
@@ -670,6 +708,7 @@ import org.kde.ksysguard.process as Process
 import org.kde.ksysguard.sensors as Sensors
 import org.kde.taskmanager as TaskManager
 import "APPS" as Monet
+import "APPS/../../../org.monet.performance/contents/ui" as Performance
 
 Window {
     id: scene
@@ -680,6 +719,9 @@ Window {
     readonly property Item layout: content
     function setProcesses(list) { Process.Fake.processes = list }
     function setWindows(list) { TaskManager.Windows.list = list }
+    function windowActions() { return TaskManager.Windows.actions }
+    function windowAction(key, close) { return Performance.MonitorWindows.act(key, close) }
+    function filterWindows(text) { table.filterString = text }
     function setReadings(values) { Sensors.Readings.values = values }
     ColumnLayout {
         id: content
@@ -693,6 +735,7 @@ Window {
             property var sourceModel: appModel
             property var model: proxyModel
             property var selectedApplications: []
+            property string filterString: ""
             property var columnDisplay: ({usage: "lineScaled", vmPSS: "text"})
             property alias view: tree
             property alias delegate: tree.delegate
@@ -911,6 +954,45 @@ class Tables(unittest.TestCase):
         while not test() and time.monotonic() < deadline:
             QTest.qWait(20)
         return test()
+
+    def test_missing_apps_follow_windows_search_and_stable_window_actions(self):
+        native = dict(appId='steam', appName='Steam', pid=2001, title='Steam', ids=['native'])
+        child = dict(appId='com.bambulab.BambuStudio', appName='Bambu Studio', pid=5001,
+                     title='Print <draft>', ids=['child'], minimized=True)
+        orphan = dict(appId='', appName='Downloaded App', pid=777, title='Notes', ids=['orphan'])
+        self.call(self.scene, 'setWindows', [native, child, orphan])
+        panel = next(i for i in self.items() if i.objectName() == 'monetOpenWindows')
+        def shown():
+            return panel.property('windows').toVariant()
+        self.assertTrue(self.wait_for(lambda: len(shown()) == 2))
+        self.assertEqual([w['appName'] for w in shown()], ['Bambu Studio', 'Downloaded App'])
+        self.assertEqual(self.cells()['Konsole'].property('detail'), '')
+        if os.environ.get('MONET_DESKTOP_CAPTURE'):
+            dest = Path(os.environ['MONET_DESKTOP_CAPTURE']); dest.mkdir(parents=True, exist_ok=True)
+            QTest.qWait(50)
+            self.assertTrue(self.scene.grabWindow().save(str(dest / 'applications.png')))
+        button = next(i for i in self.items() if i.objectName() == 'switchOpenApplication'
+                      and i.parentItem().property('modelData')['appName'] == 'Bambu Studio')
+        button.forceActiveFocus(); QTest.keyClick(self.scene, Qt.Key_Space); QTest.qWait(20)
+        self.assertEqual(self.call(self.scene, 'windowActions').toVariant(), [dict(action='activate', ids=['child'])])
+        key = shown()[0]['key']
+        # A fresh model row order must not redirect an action to another app.
+        self.call(self.scene, 'setWindows', [orphan, native, child])
+        self.assertTrue(self.call(self.scene, 'windowAction', key, True))
+        self.assertEqual(self.call(self.scene, 'windowActions').toVariant()[-1], dict(action='close', ids=['child']))
+        self.call(self.scene, 'filterWindows', 'notes')
+        self.assertEqual([w['appName'] for w in shown()], ['Downloaded App'])
+        self.call(self.scene, 'filterWindows', '')
+        # A late cgroup row removes the supplemental duplicate.
+        self.model.beginResetModel()
+        self.model.rows.append(dict(id=child['appId'], menuId=child['appId'] + '.desktop', appName='Bambu Studio',
+                                   pids=[5001], iconName='', usage=0, vmPSS=0))
+        self.model.endResetModel()
+        self.assertTrue(self.wait_for(lambda: len(shown()) == 1))
+        self.call(self.scene, 'setWindows', [])
+        self.assertTrue(self.wait_for(lambda: not shown()))
+        self.assertFalse(panel.isVisible())
+        self.assertFalse(self.call(self.scene, 'windowAction', key, True))
 
     def test_the_first_cell_is_monets_and_the_rest_kdes(self):
         cells = self.cells()
