@@ -28,6 +28,8 @@ DATA_DIRS = [Path(p) for p in os.environ.get('XDG_DATA_DIRS', '/usr/local/share:
 # startup phase, rather than treating every hidden-menu app as infrastructure.
 DESKTOP_COMPONENTS = frozenset({
     'at-spi-dbus-bus.desktop', 'geoclue-demo-agent.desktop', 'orca-autostart.desktop',
+    'monet-session.desktop', 'monet-color-preview.desktop',
+    'monet-adaptive-glass-preview.desktop', 'monet-pointer-shortcuts-preview.desktop',
     'org.kde.foreground-booster.desktop', 'org.kde.plasma-fallback-session-restore.desktop',
     'spice-vdagent.desktop', 'vboxclient.desktop', 'xapp-sn-watcher.desktop',
 })
@@ -69,7 +71,7 @@ def entry(name, path):
     lang = (locale.getlocale()[0] or 'en_US').split('.')[0]
     title = info.get('Name[' + lang + ']', info.get('Name[' + lang.split('_')[0] + ']', info['Name']))
     managed = (name in DESKTOP_COMPONENTS
-               or name.startswith(('monet-', 'org.kde.plasmashell', 'plasma-', 'polkit-', 'org.gnome.SettingsDaemon.'))
+               or name.startswith(('org.kde.plasmashell', 'plasma-', 'polkit-', 'org.gnome.SettingsDaemon.'))
                or info.get('X-KDE-autostart-phase', '2') != '2')
     desktop = set(os.environ.get('XDG_CURRENT_DESKTOP', 'KDE').split(':'))
     allowed = (not info.get('OnlyShowIn') or bool(desktop.intersection(info['OnlyShowIn'].split(';'))))

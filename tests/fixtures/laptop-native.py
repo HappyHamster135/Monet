@@ -595,7 +595,11 @@ def startup():
     desktop = '[Desktop Entry]\nType=Application\nName=Example\nExec=/usr/bin/true\n'
     entry = folder/'example.desktop'; entry.write_text(desktop)
     apps = Path(os.environ['XDG_DATA_HOME'])/'applications'; apps.mkdir()
-    (apps/'second.desktop').write_text(desktop.replace('Example', 'Second'))
+    sys.path.insert(0, str(ROOT))
+    from tests.test_look import quick_helper
+    executable = CONFIG / 'Second'
+    executable.write_text('#!/bin/sh\nexit 0\n'); executable.chmod(0o755)
+    second = quick_helper().native_shortcut(executable, 'Second', apps=apps)
     app = QApplication([])
     engine = QQmlEngine(); words = Words(); engine.rootContext().setContextObject(words)
     source = CONFIG / 'StartupFixture.qml'
@@ -631,12 +635,12 @@ def startup():
     wait(lambda: not view.property('busy'))
     assert view.property('adding')
     QMetaObject.invokeMethod(find('startupToggle-0'), 'clicked')
-    wait(lambda: (folder/'second.desktop').exists() and not view.property('busy'))
+    wait(lambda: (folder/second.name).exists() and not view.property('busy'))
     assert not view.property('adding')
     (folder/'conditional.desktop').write_text(desktop.replace('Example', 'Conditional')
         + 'Hidden=true\nX-KDE-autostart-condition=example,General,AutoStart,true\n')
     (folder/'missing.desktop').write_text(desktop.replace('Example', 'Missing') + 'TryExec=/nonexistent/startup-fixture\n')
-    (folder/'monet-managed.desktop').write_text(desktop.replace('Example', 'Desktop service'))
+    (folder/'monet-session.desktop').write_text(desktop.replace('Example', 'Desktop service'))
     QMetaObject.invokeMethod(find('startupRefresh'), 'clicked')
     wait(lambda: not view.property('busy'))
     assert find('startupCounts').property('text') == '1 enabled · 2 disabled · 1 unavailable'

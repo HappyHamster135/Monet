@@ -55,6 +55,14 @@ stay protected. A minimal `Hidden=true` suppression entry is skipped without a
 false unreadable-entry warning or a fallback to the enabled system copy. Complete
 disabled app entries remain visible and can be re-enabled.
 
+Startup protection identifies Monet's session and preview components explicitly.
+Ordinary `monet-*` launchers, including the `monet-local-*` shortcuts created by
+Add an app/AppImage installation and programs installed through Run in Monet,
+remain available to add, enable and disable. Previously the broad prefix rule
+mistook those personal applications for protected desktop infrastructure. The
+regression check creates a real native shortcut, adds it to Startup and toggles
+it without executing the application; its icon and command are retained.
+
 Applications supplements KDE's cgroup resource table with compositor window
 records for apps without their own row. This covers terminal-launched programs
 and AppImages, including minimized windows, without inventing independent CPU or

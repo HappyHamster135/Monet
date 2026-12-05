@@ -111,6 +111,39 @@ class Startup(unittest.TestCase):
         self.assertTrue((self.user/'second.desktop').exists())
         self.assertEqual(self.s.listing(True)['items'], [])
 
+    def test_a_shortcut_created_by_add_an_app_can_be_added_and_toggled(self):
+        apps = self.s.DATA / 'applications'
+        executable = self.root / 'personal-app'
+        executable.write_text('#!/bin/sh\nexit 0\n'); executable.chmod(0o755)
+        quick = quick_helper()
+        with patch.object(quick.subprocess, 'Popen') as launch:
+            path = quick.native_shortcut(executable, 'Personal app', apps=apps)
+            self.assertTrue(path.name.startswith('monet-local-'))
+            item, = self.s.listing(True)['items']
+            self.assertFalse(item['managed'])
+            self.s.change('add', item['id'], item['token'])
+            for enabled in (False, True):
+                row = next(i for i in self.s.listing()['items'] if i['id'] == item['id'])
+                self.s.change('set', row['id'], row['token'], 'on' if enabled else 'off')
+                updated = next(i for i in self.s.listing()['items'] if i['id'] == item['id'])
+                self.assertEqual(updated['enabled'], enabled)
+                self.assertEqual(updated['icon'], item['icon'])
+            launch.assert_not_called()
+
+    def test_monets_ordinary_apps_are_not_session_components(self):
+        apps = self.s.DATA / 'applications'; apps.mkdir(parents=True)
+        for name in ('monet-settings.desktop', 'monet-program-example.desktop'):
+            with self.subTest(name=name):
+                path = apps / name; path.write_bytes(self.data)
+                item, = self.s.listing(True)['items']
+                self.assertFalse(item['managed'])
+                self.s.change('add', item['id'], item['token'])
+                self.assertTrue((self.user / name).is_file())
+        # A genuine early-session entry remains protected regardless of its ID.
+        path = self.system / 'monet-local-early.desktop'
+        path.write_bytes(self.data + b'\n[Desktop Entry]\nX-KDE-autostart-phase=1\n')
+        self.assertTrue(self.s.entry(path.name, path)['managed'])
+
     def test_symlink_entry_is_replaced_without_editing_its_target(self):
         source = self.root/'launcher'; source.write_bytes(self.data)
         (self.user/'example.desktop').symlink_to(source)
