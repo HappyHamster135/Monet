@@ -15,7 +15,7 @@ msgstr ""
 msgid "Apps"
 msgstr "App"
 
-#: image/dock/MonetTaskOverflow.qml:95 linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:107 linux/share/monet/settings-app/AppPermissions.qml:95
+#: image/dock/MonetTaskOverflow.qml:95 linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:137 linux/share/monet/settings-app/AppPermissions.qml:111
 msgid "Find an app…"
 msgstr ""
 
@@ -96,44 +96,65 @@ msgstr "Annulla"
 msgid "Allow"
 msgstr "Consenti"
 
-#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/AppCell.qml:39
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/AppCell.qml:42
 msgid "%2 and 1 more"
 msgid_plural "%2 and %1 more"
 msgstr[0] "%2 e 1 altra"
 msgstr[1] "%2 e altre %1"
 
-#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:111
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:116
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
 
-#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:112
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:117
 msgid "Other processes from you"
 msgstr "Altri tuoi processi"
 
-#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:113
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:118
 msgid "Yours, outside your apps"
 msgstr "Tuoi, fuori dalle tue app"
 
-#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:125 linux/share/ksysguard/sensorfaces/org.monet.performance/contents/ui/DeviceDetails.qml:64 linux/share/ksysguard/sensorfaces/org.monet.system/contents/ui/SystemDetails.qml:69
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:130 linux/share/ksysguard/sensorfaces/org.monet.performance/contents/ui/DeviceDetails.qml:64 linux/share/ksysguard/sensorfaces/org.monet.system/contents/ui/SystemDetails.qml:69
 #: linux/share/monet/games/Apps.qml:194 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:245 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:269
 #: linux/share/plasma/plasmoids/org.monet.system/contents/ui/ReadingStrip.qml:25 linux/share/plasma/plasmoids/org.monet.system/contents/ui/main.qml:51 linux/share/monet/utilities/actions.py:130
 #: linux/share/monet/utilities/actions.py:244 linux/share/monet/utilities/actions.py:262
 msgid "System"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:126
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/Apps.qml:131
 msgid "Services and the kernel"
 msgstr "Servizi e kernel"
 
-#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/PinnedRow.qml:152
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/OpenWindows.qml:58
+msgid "Other open apps"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/OpenWindows.qml:88 linux/share/plasma/plasmoids/org.monet.menu/contents/ui/main.qml:1026 linux/libexec/monet-quick:9911
+#: linux/libexec/monet-files-tools:861
+msgid "Application"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/OpenWindows.qml:93
+msgid "Minimized"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/OpenWindows.qml:100
+msgid "Switch to"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/OpenWindows.qml:108
+msgid "Close window"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/PinnedRow.qml:153
 msgid "Hide what's in %1"
 msgstr "Nascondi il contenuto di %1"
 
-#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/PinnedRow.qml:152
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/PinnedRow.qml:153
 msgid "Show what's in %1"
 msgstr "Mostra il contenuto di %1"
 
-#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/PinnedRow.qml:188
+#: linux/share/ksysguard/sensorfaces/org.monet.applications/contents/ui/PinnedRow.qml:189
 msgid "Nothing busy right now."
 msgstr "Niente di impegnativo al momento."
 
@@ -533,31 +554,65 @@ msgstr ""
 msgid "Live · updates every second"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:58
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:70
 msgid ""
 "Saved. This takes effect next time you sign in. Running apps stay open."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:62
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:74
 msgid "Some startup entries could not be read. They have been left unchanged."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:64
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:76
 msgid ""
 "Startup apps could not be read or saved. An app may have changed its entry. Refresh and try again."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:88
-msgid "Startup"
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:100
+msgid "Startup apps"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:94
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:107
+msgid "%1 enabled · %2 disabled · %3 unavailable"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:117
+msgid "All startup apps"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:117 linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:216
+msgid "Enabled"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:117 linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:215
+msgid "Disabled"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:118 linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:216 linux/share/monet/settings-app/SettingsWifi.qml:70
+#: linux/share/plasma/plasmoids/org.monet.battery/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.battery/contents/ui/main.qml:757 linux/share/plasma/plasmoids/org.monet.bluetooth/contents/ui/main.qml:735
+#: linux/share/plasma/plasmoids/org.monet.bluetooth/contents/ui/main.qml:757 linux/share/plasma/plasmoids/org.monet.brightness/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.brightness/contents/ui/main.qml:757
+#: linux/share/plasma/plasmoids/org.monet.nightlight/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.nightlight/contents/ui/main.qml:757 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandMixer.qml:165
+#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandPages.qml:101 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandSystem.qml:62 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/main.qml:735
+#: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/main.qml:757 linux/share/plasma/plasmoids/org.monet.quiet/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.quiet/contents/ui/main.qml:757
+#: linux/share/plasma/plasmoids/org.monet.wifi/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.wifi/contents/ui/main.qml:757 linux/share/monet/utilities/monitor_page.py:176
+msgid "Unavailable"
+msgstr "Non disponibile"
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:118
+msgid "Desktop components"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:119
+msgid "Show startup entries"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:124
 msgid ""
-"Choose which apps open when you sign in. Restoring an earlier session is separate; switching an app off here does not close it or change its saved work."
+"Choose which apps open when you sign in. Disabling an entry leaves running apps open. Session restore is managed separately."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:98 linux/share/monet/settings-app/AppPermissions.qml:99 linux/share/monet/settings-app/MonetSettings.qml:2957
-#: linux/share/monet/settings-app/OutputOrder.qml:162 linux/share/monet/settings-app/PrinterControls.qml:154 linux/share/monet/settings-app/SettingsPasswords.qml:141
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:128 linux/share/monet/settings-app/AppPermissions.qml:115 linux/share/monet/settings-app/MonetSettings.qml:2957
+#: linux/share/monet/settings-app/OutputOrder.qml:162 linux/share/monet/settings-app/PrinterControls.qml:177 linux/share/monet/settings-app/SettingsPasswords.qml:141
 #: linux/share/monet/settings-app/SettingsRecovery.qml:93 linux/share/monet/settings-app/SettingsStorage.qml:83 linux/share/monet/settings-app/SettingsUpdates.qml:166
 #: linux/share/monet/settings-app/SettingsUpdates.qml:206 linux/share/monet/settings-app/SettingsUpdates.qml:310 linux/share/monet/settings-app/SettingsUpdates.qml:433
 #: linux/share/monet/settings-app/StorageDetails.qml:40 linux/share/monet/settings-app/VpnControls.qml:99 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AgentDetail.qml:75
@@ -569,15 +624,15 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:100
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:130
 msgid "Back to startup apps"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:100
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:130
 msgid "Add an app"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:123 linux/share/monet/games/LibraryStatus.qml:28 linux/share/monet/settings-app/MonetSettings.qml:1307
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:153 linux/share/monet/games/LibraryStatus.qml:28 linux/share/monet/settings-app/MonetSettings.qml:1307
 #: linux/share/monet/settings-app/SettingsRecovery.qml:93 linux/share/monet/settings-app/SettingsUpdates.qml:166 linux/share/monet/settings-app/SettingsUpdates.qml:310
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AgentDetail.qml:86 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/FileShelf.qml:114 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:90
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchQueue.qml:105 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/Scratchpad.qml:141 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:248
@@ -585,54 +640,69 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:124
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:154
 msgid "Adding an app schedules it for your next sign-in."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:124
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:155
 msgid "Desktop components are managed by Monet."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:125
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:156
 msgid "No matching apps."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:125
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:156
 msgid "No startup apps here yet."
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:150
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:193
 msgid "Managed desktop component"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:151
-msgid "Unavailable in this desktop or the app is missing"
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:194
+msgid "Open automatically at sign-in"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:152
-msgid "Also follows the app's own startup preference"
-msgstr ""
-
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:153
-msgid "Opens at sign-in"
-msgstr ""
-
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:153
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:195
 msgid "Does not open at sign-in"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:157
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:196
+msgid "App missing or unavailable on this desktop"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:197
+msgid "Also follows the app's own startup preference"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:198
+msgid "Opens at sign-in"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:204
+msgid "Your startup settings"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:204
+msgid "System startup entry"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:214
+msgid "Managed"
+msgstr ""
+
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:224
 msgid "Add to startup"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:157
-msgid "Turn off"
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:224
+msgid "Disable"
 msgstr ""
 
-#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:157 linux/share/monet/settings-app/MonetSettings.qml:1570 linux/share/monet/settings-app/SettingsSecurity.qml:411
-#: linux/share/monet/settings-app/SettingsSecurity.qml:467
-msgid "Turn on"
-msgstr "Attiva"
+#: linux/share/ksysguard/sensorfaces/org.monet.startup/contents/ui/Startup.qml:224
+msgid "Enable"
+msgstr ""
 
 #: linux/share/ksysguard/sensorfaces/org.monet.system/contents/ui/SystemDetails.qml:23
 msgid "Hardware overview"
@@ -970,7 +1040,7 @@ msgstr "Inclusa in Monet"
 msgid "Added by you"
 msgstr "Aggiunta da te"
 
-#: linux/share/monet/games/Apps.qml:189 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/WindowsProgram.qml:32 linux/libexec/monet-quick:10034
+#: linux/share/monet/games/Apps.qml:189 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/WindowsProgram.qml:32 linux/libexec/monet-quick:10049
 #: linux/libexec/monet-files-tools:920
 msgid "Windows program"
 msgstr "Programma Windows"
@@ -1443,7 +1513,7 @@ msgid "Windows executables"
 msgstr ""
 
 #: linux/share/monet/games/Games.qml:298 linux/share/monet/settings-app/MonetSettings.qml:1224 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/WindowsProgram.qml:78
-#: linux/libexec/monet-quick:12121
+#: linux/libexec/monet-quick:12139
 msgid "Monet couldn't switch to Windows."
 msgstr "Monet non è riuscito a passare a Windows."
 
@@ -1476,7 +1546,7 @@ msgstr ""
 "Impossibile raggiungere Steam. La chiave resta salvata e Giochi riprova quando si apre."
 
 #: linux/share/monet/games/Games.qml:389 linux/share/monet/games/Games.qml:390 linux/share/monet/settings-app/SettingsAbout.qml:68
-#: linux/share/monet/settings-app/SettingsWindows.qml:82 linux/libexec/monet-quick:10758 linux/libexec/monet-quick:10758
+#: linux/share/monet/settings-app/SettingsWindows.qml:82 linux/libexec/monet-quick:10773 linux/libexec/monet-quick:10773
 msgid "Windows"
 msgstr "Windows"
 
@@ -1617,8 +1687,8 @@ msgstr "Dimensione"
 
 #: linux/share/monet/games/Games.qml:1034 linux/share/monet/settings-app/SettingsBackups.qml:67 linux/share/monet/settings-app/SettingsGames.qml:177
 #: linux/share/monet/settings-app/SettingsGames.qml:284 linux/share/monet/settings-app/SettingsGames.qml:307 linux/share/monet/settings-app/SettingsStorage.qml:551
-#: linux/share/monet/settings-app/SettingsStorage.qml:591 setup/qml/Main.qml:1341 linux/libexec/monet-quick:5189
-#: linux/libexec/monet-quick:9666 linux/libexec/monet-quick:10827 linux/share/monet/utilities/window_switcher.py:34
+#: linux/share/monet/settings-app/SettingsStorage.qml:591 setup/qml/Main.qml:1341 linux/libexec/monet-quick:5204
+#: linux/libexec/monet-quick:9681 linux/libexec/monet-quick:10842 linux/share/monet/utilities/window_switcher.py:34
 #: linux/share/monet/passwords/app.py:183 linux/share/monet/passwords/app.py:211
 msgid "Show"
 msgstr "Mostra"
@@ -1627,9 +1697,9 @@ msgstr "Mostra"
 msgid "All"
 msgstr "Tutti"
 
-#: linux/share/monet/games/Games.qml:1040 linux/share/monet/store-app/AppCard.qml:93 linux/share/monet/store-app/Framed.qml:191
-#: linux/share/monet/store-app/Home.qml:394 linux/share/monet/store-app/Store.qml:190 linux/share/monet/store-app/Store.qml:487
-#: linux/share/monet/utilities/brew_page.py:19 linux/share/monet/utilities/brew_page.py:457
+#: linux/share/monet/games/Games.qml:1040 linux/share/monet/settings-app/GuidedRestore.qml:206 linux/share/monet/store-app/AppCard.qml:93
+#: linux/share/monet/store-app/Framed.qml:191 linux/share/monet/store-app/Home.qml:394 linux/share/monet/store-app/Store.qml:190
+#: linux/share/monet/store-app/Store.qml:487 linux/share/monet/utilities/brew_page.py:19 linux/share/monet/utilities/brew_page.py:457
 msgid "Installed"
 msgstr "Installato"
 
@@ -2179,7 +2249,7 @@ msgid "Taskbar"
 msgstr ""
 
 #: linux/share/monet/panel/MonetPanelConfiguration.qml:577 linux/share/monet/settings-app/MonetSettings.qml:241 linux/share/monet/settings-app/NotchPreferences.qml:54
-#: linux/libexec/monet-quick:9736
+#: linux/libexec/monet-quick:9751
 msgid "Notch"
 msgstr ""
 
@@ -2596,7 +2666,7 @@ msgstr ""
 msgid "Add widgets…"
 msgstr "Aggiungi widget…"
 
-#: linux/share/monet/panel/MonetPanelConfiguration.qml:1280 linux/share/monet/settings-app/PrinterControls.qml:155 linux/share/monet/settings-app/VpnControls.qml:100
+#: linux/share/monet/panel/MonetPanelConfiguration.qml:1280 linux/share/monet/settings-app/PrinterControls.qml:178 linux/share/monet/settings-app/VpnControls.qml:100
 msgid "Advanced…"
 msgstr "Avanzate…"
 
@@ -2643,7 +2713,7 @@ msgstr ""
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/AwakeControls.qml:33 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:544 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:1451
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/TimePage.qml:180 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:57 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/QuickOptions.qml:32
 #: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/main.qml:819 linux/share/plasma/plasmoids/org.monet.quiet/contents/ui/main.qml:819 linux/share/plasma/plasmoids/org.monet.wifi/contents/ui/main.qml:819
-#: linux/libexec/monet-quick:9755 linux/share/monet/utilities/actions.py:81 linux/share/monet/utilities/actions.py:242
+#: linux/libexec/monet-quick:9770 linux/share/monet/utilities/actions.py:81 linux/share/monet/utilities/actions.py:242
 msgid "Keep awake"
 msgstr "Mantieni attivo"
 
@@ -2651,7 +2721,7 @@ msgstr "Mantieni attivo"
 #: linux/share/plasma/plasmoids/org.monet.bluetooth/contents/ui/main.qml:835 linux/share/plasma/plasmoids/org.monet.brightness/contents/ui/main.qml:835 linux/share/plasma/plasmoids/org.monet.nightlight/contents/ui/main.qml:835
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandControls.qml:106 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandMixer.qml:185 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:51
 #: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/main.qml:835 linux/share/plasma/plasmoids/org.monet.quiet/contents/ui/main.qml:835 linux/share/plasma/plasmoids/org.monet.sound/contents/ui/main.qml:533
-#: linux/share/plasma/plasmoids/org.monet.wifi/contents/ui/main.qml:835 linux/libexec/monet-quick:9776
+#: linux/share/plasma/plasmoids/org.monet.wifi/contents/ui/main.qml:835 linux/libexec/monet-quick:9791
 msgid "Microphone"
 msgstr "Microfono"
 
@@ -2835,168 +2905,210 @@ msgstr ""
 msgid "Maximize or restore"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:22 linux/share/monet/utilities/monitor_readings.py:160
+#: linux/share/monet/settings-app/AppPermissions.qml:23 linux/share/monet/utilities/monitor_readings.py:160
 msgid "Home folder"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:22
+#: linux/share/monet/settings-app/AppPermissions.qml:23
 msgid "All files"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:23
+#: linux/share/monet/settings-app/AppPermissions.qml:24
 msgid "System files"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:23
+#: linux/share/monet/settings-app/AppPermissions.qml:24
 msgid "System configuration"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:24 linux/share/monet/settings-app/SettingsStorage.qml:547 linux/share/monet/utilities/actions.py:131
+#: linux/share/monet/settings-app/AppPermissions.qml:25 linux/share/monet/settings-app/SettingsStorage.qml:547 linux/share/monet/utilities/actions.py:131
 #: linux/share/monet/utilities/actions.py:263
 msgid "Desktop"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:24 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32 setup/monet_setup/app.py:60
-#: linux/libexec/monet-quick:9818
+#: linux/share/monet/settings-app/AppPermissions.qml:25 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32 setup/monet_setup/app.py:60
+#: linux/libexec/monet-quick:9833
 msgid "Documents"
 msgstr "Documenti"
 
-#: linux/share/monet/settings-app/AppPermissions.qml:25 linux/share/monet/settings-app/SettingsStorage.qml:546 linux/share/monet/store-app/Downloads.qml:74
+#: linux/share/monet/settings-app/AppPermissions.qml:26 linux/share/monet/settings-app/SettingsStorage.qml:546 linux/share/monet/store-app/Downloads.qml:74
 #: linux/share/monet/store-app/Store.qml:191 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:241 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:270
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:1726 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:35 linux/share/monet/utilities/actions.py:240
 msgid "Downloads"
 msgstr "Download"
 
-#: linux/share/monet/settings-app/AppPermissions.qml:25 linux/share/monet/settings-app/SettingsApps.qml:20 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:282
+#: linux/share/monet/settings-app/AppPermissions.qml:26 linux/share/monet/settings-app/SettingsApps.qml:20 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:282
 #: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:1475 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33 setup/monet_setup/app.py:62
 #: linux/share/monet/utilities/actions.py:226
 msgid "Music"
 msgstr "Musica"
 
-#: linux/share/monet/settings-app/AppPermissions.qml:26
+#: linux/share/monet/settings-app/AppPermissions.qml:27
 msgid "Pictures"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:26 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:46 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33
+#: linux/share/monet/settings-app/AppPermissions.qml:27 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandCaptures.qml:46 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33
 msgid "Videos"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:29
+#: linux/share/monet/settings-app/AppPermissions.qml:30
 msgid "Not shared: %1"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:30
+#: linux/share/monet/settings-app/AppPermissions.qml:31
 msgid "%1 (read only)"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:30
+#: linux/share/monet/settings-app/AppPermissions.qml:31
 msgid "%1 (read and write)"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:42
+#: linux/share/monet/settings-app/AppPermissions.qml:44
 msgid "No Flatpak apps are installed."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:43
+#: linux/share/monet/settings-app/AppPermissions.qml:45
 msgid "App access could not be read. Try Refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:57
+#: linux/share/monet/settings-app/AppPermissions.qml:60
 msgid "This app's access could not be read. Try Refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:71
+#: linux/share/monet/settings-app/AppPermissions.qml:76
 msgid "Saved. Quit and reopen the app to apply this change."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:71
+#: linux/share/monet/settings-app/AppPermissions.qml:76
 msgid "Already set."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:72
+#: linux/share/monet/settings-app/AppPermissions.qml:77
 msgid "This app's permissions changed. Refresh before trying again."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:73
+#: linux/share/monet/settings-app/AppPermissions.qml:78
 msgid ""
 "The change could not be confirmed. Refresh to check the current access."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:80
+#: linux/share/monet/settings-app/AppPermissions.qml:84
+msgid "Share a folder with this app (read only)"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:96
 msgid "App access"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:83
+#: linux/share/monet/settings-app/AppPermissions.qml:99
 msgid ""
-"Review Flatpak apps and control their direct network access. Other desktop apps do not use these sandbox controls."
+"Review Flatpak apps and control their direct network, folder and sound access. Changes apply to every installed copy of the app in this account. Other desktop apps do not use these sandbox controls."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:125 linux/share/monet/passwords/app_support_ui.py:35
+#: linux/share/monet/settings-app/AppPermissions.qml:141 linux/share/monet/passwords/app_support_ui.py:35
 msgid "Installed apps"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:160
+#: linux/share/monet/settings-app/AppPermissions.qml:176
 msgid "Checking app access…"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:170
+#: linux/share/monet/settings-app/AppPermissions.qml:186
 msgid "Direct network access"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:172
+#: linux/share/monet/settings-app/AppPermissions.qml:188
 msgid ""
 "Applies to all installed copies of %1 in this account. Blocking access may stop online features from working."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:173
+#: linux/share/monet/settings-app/AppPermissions.qml:189
 msgid ""
 "For %1 in this account. Blocking access may stop online features from working."
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:183
-msgid "Files shared with this app"
-msgstr ""
-
-#: linux/share/monet/settings-app/AppPermissions.qml:184
-msgid ""
-"No additional folders shared directly. Files chosen through a file picker may still be available."
-msgstr ""
-
-#: linux/share/monet/settings-app/AppPermissions.qml:188
-msgid "Audio input and output"
-msgstr ""
-
-#: linux/share/monet/settings-app/AppPermissions.qml:189
-msgid "Direct sound-server access, including microphone recording"
-msgstr ""
-
-#: linux/share/monet/settings-app/AppPermissions.qml:189
-msgid "No direct sound-server access"
-msgstr ""
-
-#: linux/share/monet/settings-app/AppPermissions.qml:193
-msgid "Devices"
-msgstr ""
-
-#: linux/share/monet/settings-app/AppPermissions.qml:194
-msgid "No devices shared directly"
-msgstr ""
-
-#: linux/share/monet/settings-app/AppPermissions.qml:198
-msgid "Desktop access"
-msgstr ""
-
 #: linux/share/monet/settings-app/AppPermissions.qml:199
-msgid "Unfiltered access to this session's desktop services"
+msgid "Files shared with this app"
 msgstr ""
 
 #: linux/share/monet/settings-app/AppPermissions.qml:200
 msgid ""
+"No additional folders shared directly. Files chosen through a file picker may still be available."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:205
+msgid "Audio input and output"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:206
+msgid ""
+"Sound-server access includes both playback and microphone recording. They cannot be switched separately here."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:215
+msgid "Devices"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:216
+msgid "No devices shared directly"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:220
+msgid "Desktop access"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:221
+msgid "Unfiltered access to this session's desktop services"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:222
+msgid ""
 "Can use the older X11 display connection, which can expose other X11 apps"
 msgstr ""
 
-#: linux/share/monet/settings-app/AppPermissions.qml:201
+#: linux/share/monet/settings-app/AppPermissions.qml:223
 msgid "No unfiltered desktop bus or X11 display access"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:226
+msgid "Shared folders"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:229
+msgid ""
+"Change or remove individual folder grants. Other grants, including broader folders and specific subfolders, may still allow access. Files selected through a file picker and the app's own data are separate."
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:243
+msgid "Read only"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:244
+msgid "Read only access to %1"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:249
+msgid "Read and write"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:250
+msgid "Read and write access to %1"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:255
+msgid "Grant removed"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:255
+msgid "Remove grant"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:256
+msgid "Remove direct access to %1"
+msgstr ""
+
+#: linux/share/monet/settings-app/AppPermissions.qml:265
+msgid "Share folder…"
 msgstr ""
 
 #: linux/share/monet/settings-app/DisplayTest.qml:9 linux/share/monet/settings-app/SettingsDisplay.qml:166
@@ -3025,81 +3137,139 @@ msgstr "Dettaglio nelle luci"
 msgid "Neutral grays"
 msgstr "Grigi neutri"
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:33
+#: linux/share/monet/settings-app/GuidedRestore.qml:40
 msgid "The operation could not be completed. Try again."
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:54
+#: linux/share/monet/settings-app/GuidedRestore.qml:63
 msgid "Restore status is unavailable. Try Refresh status."
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:66
+#: linux/share/monet/settings-app/GuidedRestore.qml:75
 msgid "Choose the saved account folder inside Monet Backup"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:69
+#: linux/share/monet/settings-app/GuidedRestore.qml:78
 msgid "Guided restore"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:72
+#: linux/share/monet/settings-app/GuidedRestore.qml:81
 msgid ""
 "Choose your saved account folder on a mounted backup drive, or inside an earlier version. Unlock encrypted drives in Files first."
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:77
+#: linux/share/monet/settings-app/GuidedRestore.qml:86
 msgid "Choose backup…"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:81
+#: linux/share/monet/settings-app/GuidedRestore.qml:90
 msgid "Refresh status"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:87
+#: linux/share/monet/settings-app/GuidedRestore.qml:96
 msgid "Checking restore status…"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:97
+#: linux/share/monet/settings-app/GuidedRestore.qml:106
 msgid "Saved account"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:107
+#: linux/share/monet/settings-app/GuidedRestore.qml:116
 msgid "Personal files"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:107
+#: linux/share/monet/settings-app/GuidedRestore.qml:116
 msgid "Desktop preferences"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:108
+#: linux/share/monet/settings-app/GuidedRestore.qml:117
 msgid "Saved desktop layouts"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:108
+#: linux/share/monet/settings-app/GuidedRestore.qml:117
 msgid "App list"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:115
+#: linux/share/monet/settings-app/GuidedRestore.qml:124
 msgid "%1 files · %2 · %3 existing paths"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:127
+#: linux/share/monet/settings-app/GuidedRestore.qml:136
 msgid ""
-"Current files are kept. Different copies are restored beside them; identical files are skipped. Passwords, accounts, startup programs and installed apps are not restored. Saved layouts can be applied from Desktop layouts. Restored preferences take effect only where no current file exists, after signing in again."
-msgstr ""
-
-#: linux/share/monet/settings-app/GuidedRestore.qml:131
-msgid "Restore selected files"
+"Current files are kept. Different copies are restored beside them; identical files are skipped. Passwords, accounts and startup programs are not restored. Saved layouts can be applied from Desktop layouts. Restored preferences take effect only where no current file exists, after signing in again. Choose apps to reinstall separately below."
 msgstr ""
 
 #: linux/share/monet/settings-app/GuidedRestore.qml:140
+msgid "Restore selected files"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:148
+msgid "%1 invalid app entries were skipped."
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:151
+msgid "Reinstall apps"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:156
+msgid ""
+"Select apps to download from sources configured on this computer. Required runtimes are included; accounts and permissions are not copied. Apps already installed are kept. Older app lists use Flathub's stable version for this computer. Availability is checked when installation starts."
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:169
+msgid "Only you"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:169
+msgid "All users"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:171
+msgid "Older backup: original source and version were not saved."
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:181 image/dock/patch.py:490
+msgid "Show more apps"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:187
+msgid "Reinstall selected apps (%1)"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:196
 msgid "Checking backup…"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:141
+#: linux/share/monet/settings-app/GuidedRestore.qml:197
+msgid "%1 of %2 apps installed"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:198
 msgid "%1 of %2 files"
 msgstr ""
 
-#: linux/share/monet/settings-app/GuidedRestore.qml:144
+#: linux/share/monet/settings-app/GuidedRestore.qml:205
+msgid "Installing %1%"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:206 linux/share/plasma/plasmoids/org.monet.transfers/contents/ui/main.qml:52
+msgid "Waiting"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:207
+msgid "Already installed"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:207 linux/share/plasma/plasmoids/org.monet.transfers/contents/ui/main.qml:53 linux/share/plasma/plasmoids/org.monet.transfers/contents/ui/main.qml:401
+#: linux/share/monet/utilities/compress_page.py:252 linux/share/monet/utilities/compress_page.py:405
+msgid "Failed"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:212
+msgid "Retry unfinished apps"
+msgstr ""
+
+#: linux/share/monet/settings-app/GuidedRestore.qml:218
 msgid "Cancel restore"
 msgstr ""
 
@@ -3116,7 +3286,7 @@ msgid "Couldn't open this result. Try again."
 msgstr ""
 
 #: linux/share/monet/settings-app/MonetSettings.qml:238 linux/share/monet/settings-app/SettingsLight.qml:21 linux/share/monet/settings-app/SettingsWelcome.qml:54
-#: linux/libexec/monet-quick:9736
+#: linux/libexec/monet-quick:9751
 msgid "Light & Wallpaper"
 msgstr "Luce e sfondo"
 
@@ -3192,7 +3362,7 @@ msgstr ""
 "schermo display luminosità luce notturna monitor risoluzione scala dimensione hdr vrr freesync g-sync frequenza di aggiornamento tearing screen brightness"
 
 #: linux/share/monet/settings-app/MonetSettings.qml:262 linux/share/monet/settings-app/SettingsSound.qml:27 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:50
-#: linux/share/plasma/plasmoids/org.monet.sound/contents/ui/main.qml:82 linux/share/plasma/plasmoids/org.monet.sound/contents/ui/main.qml:380 linux/libexec/monet-quick:9772
+#: linux/share/plasma/plasmoids/org.monet.sound/contents/ui/main.qml:82 linux/share/plasma/plasmoids/org.monet.sound/contents/ui/main.qml:380 linux/libexec/monet-quick:9787
 #: linux/share/monet/utilities/actions.py:127
 msgid "Sound"
 msgstr "Audio"
@@ -3226,8 +3396,8 @@ msgctxt "Settings search words, space-separated"
 msgid "guest visitor"
 msgstr "ospite visitatore guest"
 
-#: linux/share/monet/settings-app/MonetSettings.qml:272 linux/share/monet/settings-app/SettingsInput.qml:23 linux/libexec/monet-quick:9746
-#: linux/libexec/monet-quick:9749 linux/libexec/monet-quick:9752
+#: linux/share/monet/settings-app/MonetSettings.qml:272 linux/share/monet/settings-app/SettingsInput.qml:23 linux/libexec/monet-quick:9761
+#: linux/libexec/monet-quick:9764 linux/libexec/monet-quick:9767
 msgid "Mouse & Keyboard"
 msgstr "Mouse e tastiera"
 
@@ -3260,7 +3430,7 @@ msgid "privacy recent files history forget remember fingerprint finger"
 msgstr ""
 
 #: linux/share/monet/settings-app/MonetSettings.qml:284 linux/share/monet/settings-app/SettingsApps.qml:319 linux/share/monet/settings-app/SettingsPasswords.qml:21
-#: linux/share/monet/settings-app/SettingsPrivacy.qml:62 linux/libexec/monet-quick:9757 linux/share/monet/passwords/app.py:304
+#: linux/share/monet/settings-app/SettingsPrivacy.qml:62 linux/libexec/monet-quick:9772 linux/share/monet/passwords/app.py:304
 #: linux/share/monet/passwords/app.py:334 linux/share/monet/passwords/app.py:886
 msgid "Passwords"
 msgstr "Password"
@@ -3482,7 +3652,7 @@ msgid ""
 msgstr ""
 
 #: linux/share/monet/settings-app/MonetSettings.qml:755 linux/share/monet/settings-app/MonetSettings.qml:2309 linux/share/monet/settings-app/SettingsInput.qml:221
-#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchSettingsButton.qml:24 linux/libexec/monet-quick:9803
+#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchSettingsButton.qml:24 linux/libexec/monet-quick:9818
 msgid "Settings"
 msgstr "Impostazioni"
 
@@ -3559,7 +3729,7 @@ msgstr ""
 msgid "Keyboard and pointer"
 msgstr ""
 
-#: linux/share/monet/settings-app/MonetSettings.qml:1408 linux/libexec/monet-quick:9737
+#: linux/share/monet/settings-app/MonetSettings.qml:1408 linux/libexec/monet-quick:9752
 msgid "Screen locking"
 msgstr "Blocco schermo"
 
@@ -3711,6 +3881,10 @@ msgstr ""
 #: linux/share/monet/settings-app/MonetSettings.qml:1570
 msgid "Turn it on to limit connections from other devices."
 msgstr ""
+
+#: linux/share/monet/settings-app/MonetSettings.qml:1570 linux/share/monet/settings-app/SettingsSecurity.qml:411 linux/share/monet/settings-app/SettingsSecurity.qml:467
+msgid "Turn on"
+msgstr "Attiva"
 
 #: linux/share/monet/settings-app/MonetSettings.qml:1572
 msgid "Finishing disk encryption."
@@ -4379,7 +4553,7 @@ msgid ""
 "Could not apply your output order. Check that your audio session is running and try again."
 msgstr ""
 
-#: linux/share/monet/settings-app/OutputOrder.qml:82 linux/libexec/monet-quick:9774
+#: linux/share/monet/settings-app/OutputOrder.qml:82 linux/libexec/monet-quick:9789
 msgid "Preferred output order"
 msgstr ""
 
@@ -4405,7 +4579,7 @@ msgid ""
 "Your first available choice plays. You can still switch manually until the next device change."
 msgstr ""
 
-#: linux/share/monet/settings-app/OutputOrder.qml:100 linux/libexec/monet-quick:9772
+#: linux/share/monet/settings-app/OutputOrder.qml:100 linux/libexec/monet-quick:9787
 msgid "Lower speakers when headphones disconnect"
 msgstr ""
 
@@ -4453,117 +4627,150 @@ msgstr ""
 msgid "Connect an audio output, then refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:46
+#: linux/share/monet/settings-app/PrinterControls.qml:56
 msgid "Printer status is unavailable. Try Refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:62
+#: linux/share/monet/settings-app/PrinterControls.qml:72
 msgid "Scan status is unavailable. Try Refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:77
+#: linux/share/monet/settings-app/PrinterControls.qml:87
 msgid "The device service is unavailable. Try Refresh."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:114
+#: linux/share/monet/settings-app/PrinterControls.qml:137
+msgid "Save scanned document"
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:137
 msgid "Save scanned page"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:116
+#: linux/share/monet/settings-app/PrinterControls.qml:139
+msgid "PDF document (*.pdf)"
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:139
 msgid "PNG image (*.png)"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:128
+#: linux/share/monet/settings-app/PrinterControls.qml:151
 msgid "Your default"
 msgstr "Predefinita"
 
-#: linux/share/monet/settings-app/PrinterControls.qml:132
+#: linux/share/monet/settings-app/PrinterControls.qml:155
 msgid "Make default"
 msgstr "Rendi predefinita"
 
-#: linux/share/monet/settings-app/PrinterControls.qml:136
+#: linux/share/monet/settings-app/PrinterControls.qml:159
 msgid "Test page"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:144
+#: linux/share/monet/settings-app/PrinterControls.qml:167
 msgid "No configured printers"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:145
+#: linux/share/monet/settings-app/PrinterControls.qml:168
 msgid "Turn on your printer and connect it to this network, or use USB."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:151
+#: linux/share/monet/settings-app/PrinterControls.qml:174
 msgid "Add printer…"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:159
+#: linux/share/monet/settings-app/PrinterControls.qml:182
 msgid ""
 "Set up an IPP printer without a driver. For USB, older printers or administrator authentication, use Advanced."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:168
+#: linux/share/monet/settings-app/PrinterControls.qml:191
 msgid "Printer name, for example Office"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:169
+#: linux/share/monet/settings-app/PrinterControls.qml:192
 msgid "ipp://printer.local/ipp/print"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:172
+#: linux/share/monet/settings-app/PrinterControls.qml:195
 msgid "Add printer"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:177
+#: linux/share/monet/settings-app/PrinterControls.qml:200
 msgid "Print queue"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:180
+#: linux/share/monet/settings-app/PrinterControls.qml:203
 msgid "No waiting jobs"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:188
+#: linux/share/monet/settings-app/PrinterControls.qml:211
 msgid "Cancel job"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:197
+#: linux/share/monet/settings-app/PrinterControls.qml:220
 msgid "Waiting for the device service…"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:201
+#: linux/share/monet/settings-app/PrinterControls.qml:224
 msgid "Checking printers…"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:203
+#: linux/share/monet/settings-app/PrinterControls.qml:226
 msgid "Scanners"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:206
+#: linux/share/monet/settings-app/PrinterControls.qml:229
 msgid ""
-"Scan one page to a PNG image. Choose a scanner and resolution, then choose where to save. Existing files are never replaced."
+"Save one page as PNG or PDF, or a chosen number of feeder pages as one PDF. Read the scanner's options to choose its source and supported duplex mode. Existing files are never replaced."
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:209
+#: linux/share/monet/settings-app/PrinterControls.qml:232
 msgid "Find scanners"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:229
+#: linux/share/monet/settings-app/PrinterControls.qml:253
+msgid "Read scanner options"
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:256 linux/share/monet/utilities/compress_page.py:103
+msgid "PNG image"
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:257 linux/share/monet/utilities/compress_page.py:107
+msgid "PDF document"
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:275
+msgid "Scan both sides"
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:283
+msgid ""
+"Enter 1–50 pages. Count each side for duplex scanning. Load that many pages before starting. If the feeder stops early, jams or is cancelled, no document is saved; reload the paper and try again. Pages stay in the order supplied by the scanner."
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:287
+msgid "Number of pages (1–50)"
+msgstr ""
+
+#: linux/share/monet/settings-app/PrinterControls.qml:294
 msgid "150 dpi"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:230
+#: linux/share/monet/settings-app/PrinterControls.qml:295
 msgid "300 dpi"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:231
+#: linux/share/monet/settings-app/PrinterControls.qml:297
 msgid "Scan and save…"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:235
+#: linux/share/monet/settings-app/PrinterControls.qml:305
 msgid "Checking scan status…"
 msgstr ""
 
-#: linux/share/monet/settings-app/PrinterControls.qml:240
+#: linux/share/monet/settings-app/PrinterControls.qml:310
 msgid "Cancel scan"
 msgstr ""
 
@@ -4607,7 +4814,7 @@ msgstr "%1 s"
 msgid "Save a report"
 msgstr "Salva un rapporto"
 
-#: linux/share/monet/settings-app/SettingsAbout.qml:115 linux/libexec/monet-quick:9667
+#: linux/share/monet/settings-app/SettingsAbout.qml:115 linux/libexec/monet-quick:9682
 msgid "In Documents, as %1."
 msgstr "In Documenti, come %1."
 
@@ -4655,7 +4862,7 @@ msgstr "Normale"
 msgid "Larger"
 msgstr "Più grande"
 
-#: linux/share/monet/settings-app/SettingsAccessibility.qml:48 linux/libexec/monet-quick:9766
+#: linux/share/monet/settings-app/SettingsAccessibility.qml:48 linux/libexec/monet-quick:9781
 msgid "Reduce motion"
 msgstr "Riduci movimento"
 
@@ -4836,7 +5043,7 @@ msgstr "Segnalibri da Windows"
 msgid "Choose HTML file"
 msgstr ""
 
-#: linux/share/monet/settings-app/SettingsApps.qml:205 linux/share/monet/settings-app/SettingsApps.qml:309 linux/libexec/monet-quick:10828
+#: linux/share/monet/settings-app/SettingsApps.qml:205 linux/share/monet/settings-app/SettingsApps.qml:309 linux/libexec/monet-quick:10843
 msgid "From Windows"
 msgstr "Da Windows"
 
@@ -4899,7 +5106,7 @@ msgid "Checking…"
 msgstr "Controllo…"
 
 #: linux/share/monet/settings-app/SettingsApps.qml:254 linux/share/monet/settings-app/SettingsSecurity.qml:61 linux/share/monet/settings-app/SettingsSecurity.qml:287
-#: linux/libexec/monet-quick:10608
+#: linux/libexec/monet-quick:10623
 msgid "Review"
 msgstr ""
 
@@ -5313,7 +5520,7 @@ msgstr ""
 msgid "Wake display"
 msgstr ""
 
-#: linux/share/monet/settings-app/SettingsDisplay.qml:140 linux/share/monet/settings-app/SettingsDisplay.qml:146 linux/libexec/monet-quick:9761
+#: linux/share/monet/settings-app/SettingsDisplay.qml:140 linux/share/monet/settings-app/SettingsDisplay.qml:146 linux/libexec/monet-quick:9776
 msgid "Display colors"
 msgstr "Colori dello schermo"
 
@@ -5460,11 +5667,11 @@ msgid ""
 msgstr ""
 "Tasto Windows + Alt + G salva gli ultimi 30 secondi dello schermo in Video. La prima volta, scegli lo schermo da registrare."
 
-#: linux/share/monet/settings-app/SettingsGames.qml:137 linux/share/monet/settings-app/SettingsGames.qml:280 linux/libexec/monet-quick:7682
+#: linux/share/monet/settings-app/SettingsGames.qml:137 linux/share/monet/settings-app/SettingsGames.qml:280 linux/libexec/monet-quick:7697
 msgid "Shared with Windows"
 msgstr "Condiviso con Windows"
 
-#: linux/share/monet/settings-app/SettingsGames.qml:149 linux/libexec/monet-quick:5101
+#: linux/share/monet/settings-app/SettingsGames.qml:149 linux/libexec/monet-quick:5116
 msgid "Windows games"
 msgstr "Giochi di Windows"
 
@@ -5693,7 +5900,7 @@ msgstr "Disattivato mentre scrivi"
 msgid "A palm on it won't move the pointer"
 msgstr "Se ci appoggi il palmo, il puntatore non si muove"
 
-#: linux/share/monet/settings-app/SettingsInput.qml:87 linux/libexec/monet-quick:9746 linux/share/monet/utilities/actions.py:85
+#: linux/share/monet/settings-app/SettingsInput.qml:87 linux/libexec/monet-quick:9761 linux/share/monet/utilities/actions.py:85
 msgid "Window switcher"
 msgstr ""
 
@@ -5758,7 +5965,7 @@ msgid "Quick Settings"
 msgstr "Impostazioni rapide"
 
 #: linux/share/monet/settings-app/SettingsInput.qml:223 linux/share/monet/settings-app/SettingsPhone.qml:104 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:44
-#: linux/libexec/monet-quick:9808 linux/libexec/monet-files-tools:999 linux/share/monet/utilities/actions.py:124
+#: linux/libexec/monet-quick:9823 linux/libexec/monet-files-tools:999 linux/share/monet/utilities/actions.py:124
 #: linux/share/monet/utilities/actions.py:262
 msgid "Files"
 msgstr "File"
@@ -5816,7 +6023,7 @@ msgid "Next keyboard layout"
 msgstr "Layout di tastiera successivo"
 
 #: linux/share/monet/settings-app/SettingsInput.qml:233 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:1453 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:41
-#: linux/libexec/monet-quick:9814
+#: linux/libexec/monet-quick:9829
 msgid "Screenshot"
 msgstr "Screenshot"
 
@@ -6179,7 +6386,7 @@ msgstr "Le app compaiono qui dopo aver inviato una notifica."
 msgid "More notification settings…"
 msgstr "Altre impostazioni delle notifiche…"
 
-#: linux/share/monet/settings-app/SettingsPasswords.qml:22 linux/share/monet/settings-app/SettingsPrivacy.qml:63 linux/libexec/monet-quick:9757
+#: linux/share/monet/settings-app/SettingsPasswords.qml:22 linux/share/monet/settings-app/SettingsPrivacy.qml:63 linux/libexec/monet-quick:9772
 msgid "Saved logins, app access and vault unlocking"
 msgstr ""
 
@@ -6725,7 +6932,7 @@ msgstr "Spegni schermo"
 msgid "When you restart"
 msgstr "Quando riavvii"
 
-#: linux/share/monet/settings-app/SettingsPower.qml:413 linux/share/monet/settings-app/SettingsWindows.qml:351 linux/libexec/monet-quick:9798
+#: linux/share/monet/settings-app/SettingsPower.qml:413 linux/share/monet/settings-app/SettingsWindows.qml:351 linux/libexec/monet-quick:9813
 msgid "Reopen your work"
 msgstr "Riapri il tuo lavoro"
 
@@ -6744,7 +6951,7 @@ msgid "Printers & scanners"
 msgstr ""
 
 #: linux/share/monet/settings-app/SettingsPrinters.qml:22
-msgid "Set up devices, manage print jobs and scan a page."
+msgid "Set up devices, manage print jobs and scan documents."
 msgstr ""
 
 #: linux/share/monet/settings-app/SettingsPrivacy.qml:33
@@ -6910,7 +7117,7 @@ msgstr ""
 msgid "Copy report"
 msgstr ""
 
-#: linux/share/monet/settings-app/SettingsRecovery.qml:82 linux/libexec/monet-quick:9794
+#: linux/share/monet/settings-app/SettingsRecovery.qml:82 linux/libexec/monet-quick:9809
 msgid "Undo desktop changes"
 msgstr ""
 
@@ -7329,7 +7536,7 @@ msgstr ""
 msgid "No speakers or headphones"
 msgstr "Nessun altoparlante o cuffia"
 
-#: linux/share/monet/settings-app/SettingsSound.qml:28 linux/share/plasma/plasmoids/org.monet.sound/contents/ui/main.qml:394 linux/libexec/monet-quick:11314
+#: linux/share/monet/settings-app/SettingsSound.qml:28 linux/share/plasma/plasmoids/org.monet.sound/contents/ui/main.qml:394 linux/libexec/monet-quick:11332
 msgid "Playing through %1"
 msgstr "In riproduzione su %1"
 
@@ -7337,7 +7544,7 @@ msgstr "In riproduzione su %1"
 msgid "Play sound through"
 msgstr "Riproduci l'audio su"
 
-#: linux/share/monet/settings-app/SettingsSound.qml:50 linux/libexec/monet-quick:9768
+#: linux/share/monet/settings-app/SettingsSound.qml:50 linux/libexec/monet-quick:9783
 msgid "Headphones and speakers"
 msgstr ""
 
@@ -7399,7 +7606,7 @@ msgid "Couldn't play the test sound."
 msgstr "Impossibile riprodurre il suono di prova."
 
 #: linux/share/monet/settings-app/SettingsSound.qml:202 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:240 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:270
-#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:58 linux/libexec/monet-quick:9770 linux/share/monet/utilities/actions.py:90
+#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:58 linux/libexec/monet-quick:9785 linux/share/monet/utilities/actions.py:90
 #: linux/share/monet/utilities/actions.py:224
 msgid "Volume mixer"
 msgstr ""
@@ -7476,7 +7683,7 @@ msgstr ""
 msgid "More storage settings"
 msgstr ""
 
-#: linux/share/monet/settings-app/SettingsStorage.qml:76 linux/libexec/monet-quick:9741
+#: linux/share/monet/settings-app/SettingsStorage.qml:76 linux/libexec/monet-quick:9756
 msgid "Disks and partitions"
 msgstr "Dischi e partizioni"
 
@@ -7637,7 +7844,7 @@ msgstr "Dimensione in MiB"
 msgid "%1 selected · %2 available"
 msgstr "%1 selezionati · %2 disponibili"
 
-#: linux/share/monet/settings-app/SettingsStorage.qml:290 linux/libexec/monet-quick:9786
+#: linux/share/monet/settings-app/SettingsStorage.qml:290 linux/libexec/monet-quick:9801
 msgid "Windows files"
 msgstr ""
 
@@ -7864,7 +8071,7 @@ msgstr "Monet e le tue app si aggiornano da soli."
 msgid "Choose when Monet and your apps update."
 msgstr ""
 
-#: linux/share/monet/settings-app/SettingsUpdates.qml:103 linux/libexec/monet-quick:9792
+#: linux/share/monet/settings-app/SettingsUpdates.qml:103 linux/libexec/monet-quick:9807
 msgid "Check for updates"
 msgstr "Cerca aggiornamenti"
 
@@ -8121,7 +8328,7 @@ msgstr "Amministratore"
 msgid "Standard account"
 msgstr "Account standard"
 
-#: linux/share/monet/settings-app/SettingsUsers.qml:252 linux/libexec/monet-quick:11598
+#: linux/share/monet/settings-app/SettingsUsers.qml:252 linux/libexec/monet-quick:11616
 msgid "Guest"
 msgstr "Ospite"
 
@@ -8233,16 +8440,6 @@ msgstr "Nessun adattatore Ethernet rilevato"
 #: linux/share/monet/settings-app/SettingsWifi.qml:56
 msgid "Wired connection details unavailable"
 msgstr "Dettagli della connessione via cavo non disponibili"
-
-#: linux/share/monet/settings-app/SettingsWifi.qml:70 linux/share/plasma/plasmoids/org.monet.battery/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.battery/contents/ui/main.qml:757
-#: linux/share/plasma/plasmoids/org.monet.bluetooth/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.bluetooth/contents/ui/main.qml:757 linux/share/plasma/plasmoids/org.monet.brightness/contents/ui/main.qml:735
-#: linux/share/plasma/plasmoids/org.monet.brightness/contents/ui/main.qml:757 linux/share/plasma/plasmoids/org.monet.nightlight/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.nightlight/contents/ui/main.qml:757
-#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandMixer.qml:165 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandPages.qml:101 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandSystem.qml:62
-#: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.quick/contents/ui/main.qml:757 linux/share/plasma/plasmoids/org.monet.quiet/contents/ui/main.qml:735
-#: linux/share/plasma/plasmoids/org.monet.quiet/contents/ui/main.qml:757 linux/share/plasma/plasmoids/org.monet.wifi/contents/ui/main.qml:735 linux/share/plasma/plasmoids/org.monet.wifi/contents/ui/main.qml:757
-#: linux/share/monet/utilities/monitor_page.py:176
-msgid "Unavailable"
-msgstr "Non disponibile"
 
 #: linux/share/monet/settings-app/SettingsWifi.qml:74
 msgid "Network adapter"
@@ -8374,7 +8571,7 @@ msgstr "Windows è pronto per l'installazione"
 msgid "Getting Windows ready"
 msgstr "Preparazione di Windows"
 
-#: linux/share/monet/settings-app/SettingsWindows.qml:72 linux/libexec/monet-quick:9466
+#: linux/share/monet/settings-app/SettingsWindows.qml:72 linux/libexec/monet-quick:9481
 msgid "Windows setup did not finish"
 msgstr "L'installazione di Windows non è terminata"
 
@@ -8727,7 +8924,7 @@ msgstr ""
 msgid "The disk usage map couldn't open. Try again."
 msgstr ""
 
-#: linux/share/monet/settings-app/TouchpadClicks.qml:53 linux/libexec/monet-quick:9752
+#: linux/share/monet/settings-app/TouchpadClicks.qml:53 linux/libexec/monet-quick:9767
 msgid "Touchpad clicks"
 msgstr ""
 
@@ -8936,7 +9133,7 @@ msgstr ""
 msgid "Checking saved VPNs…"
 msgstr ""
 
-#: linux/share/monet/settings-app/WindowFocus.qml:20 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:49 linux/libexec/monet-quick:9749
+#: linux/share/monet/settings-app/WindowFocus.qml:20 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/ToolDirectory.qml:49 linux/libexec/monet-quick:9764
 msgid "Window focus"
 msgstr ""
 
@@ -9001,7 +9198,7 @@ msgstr ""
 msgid "Advanced window behavior"
 msgstr ""
 
-#: linux/share/monet/store-app/AppCard.qml:82 linux/libexec/monet-quick:7634
+#: linux/share/monet/store-app/AppCard.qml:82 linux/libexec/monet-quick:7649
 msgid "Opens in Windows"
 msgstr "Si apre in Windows"
 
@@ -9165,7 +9362,7 @@ msgstr "Tutte"
 msgid "No apps here yet."
 msgstr "Ancora nessuna app qui."
 
-#: linux/share/monet/store-app/Store.qml:22 linux/share/monet/store-app/Store.qml:668 linux/libexec/monet-quick:9820
+#: linux/share/monet/store-app/Store.qml:22 linux/share/monet/store-app/Store.qml:668 linux/libexec/monet-quick:9835
 msgid "Store"
 msgstr "Store"
 
@@ -9734,7 +9931,7 @@ msgid "The note could not be saved. Try again."
 msgstr ""
 
 #: linux/share/monet/widgets/TaskManagerAction.qml:9 linux/share/plasma/plasmoids/org.monet.network/contents/ui/main.qml:52 image/dock/patch.py:371
-#: image/dock/patch.py:397 linux/libexec/monet-quick:9812
+#: image/dock/patch.py:397 linux/libexec/monet-quick:9827
 msgid "Task Manager"
 msgstr ""
 
@@ -10061,10 +10258,6 @@ msgstr "I file che apri compaiono qui."
 
 #: linux/share/plasma/plasmoids/org.monet.menu/contents/ui/main.qml:1011 linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:33 linux/share/monet/utilities/quit_protection.py:105
 msgid "Applications"
-msgstr ""
-
-#: linux/share/plasma/plasmoids/org.monet.menu/contents/ui/main.qml:1026 linux/libexec/monet-quick:9896 linux/libexec/monet-files-tools:861
-msgid "Application"
 msgstr ""
 
 #: linux/share/plasma/plasmoids/org.monet.menu/contents/ui/main.qml:1054
@@ -10745,7 +10938,7 @@ msgstr ""
 msgid "No output connected"
 msgstr ""
 
-#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandMixer.qml:69 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandMixer.qml:131 linux/libexec/monet-quick:11317
+#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandMixer.qml:69 linux/share/plasma/plasmoids/org.monet.notch/contents/ui/IslandMixer.qml:131 linux/libexec/monet-quick:11335
 msgid "Sound output"
 msgstr ""
 
@@ -11038,7 +11231,7 @@ msgstr ""
 msgid "File shelf"
 msgstr ""
 
-#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:266 linux/libexec/monet-quick:10044
+#: linux/share/plasma/plasmoids/org.monet.notch/contents/ui/NotchView.qml:266 linux/libexec/monet-quick:10059
 msgid "Home"
 msgstr "Cartella home"
 
@@ -11862,7 +12055,7 @@ msgstr "Impossibile avviare il launcher delle app Windows. Riprova da File."
 msgid "A Windows installer"
 msgstr "Un programma di installazione Windows"
 
-#: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/WindowsProgram.qml:228 linux/libexec/monet-quick:7400
+#: linux/share/plasma/plasmoids/org.monet.quick/contents/ui/WindowsProgram.qml:228 linux/libexec/monet-quick:7415
 msgid "A Windows program"
 msgstr "Un programma Windows"
 
@@ -11962,7 +12155,7 @@ msgstr "App che riproducono audio"
 msgid "Sound settings…"
 msgstr "Impostazioni audio…"
 
-#: linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32 linux/libexec/monet-quick:9816
+#: linux/share/plasma/plasmoids/org.monet.stacks/contents/ui/main.qml:32 linux/libexec/monet-quick:9831
 msgid "Archives"
 msgstr ""
 
@@ -12046,7 +12239,7 @@ msgstr ""
 msgid "Reading drive space…"
 msgstr ""
 
-#: linux/share/plasma/plasmoids/org.monet.storage/contents/ui/main.qml:77 linux/libexec/monet-quick:11119
+#: linux/share/plasma/plasmoids/org.monet.storage/contents/ui/main.qml:77 linux/libexec/monet-quick:11137
 msgid "Open Files"
 msgstr "Apri File"
 
@@ -12242,20 +12435,11 @@ msgid "Copies, downloads and extractions"
 msgstr ""
 
 #: linux/share/plasma/plasmoids/org.monet.transfers/contents/ui/main.qml:52
-msgid "Waiting"
-msgstr ""
-
-#: linux/share/plasma/plasmoids/org.monet.transfers/contents/ui/main.qml:52
 msgid "Working"
 msgstr ""
 
 #: linux/share/plasma/plasmoids/org.monet.transfers/contents/ui/main.qml:52
 msgid "Cancelling"
-msgstr ""
-
-#: linux/share/plasma/plasmoids/org.monet.transfers/contents/ui/main.qml:53 linux/share/plasma/plasmoids/org.monet.transfers/contents/ui/main.qml:401 linux/share/monet/utilities/compress_page.py:252
-#: linux/share/monet/utilities/compress_page.py:405
-msgid "Failed"
 msgstr ""
 
 #: linux/share/plasma/plasmoids/org.monet.transfers/contents/ui/main.qml:53 linux/share/monet/utilities/compress_page.py:436 linux/share/monet/utilities/compress_page.py:524
@@ -12590,124 +12774,124 @@ msgstr "Impostazioni schermo"
 msgid "Personalize"
 msgstr "Personalizza"
 
-#: image/task-manager/patch.py:97
+#: image/task-manager/patch.py:100
 msgid "Remove Current Page…"
 msgstr ""
 
-#: image/task-manager/patch.py:133
+#: image/task-manager/patch.py:136
 msgid "Remove page?"
 msgstr ""
 
-#: image/task-manager/patch.py:136
+#: image/task-manager/patch.py:139
 msgid "Remove %1 and its saved layout?"
 msgstr ""
 
-#: image/task-manager/patch.py:200
+#: image/task-manager/patch.py:203
 msgid "Configure chart"
 msgstr ""
 
-#: image/task-manager/patch.py:217
+#: image/task-manager/patch.py:220
 msgid ""
 "Build your page with rows, side-by-side groups and charts. Select a chart to choose what it shows. Use the move handle to reorder items. Choose Save Changes when finished, or Discard Changes to undo this edit."
 msgstr ""
 
-#: image/task-manager/patch.py:219 image/task-manager/patch.py:226
+#: image/task-manager/patch.py:222 image/task-manager/patch.py:229
 msgid "Add row"
 msgstr ""
 
-#: image/task-manager/patch.py:220 image/task-manager/patch.py:227
+#: image/task-manager/patch.py:223 image/task-manager/patch.py:230
 msgid "Add heading"
 msgstr ""
 
-#: image/task-manager/patch.py:226
+#: image/task-manager/patch.py:229
 msgctxt "@action"
 msgid "Add Row"
 msgstr ""
 
-#: image/task-manager/patch.py:227
+#: image/task-manager/patch.py:230
 msgctxt "@action"
 msgid "Add Title"
 msgstr ""
 
-#: image/task-manager/patch.py:228
+#: image/task-manager/patch.py:231
 msgctxt "@action"
 msgid "Add Section"
 msgstr ""
 
-#: image/task-manager/patch.py:228
+#: image/task-manager/patch.py:231
 msgid "Add chart"
 msgstr ""
 
-#: image/task-manager/patch.py:229
+#: image/task-manager/patch.py:232
 msgctxt "@action"
 msgid "Add Separator"
 msgstr ""
 
-#: image/task-manager/patch.py:229
+#: image/task-manager/patch.py:232
 msgid "Add divider"
 msgstr ""
 
-#: image/task-manager/patch.py:230
+#: image/task-manager/patch.py:233
 msgctxt "@action"
 msgid "Add Column"
 msgstr ""
 
-#: image/task-manager/patch.py:230
+#: image/task-manager/patch.py:233
 msgid "Add side-by-side group"
 msgstr ""
 
-#: image/task-manager/patch.py:231
+#: image/task-manager/patch.py:234
 msgctxt "@action:inmenu"
 msgid "Minimum"
 msgstr ""
 
-#: image/task-manager/patch.py:231
+#: image/task-manager/patch.py:234
 msgid "Fit to contents"
 msgstr ""
 
-#: image/task-manager/patch.py:232
+#: image/task-manager/patch.py:235
 msgctxt "@action:inmenu"
 msgid "Maximum"
 msgstr ""
 
-#: image/task-manager/patch.py:232
+#: image/task-manager/patch.py:235
 msgid "Use remaining space"
 msgstr ""
 
-#: image/task-manager/patch.py:239
+#: image/task-manager/patch.py:242
 msgid ""
 "Choose a starting chart below, then adjust its title, display style and readings. These choices change only the selected chart."
 msgstr ""
 
-#: image/task-manager/patch.py:241
+#: image/task-manager/patch.py:244
 msgid "Start with a common chart"
 msgstr ""
 
-#: image/task-manager/patch.py:244
+#: image/task-manager/patch.py:247
 msgid "Chart preset"
 msgstr ""
 
-#: image/task-manager/patch.py:248
+#: image/task-manager/patch.py:251
 msgid "Choose a chart…"
 msgstr ""
 
-#: image/task-manager/patch.py:249
+#: image/task-manager/patch.py:252
 msgid "CPU workload"
 msgstr ""
 
-#: image/task-manager/patch.py:250
+#: image/task-manager/patch.py:253
 msgid "Memory use"
 msgstr ""
 
-#: image/task-manager/patch.py:251
+#: image/task-manager/patch.py:254
 msgid "Graphics workload"
 msgstr ""
 
-#: image/task-manager/patch.py:252
+#: image/task-manager/patch.py:255
 msgid "Network traffic"
 msgstr ""
 
-#: image/task-manager/patch.py:253
+#: image/task-manager/patch.py:256
 msgid "Disk activity"
 msgstr ""
 
@@ -12746,10 +12930,6 @@ msgstr "Personalizza la barra Home…"
 msgid "Show previous apps"
 msgstr ""
 
-#: image/dock/patch.py:490
-msgid "Show more apps"
-msgstr ""
-
 #: image/dock/patch.py:854
 msgid "Release to move to Trash"
 msgstr ""
@@ -12772,7 +12952,7 @@ msgstr ""
 msgid "Opening %1 wasn't confirmed"
 msgstr ""
 
-#: image/launcher/coordinator.cpp:360 linux/libexec/monet-quick:7269 linux/libexec/monet-quick:7291
+#: image/launcher/coordinator.cpp:360 linux/libexec/monet-quick:7284 linux/libexec/monet-quick:7306
 msgid "Couldn't open %1"
 msgstr ""
 
@@ -12918,7 +13098,7 @@ msgstr "Chiedi di nuovo e riavvia"
 msgid "You're online"
 msgstr "Sei online"
 
-#: setup/qml/Main.qml:451 linux/libexec/monet-quick:9780
+#: setup/qml/Main.qml:451 linux/libexec/monet-quick:9795
 msgid "Connect to Wi-Fi"
 msgstr "Connettiti al Wi-Fi"
 
@@ -13906,730 +14086,730 @@ msgstr ""
 msgid "Choose a folder without line breaks in its name."
 msgstr ""
 
-#: linux/libexec/monet-quick:4310
+#: linux/libexec/monet-quick:4325
 msgid "The disk changed. Refresh the list and choose it again."
 msgstr "Il disco è cambiato. Aggiorna l'elenco e sceglilo di nuovo."
 
-#: linux/libexec/monet-quick:4312
+#: linux/libexec/monet-quick:4327
 msgid "This drive is in use by the system or is read-only."
 msgstr "Questa unità è in uso dal sistema o è di sola lettura."
 
-#: linux/libexec/monet-quick:4316
+#: linux/libexec/monet-quick:4331
 msgid "Unmount the volumes on this drive first."
 msgstr "Prima smonta i volumi su questa unità."
 
-#: linux/libexec/monet-quick:4323
+#: linux/libexec/monet-quick:4338
 msgid "Choose a size that fits the free space."
 msgstr "Scegli una dimensione che stia nello spazio libero."
 
-#: linux/libexec/monet-quick:4334
+#: linux/libexec/monet-quick:4349
 msgid "This volume changed, is in use, or is read-only."
 msgstr "Questo volume è cambiato, è in uso o è di sola lettura."
 
-#: linux/libexec/monet-quick:4340
+#: linux/libexec/monet-quick:4355
 msgid "Unmount this volume before making changes."
 msgstr "Smonta questo volume prima di modificarlo."
 
-#: linux/libexec/monet-quick:4353
+#: linux/libexec/monet-quick:4368
 msgid "The disk service did not respond."
 msgstr "Il servizio dei dischi non ha risposto."
 
-#: linux/libexec/monet-quick:4355
+#: linux/libexec/monet-quick:4370
 msgid "Check the selected disk, format, size and volume name."
 msgstr ""
 "Controlla il disco selezionato, il formato, la dimensione e il nome del volume."
 
-#: linux/libexec/monet-quick:4533
+#: linux/libexec/monet-quick:4548
 msgid "Recovered installations"
 msgstr ""
 
-#: linux/libexec/monet-quick:4901
+#: linux/libexec/monet-quick:4916
 msgid "Send to your phone"
 msgstr "Invia al tuo telefono"
 
-#: linux/libexec/monet-quick:5101
+#: linux/libexec/monet-quick:5116
 msgid "Steam on %1"
 msgstr "Steam su %1"
 
-#: linux/libexec/monet-quick:5106
+#: linux/libexec/monet-quick:5121
 msgid "Games folder"
 msgstr "Cartella dei giochi"
 
-#: linux/libexec/monet-quick:5190
+#: linux/libexec/monet-quick:5205
 msgid "Saved the last 30 seconds"
 msgstr "Salvati gli ultimi 30 secondi"
 
-#: linux/libexec/monet-quick:5190
+#: linux/libexec/monet-quick:5205
 msgid "In Videos."
 msgstr "In Video."
 
-#: linux/libexec/monet-quick:7270
+#: linux/libexec/monet-quick:7285
 msgid "The Windows app launcher couldn't start. Try again from Files."
 msgstr "Il launcher delle app Windows non si è avviato. Riprova da File."
 
-#: linux/libexec/monet-quick:7293
+#: linux/libexec/monet-quick:7308
 msgid "The program or installer is missing."
 msgstr "Manca il programma o l'installer."
 
-#: linux/libexec/monet-quick:7296
+#: linux/libexec/monet-quick:7311
 msgid ""
 "Windows app support is missing. You can open the file in Windows instead."
 msgstr ""
 "Manca il supporto per le app Windows. Puoi invece aprire il file in Windows."
 
-#: linux/libexec/monet-quick:7304
+#: linux/libexec/monet-quick:7319
 msgid "Starting %1"
 msgstr "Avvio di %1"
 
-#: linux/libexec/monet-quick:7305
+#: linux/libexec/monet-quick:7320
 msgid "Preparing Windows app support can take a few minutes the first time."
 msgstr ""
 "La prima volta, la preparazione del supporto per le app Windows può richiedere qualche minuto."
 
-#: linux/libexec/monet-quick:7314
+#: linux/libexec/monet-quick:7329
 msgid "Windows app support couldn't start. Try opening the file in Windows."
 msgstr ""
 "Il supporto per le app Windows non si è avviato. Prova ad aprire il file in Windows."
 
-#: linux/libexec/monet-quick:7321
+#: linux/libexec/monet-quick:7336
 msgid ""
 "Proton exited with code %1. Check the file and your connection, or try opening it in Windows."
 msgstr ""
 "Proton è uscito con il codice %1. Controlla il file e la connessione, oppure prova ad aprirlo in Windows."
 
-#: linux/libexec/monet-quick:8324
+#: linux/libexec/monet-quick:8339
 msgid "Open it again"
 msgstr "Riapri"
 
-#: linux/libexec/monet-quick:8324
+#: linux/libexec/monet-quick:8339
 msgid "%1 closed unexpectedly"
 msgstr "L'app %1 si è chiusa in modo imprevisto"
 
-#: linux/libexec/monet-quick:9006
+#: linux/libexec/monet-quick:9021
 msgid "Choose a connected screen and a supported size."
 msgstr ""
 
-#: linux/libexec/monet-quick:9011
+#: linux/libexec/monet-quick:9026
 msgid ""
 "The screen size couldn't be changed. Check the display connection and try again."
 msgstr ""
 
-#: linux/libexec/monet-quick:9547
+#: linux/libexec/monet-quick:9562
 msgid "%1 GB free of %2 GB"
 msgstr "%1 GB liberi su %2 GB"
 
-#: linux/libexec/monet-quick:9667
+#: linux/libexec/monet-quick:9682
 msgid "Saved a report"
 msgstr "Rapporto salvato"
 
-#: linux/libexec/monet-quick:9736
+#: linux/libexec/monet-quick:9751
 msgid "Customize Home Bar"
 msgstr ""
 
-#: linux/libexec/monet-quick:9737
+#: linux/libexec/monet-quick:9752
 msgid "Power & Sleep · Automatic screen locking"
 msgstr "Energia e sospensione · Blocco automatico dello schermo"
 
-#: linux/libexec/monet-quick:9738
+#: linux/libexec/monet-quick:9753
 msgid ""
 "stop screen locking; screen keeps locking; automatic screen lock; screen lock timer; disable screen lock; lock the screen"
 msgstr ""
 "disattivare il blocco schermo; blocco automatico dello schermo; lo schermo si blocca da solo"
 
-#: linux/libexec/monet-quick:9739
+#: linux/libexec/monet-quick:9754
 msgid "Download folder"
 msgstr "Cartella dei download"
 
-#: linux/libexec/monet-quick:9739
+#: linux/libexec/monet-quick:9754
 msgid "Storage · Where downloads are saved"
 msgstr "Archiviazione · Dove vengono salvati i download"
 
-#: linux/libexec/monet-quick:9740
+#: linux/libexec/monet-quick:9755
 msgid ""
 "download folder; downloads folder; download path; download location; where downloads go; save downloads"
 msgstr "cartella dei download; posizione dei download; percorso dei download"
 
-#: linux/libexec/monet-quick:9741
+#: linux/libexec/monet-quick:9756
 msgid "Storage · Manage physical drives"
 msgstr "Archiviazione · Gestisci le unità fisiche"
 
-#: linux/libexec/monet-quick:9742
+#: linux/libexec/monet-quick:9757
 msgid ""
 "disks; disk management; format disk; erase disk; create partition; partition manager; external drive"
 msgstr ""
 "dischi; gestione disco; formattare disco; cancellare disco; creare partizione; gestore partizioni; unità esterna; disco esterno"
 
-#: linux/libexec/monet-quick:9744
+#: linux/libexec/monet-quick:9759
 msgid "Battery charge limit"
 msgstr "Limite di carica della batteria"
 
-#: linux/libexec/monet-quick:9744
+#: linux/libexec/monet-quick:9759
 msgid "Power & Sleep · Protect the battery"
 msgstr "Energia e sospensione · Proteggi la batteria"
 
-#: linux/libexec/monet-quick:9745
+#: linux/libexec/monet-quick:9760
 msgid ""
 "battery limit; battery charge limit; charge limit; protect battery; stop charging at 80; battery protection"
 msgstr ""
 "limite di carica della batteria; proteggi la batteria; interrompi la carica a 80"
 
-#: linux/libexec/monet-quick:9747
+#: linux/libexec/monet-quick:9762
 msgid ""
 "Alt Tab; switch apps; open windows; window previews; current monitor; display filter"
 msgstr ""
 
-#: linux/libexec/monet-quick:9750
+#: linux/libexec/monet-quick:9765
 msgid ""
 "focus follows mouse; focus follows pointer; click to focus; hover delay; first click; inactive window"
 msgstr ""
 
-#: linux/libexec/monet-quick:9753
+#: linux/libexec/monet-quick:9768
 msgid ""
 "touchpad clicks; trackpad; three finger middle click; two finger tap; clickfinger; tap and drag; test clicks"
 msgstr ""
 
-#: linux/libexec/monet-quick:9755
+#: linux/libexec/monet-quick:9770
 msgid "Power & Sleep · Temporarily prevent idle sleep and locking"
 msgstr ""
 "Energia e sospensione · Impedisci temporaneamente la sospensione e il blocco per inattività"
 
-#: linux/libexec/monet-quick:9756
+#: linux/libexec/monet-quick:9771
 msgid ""
 "keep awake; stay awake; prevent sleep temporarily; presentation mode; keep screen on"
 msgstr ""
 "mantieni lo schermo acceso; impedisci la sospensione; modalità presentazione"
 
-#: linux/libexec/monet-quick:9758
+#: linux/libexec/monet-quick:9773
 msgid ""
 "password; passwords; wallet; vault; autofill; save passwords; password manager"
 msgstr ""
 
-#: linux/libexec/monet-quick:9759
+#: linux/libexec/monet-quick:9774
 msgid "Make text and windows bigger"
 msgstr ""
 
-#: linux/libexec/monet-quick:9759
+#: linux/libexec/monet-quick:9774
 msgid "Accessibility · Size of everything"
 msgstr ""
 
-#: linux/libexec/monet-quick:9760
+#: linux/libexec/monet-quick:9775
 msgid ""
 "make text bigger; larger text; bigger fonts; text size; screen scaling; small writing; zoom display"
 msgstr ""
 
-#: linux/libexec/monet-quick:9761
+#: linux/libexec/monet-quick:9776
 msgid "Display · Color profiles and test patterns"
 msgstr "Schermo · Profili colore e schemi di prova"
 
-#: linux/libexec/monet-quick:9762
+#: linux/libexec/monet-quick:9777
 msgid ""
 "color profile; colour profile; ICC; OLED; color calibration; colour calibration; display test; monitor test; colors look wrong"
 msgstr ""
 "profilo colore; profilo colori; ICC; OLED; calibrazione colore; calibrazione schermo; test schermo; test monitor; colori sbagliati"
 
-#: linux/libexec/monet-quick:9764
+#: linux/libexec/monet-quick:9779
 msgid "Make the pointer easier to see"
 msgstr ""
 
-#: linux/libexec/monet-quick:9764
+#: linux/libexec/monet-quick:9779
 msgid "Accessibility · Pointer size"
 msgstr ""
 
-#: linux/libexec/monet-quick:9765
+#: linux/libexec/monet-quick:9780
 msgid "mouse pointer; cursor size; bigger cursor; larger pointer; find mouse"
 msgstr ""
 
-#: linux/libexec/monet-quick:9766
+#: linux/libexec/monet-quick:9781
 msgid "Accessibility · Animation and movement"
 msgstr ""
 
-#: linux/libexec/monet-quick:9767
+#: linux/libexec/monet-quick:9782
 msgid "reduce motion; stop animations; less movement; disable animation"
 msgstr ""
 
-#: linux/libexec/monet-quick:9768
+#: linux/libexec/monet-quick:9783
 msgid "Sound · Choose where sound plays"
 msgstr ""
 
-#: linux/libexec/monet-quick:9769
+#: linux/libexec/monet-quick:9784
 msgid ""
 "headphones; earphones; earbuds; speakers; no sound; change audio output; play sound through"
 msgstr ""
 
-#: linux/libexec/monet-quick:9770
+#: linux/libexec/monet-quick:9785
 msgid "Sound · App volume and output"
 msgstr ""
 
-#: linux/libexec/monet-quick:9771
+#: linux/libexec/monet-quick:9786
 msgid "volume mixer; mute an app; route app audio; per-app sound"
 msgstr ""
 
-#: linux/libexec/monet-quick:9773
+#: linux/libexec/monet-quick:9788
 msgid "speaker limit; unplug headphones; headphone disconnect volume"
 msgstr ""
 
-#: linux/libexec/monet-quick:9774
+#: linux/libexec/monet-quick:9789
 msgid "Sound · Automatic output switching"
 msgstr ""
 
-#: linux/libexec/monet-quick:9775
+#: linux/libexec/monet-quick:9790
 msgid ""
 "preferred output order; audio device priority; automatically switch sound outputs"
 msgstr ""
 
-#: linux/libexec/monet-quick:9776
+#: linux/libexec/monet-quick:9791
 msgid "Sound · Microphone volume"
 msgstr ""
 
-#: linux/libexec/monet-quick:9777
+#: linux/libexec/monet-quick:9792
 msgid "microphone; mic; people cannot hear me; input volume; recording sound"
 msgstr ""
 
-#: linux/libexec/monet-quick:9778
+#: linux/libexec/monet-quick:9793
 msgid "Connect a Bluetooth device"
 msgstr ""
 
-#: linux/libexec/monet-quick:9778
+#: linux/libexec/monet-quick:9793
 msgid "Bluetooth · Pair headphones, a mouse or a controller"
 msgstr ""
 
-#: linux/libexec/monet-quick:9779
+#: linux/libexec/monet-quick:9794
 msgid ""
 "bluetooth; pair headphones; connect wireless headphones; pair controller; wireless mouse"
 msgstr ""
 
-#: linux/libexec/monet-quick:9780
+#: linux/libexec/monet-quick:9795
 msgid "Internet · Wireless networks"
 msgstr "Internet · Reti wireless"
 
-#: linux/libexec/monet-quick:9781
+#: linux/libexec/monet-quick:9796
 msgid ""
 "wifi; wi-fi; wireless internet; connect internet; no internet; network connection"
 msgstr ""
 
-#: linux/libexec/monet-quick:9782
+#: linux/libexec/monet-quick:9797
 msgid "LAN settings"
 msgstr "Impostazioni LAN"
 
-#: linux/libexec/monet-quick:9782
+#: linux/libexec/monet-quick:9797
 msgid "Internet · Ethernet and IP settings"
 msgstr "Internet · Impostazioni Ethernet e IP"
 
-#: linux/libexec/monet-quick:9783
+#: linux/libexec/monet-quick:9798
 msgid "lan; ethernet; wired network; network cable; ip address; gateway; dns"
 msgstr ""
 "lan; ethernet; rete cablata; rete via cavo; cavo di rete; indirizzo ip; gateway; dns"
 
-#: linux/libexec/monet-quick:9784
+#: linux/libexec/monet-quick:9799
 msgid "Birthdays and repeating notes"
 msgstr ""
 
-#: linux/libexec/monet-quick:9784
+#: linux/libexec/monet-quick:9799
 msgid "Calendar · Notes that repeat every year, month, week or day"
 msgstr ""
 
-#: linux/libexec/monet-quick:9785
+#: linux/libexec/monet-quick:9800
 msgid ""
 "birthday; birthdays; anniversary; anniversaries; calendar; repeat a note; repeating notes; yearly reminder; monthly reminder; weekly reminder; daily reminder"
 msgstr ""
 
-#: linux/libexec/monet-quick:9786
+#: linux/libexec/monet-quick:9801
 msgid "Storage · Your shared folder and access to Windows files"
 msgstr ""
 
-#: linux/libexec/monet-quick:9787
+#: linux/libexec/monet-quick:9802
 msgid ""
 "windows files; files from windows; shared with windows; shared folder; windows documents"
 msgstr ""
 
-#: linux/libexec/monet-quick:9788
+#: linux/libexec/monet-quick:9803
 msgid "Quiet notifications"
 msgstr ""
 
-#: linux/libexec/monet-quick:9788
+#: linux/libexec/monet-quick:9803
 msgid "Notifications · Do Not Disturb and app popups"
 msgstr ""
 
-#: linux/libexec/monet-quick:9789
+#: linux/libexec/monet-quick:9804
 msgid ""
 "do not disturb; quiet notifications; stop notifications; mute app; popups; focus time"
 msgstr ""
 
-#: linux/libexec/monet-quick:9790
+#: linux/libexec/monet-quick:9805
 msgid "Back up or restore files"
 msgstr ""
 
-#: linux/libexec/monet-quick:9790
+#: linux/libexec/monet-quick:9805
 msgid "Backups · Copies and earlier versions"
 msgstr ""
 
-#: linux/libexec/monet-quick:9791
+#: linux/libexec/monet-quick:9806
 msgid ""
 "backup; back up; restore files; lost file; deleted document; earlier version; undo file changes; file history; time machine; deja dup"
 msgstr ""
 
-#: linux/libexec/monet-quick:9792
+#: linux/libexec/monet-quick:9807
 msgid "Updates · New versions and recovery"
 msgstr ""
 
-#: linux/libexec/monet-quick:9793
+#: linux/libexec/monet-quick:9808
 msgid ""
 "update; updates; upgrade; new version; system rollback; previous working version"
 msgstr ""
 
-#: linux/libexec/monet-quick:9794
+#: linux/libexec/monet-quick:9809
 msgid "Recovery · Review saved settings and shortcuts"
 msgstr ""
 
-#: linux/libexec/monet-quick:9795
+#: linux/libexec/monet-quick:9810
 msgid ""
 "recovery; undo desktop changes; restore settings; undo settings update; repair desktop preferences"
 msgstr ""
 
-#: linux/libexec/monet-quick:9796
+#: linux/libexec/monet-quick:9811
 msgid "Restore work after Windows"
 msgstr ""
 
-#: linux/libexec/monet-quick:9796
+#: linux/libexec/monet-quick:9811
 msgid "Play on Windows · Reopen apps when you return"
 msgstr ""
 
-#: linux/libexec/monet-quick:9797
+#: linux/libexec/monet-quick:9812
 msgid ""
 "restore browser tabs; reopen documents; remember windows; restore session; return from windows; switching systems"
 msgstr ""
 
-#: linux/libexec/monet-quick:9798
+#: linux/libexec/monet-quick:9813
 msgid "Power & Sleep · Your apps come back after a restart"
 msgstr "Energia e sospensione · Le tue app tornano dopo un riavvio"
 
-#: linux/libexec/monet-quick:9799
+#: linux/libexec/monet-quick:9814
 msgid ""
 "reopen apps after restart; apps after reboot; open apps again after restart; remember open apps; restore apps after shutdown; windows where they were"
 msgstr ""
 "riaprire app dopo il riavvio; app dopo il riavvio; ricordare le app aperte; ripristinare app dopo lo spegnimento; finestre dov'erano"
 
-#: linux/libexec/monet-quick:9801
+#: linux/libexec/monet-quick:9816
 msgid "Choose default apps"
 msgstr ""
 
-#: linux/libexec/monet-quick:9801
+#: linux/libexec/monet-quick:9816
 msgid "Default Apps · Browser, email and files"
 msgstr ""
 
-#: linux/libexec/monet-quick:9802
+#: linux/libexec/monet-quick:9817
 msgid "default apps; change default browser; open with; email app; pdf app"
 msgstr ""
 
-#: linux/libexec/monet-quick:9803
-msgid "Personalize Monet and manage your devices"
-msgstr ""
-
-#: linux/libexec/monet-quick:9804
-msgid ""
-"control panel; system preferences; system settings; gnome settings; kde settings"
-msgstr ""
-
-#: linux/libexec/monet-quick:9808
-msgid "Browse folders and connected drives"
-msgstr ""
-
-#: linux/libexec/monet-quick:9809
-msgid ""
-"file explorer; windows explorer; finder; file manager; dolphin; nautilus; nemo; thunar"
-msgstr ""
-
-#: linux/libexec/monet-quick:9810
-msgid "Text Editor"
-msgstr ""
-
-#: linux/libexec/monet-quick:9810
-msgid "Edit plain text and code"
-msgstr ""
-
-#: linux/libexec/monet-quick:9811
-msgid ""
-"notepad; notepad++; textedit; text editor; kate; gedit; gnome text editor; mousepad"
-msgstr ""
-
-#: linux/libexec/monet-quick:9812
-msgid "See running apps, CPU, graphics, memory, network and temperatures"
-msgstr ""
-
-#: linux/libexec/monet-quick:9813
-msgid ""
-"task manager; activity monitor; system monitor; running apps; cpu usage; memory usage; processes; performance; graphics; gpu; temperature; fans; network; disk activity"
-msgstr ""
-
-#: linux/libexec/monet-quick:9814
-msgid "Capture your screen or a selected area"
-msgstr ""
-
-#: linux/libexec/monet-quick:9815
-msgid ""
-"snipping tool; snip and sketch; screenshot; screen capture; spectacle; gnome screenshot"
-msgstr ""
-
-#: linux/libexec/monet-quick:9816
-msgid "Open and extract compressed files"
-msgstr ""
-
-#: linux/libexec/monet-quick:9817
-msgid ""
-"7-zip; 7zip; winrar; archive utility; archive manager; file roller; extract zip; unzip"
-msgstr ""
-
 #: linux/libexec/monet-quick:9818
-msgid "Read PDFs and annotate documents"
+msgid "Personalize Monet and manage your devices"
 msgstr ""
 
 #: linux/libexec/monet-quick:9819
 msgid ""
+"control panel; system preferences; system settings; gnome settings; kde settings"
+msgstr ""
+
+#: linux/libexec/monet-quick:9823
+msgid "Browse folders and connected drives"
+msgstr ""
+
+#: linux/libexec/monet-quick:9824
+msgid ""
+"file explorer; windows explorer; finder; file manager; dolphin; nautilus; nemo; thunar"
+msgstr ""
+
+#: linux/libexec/monet-quick:9825
+msgid "Text Editor"
+msgstr ""
+
+#: linux/libexec/monet-quick:9825
+msgid "Edit plain text and code"
+msgstr ""
+
+#: linux/libexec/monet-quick:9826
+msgid ""
+"notepad; notepad++; textedit; text editor; kate; gedit; gnome text editor; mousepad"
+msgstr ""
+
+#: linux/libexec/monet-quick:9827
+msgid "See running apps, CPU, graphics, memory, network and temperatures"
+msgstr ""
+
+#: linux/libexec/monet-quick:9828
+msgid ""
+"task manager; activity monitor; system monitor; running apps; cpu usage; memory usage; processes; performance; graphics; gpu; temperature; fans; network; disk activity"
+msgstr ""
+
+#: linux/libexec/monet-quick:9829
+msgid "Capture your screen or a selected area"
+msgstr ""
+
+#: linux/libexec/monet-quick:9830
+msgid ""
+"snipping tool; snip and sketch; screenshot; screen capture; spectacle; gnome screenshot"
+msgstr ""
+
+#: linux/libexec/monet-quick:9831
+msgid "Open and extract compressed files"
+msgstr ""
+
+#: linux/libexec/monet-quick:9832
+msgid ""
+"7-zip; 7zip; winrar; archive utility; archive manager; file roller; extract zip; unzip"
+msgstr ""
+
+#: linux/libexec/monet-quick:9833
+msgid "Read PDFs and annotate documents"
+msgstr ""
+
+#: linux/libexec/monet-quick:9834
+msgid ""
 "preview; adobe reader; acrobat reader; pdf reader; document viewer; okular; evince"
 msgstr ""
 
-#: linux/libexec/monet-quick:9820
+#: linux/libexec/monet-quick:9835
 msgid "Find and install apps for Monet"
 msgstr ""
 
-#: linux/libexec/monet-quick:9821
+#: linux/libexec/monet-quick:9836
 msgid ""
 "app store; microsoft store; software center; software centre; gnome software; discover; bazaar"
 msgstr ""
 
-#: linux/libexec/monet-quick:9849
+#: linux/libexec/monet-quick:9864
 msgid "how can i do please my the a an to where is are find open"
 msgstr ""
 
-#: linux/libexec/monet-quick:10034
+#: linux/libexec/monet-quick:10049
 msgid "Windows installer"
 msgstr "Installer di Windows"
 
-#: linux/libexec/monet-quick:10035
+#: linux/libexec/monet-quick:10050
 msgid "Linux package"
 msgstr "Pacchetto Linux"
 
-#: linux/libexec/monet-quick:10036 linux/libexec/monet-files-tools:920
+#: linux/libexec/monet-quick:10051 linux/libexec/monet-files-tools:920
 msgid "Linux application"
 msgstr ""
 
-#: linux/libexec/monet-quick:10036
+#: linux/libexec/monet-quick:10051
 msgid "Downloaded app"
 msgstr "App scaricata"
 
-#: linux/libexec/monet-quick:10080
+#: linux/libexec/monet-quick:10095
 msgid "Open application?"
 msgstr "Aprire l'applicazione?"
 
-#: linux/libexec/monet-quick:10081
+#: linux/libexec/monet-quick:10096
 msgid "Open this downloaded application?"
 msgstr "Aprire questa applicazione scaricata?"
 
-#: linux/libexec/monet-quick:10527
-msgid "Waiting to reopen."
-msgstr ""
-
-#: linux/libexec/monet-quick:10528
-msgid ""
-"The Windows trip hasn't been confirmed. Your saved recovery checkpoint is still available."
-msgstr ""
-
-#: linux/libexec/monet-quick:10529
-msgid "Opening and checking its window…"
-msgstr ""
-
-#: linux/libexec/monet-quick:10530
-msgid "Opened a window. The app controls its own tabs and documents."
-msgstr ""
-
-#: linux/libexec/monet-quick:10531
-msgid "Already running; left as it was. Its saved work was not opened again."
-msgstr ""
-
-#: linux/libexec/monet-quick:10532
-msgid ""
-"Opening wasn't confirmed. Retry checks an existing launch before opening another."
-msgstr ""
-
-#: linux/libexec/monet-quick:10533
-msgid ""
-"A previous version left this app closed because the password vault was locked."
-msgstr ""
-
-#: linux/libexec/monet-quick:10534
-msgid "This app is no longer installed. Install it again, then retry."
-msgstr ""
-
-#: linux/libexec/monet-quick:10535
-msgid "Saved folder tabs and split views reopened."
-msgstr ""
-
-#: linux/libexec/monet-quick:10536
-msgid ""
-"Folder tabs could not be confirmed. Reconnect any missing drives, then retry."
-msgstr ""
-
-#: linux/libexec/monet-quick:10537
-msgid "Files reopened. Its previous folders and tabs could not be saved."
-msgstr ""
-"File si è riaperto. Non è stato possibile salvare le cartelle e le schede precedenti."
-
-#: linux/libexec/monet-quick:10538
-msgid "The browser reopened its saved normal tabs. Private tabs stay closed."
-msgstr ""
-
-#: linux/libexec/monet-quick:10539
-msgid "Browser opened normally, following its own tab-restore preference."
-msgstr ""
-
-#: linux/libexec/monet-quick:10540
-msgid ""
-"The saved browser session is no longer available. You can open the browser normally."
-msgstr ""
-
-#: linux/libexec/monet-quick:10541
-msgid ""
-"Private or unsupported browser session left closed. You can open the browser normally."
-msgstr ""
-
 #: linux/libexec/monet-quick:10542
-msgid ""
-"Some windows or browser profiles reopened. Others are unavailable or still waiting to be confirmed."
+msgid "Waiting to reopen."
 msgstr ""
 
 #: linux/libexec/monet-quick:10543
 msgid ""
-"The app opened with requests for its saved documents. Check the app for any unsaved changes."
+"The Windows trip hasn't been confirmed. Your saved recovery checkpoint is still available."
 msgstr ""
 
 #: linux/libexec/monet-quick:10544
+msgid "Opening and checking its window…"
+msgstr ""
+
+#: linux/libexec/monet-quick:10545
+msgid "Opened a window. The app controls its own tabs and documents."
+msgstr ""
+
+#: linux/libexec/monet-quick:10546
+msgid "Already running; left as it was. Its saved work was not opened again."
+msgstr ""
+
+#: linux/libexec/monet-quick:10547
+msgid ""
+"Opening wasn't confirmed. Retry checks an existing launch before opening another."
+msgstr ""
+
+#: linux/libexec/monet-quick:10548
+msgid ""
+"A previous version left this app closed because the password vault was locked."
+msgstr ""
+
+#: linux/libexec/monet-quick:10549
+msgid "This app is no longer installed. Install it again, then retry."
+msgstr ""
+
+#: linux/libexec/monet-quick:10550
+msgid "Saved folder tabs and split views reopened."
+msgstr ""
+
+#: linux/libexec/monet-quick:10551
+msgid ""
+"Folder tabs could not be confirmed. Reconnect any missing drives, then retry."
+msgstr ""
+
+#: linux/libexec/monet-quick:10552
+msgid "Files reopened. Its previous folders and tabs could not be saved."
+msgstr ""
+"File si è riaperto. Non è stato possibile salvare le cartelle e le schede precedenti."
+
+#: linux/libexec/monet-quick:10553
+msgid "The browser reopened its saved normal tabs. Private tabs stay closed."
+msgstr ""
+
+#: linux/libexec/monet-quick:10554
+msgid "Browser opened normally, following its own tab-restore preference."
+msgstr ""
+
+#: linux/libexec/monet-quick:10555
+msgid ""
+"The saved browser session is no longer available. You can open the browser normally."
+msgstr ""
+
+#: linux/libexec/monet-quick:10556
+msgid ""
+"Private or unsupported browser session left closed. You can open the browser normally."
+msgstr ""
+
+#: linux/libexec/monet-quick:10557
+msgid ""
+"Some windows or browser profiles reopened. Others are unavailable or still waiting to be confirmed."
+msgstr ""
+
+#: linux/libexec/monet-quick:10558
+msgid ""
+"The app opened with requests for its saved documents. Check the app for any unsaved changes."
+msgstr ""
+
+#: linux/libexec/monet-quick:10559
 msgid ""
 "Some saved documents are unavailable. Reconnect their drive, then choose Retry documents, or check Backups."
 msgstr ""
 
-#: linux/libexec/monet-quick:10545
+#: linux/libexec/monet-quick:10560
 msgid ""
 "The editor's final document list could not be confirmed. Files saved under new names during switching may need to be opened from the editor's recent files."
 msgstr ""
 
-#: linux/libexec/monet-quick:10546
+#: linux/libexec/monet-quick:10561
 msgid "This recovery checkpoint has expired. You can open the app normally."
 msgstr ""
 
-#: linux/libexec/monet-quick:10550
+#: linux/libexec/monet-quick:10565
 msgid "Private browsing stays closed. You can open the browser normally."
 msgstr ""
 "La navigazione privata resta chiusa. Puoi aprire il browser normalmente."
 
-#: linux/libexec/monet-quick:10606
+#: linux/libexec/monet-quick:10621
 msgid "Some apps didn't reopen"
 msgstr "Alcune app non si sono riaperte"
 
-#: linux/libexec/monet-quick:10607
+#: linux/libexec/monet-quick:10622
 msgid ""
 "Everything else is back where it was. Review what's missing and try again."
 msgstr "Tutto il resto è tornato dov'era. Controlla cosa manca e riprova."
 
-#: linux/libexec/monet-quick:10611
+#: linux/libexec/monet-quick:10626
 msgid "Back in Monet"
 msgstr ""
 
-#: linux/libexec/monet-quick:10611
+#: linux/libexec/monet-quick:10626
 msgid "Review return"
 msgstr ""
 
-#: linux/libexec/monet-quick:10612
+#: linux/libexec/monet-quick:10627
 msgid "Some work needs attention. Review what opened and what you can retry."
 msgstr ""
 
-#: linux/libexec/monet-quick:10613
+#: linux/libexec/monet-quick:10628
 msgid "Review which apps reopened and how they handled your saved work."
 msgstr ""
 
-#: linux/libexec/monet-quick:10821
+#: linux/libexec/monet-quick:10836
 msgid "Your screenshots and clips from Windows are in Pictures and Videos."
 msgstr "I tuoi screenshot e le clip di Windows sono in Immagini e Video."
 
-#: linux/libexec/monet-quick:10823
+#: linux/libexec/monet-quick:10838
 msgid "Your screenshots from Windows are in Pictures › Screenshots."
 msgstr "I tuoi screenshot di Windows sono in Immagini › Screenshots."
 
-#: linux/libexec/monet-quick:10825
+#: linux/libexec/monet-quick:10840
 msgid "Your clips from Windows are in Videos."
 msgstr "Le tue clip di Windows sono in Video."
 
-#: linux/libexec/monet-quick:11036
+#: linux/libexec/monet-quick:11051
 msgid "The drive couldn't be opened. Try plugging it in again."
 msgstr "Impossibile aprire l’unità. Prova a ricollegarla."
 
-#: linux/libexec/monet-quick:11040
+#: linux/libexec/monet-quick:11055
 msgid "earlier"
 msgstr "precedenti"
 
-#: linux/libexec/monet-quick:11044
+#: linux/libexec/monet-quick:11059
 msgid "Monet can't write on this drive."
 msgstr "Monet non può scrivere su questa unità."
 
-#: linux/libexec/monet-quick:11061 linux/libexec/monet-quick:11086
+#: linux/libexec/monet-quick:11079 linux/libexec/monet-quick:11104
 msgid ""
 "The copy didn't finish. Monet tries again the next time the drive is plugged in."
 msgstr ""
 "La copia non è finita. Monet riprova la prossima volta che l’unità viene collegata."
 
-#: linux/libexec/monet-quick:11102
+#: linux/libexec/monet-quick:11120
 msgid "Your files haven't been copied for a week"
 msgstr "I tuoi file non vengono copiati da una settimana"
 
-#: linux/libexec/monet-quick:11103
+#: linux/libexec/monet-quick:11121
 msgid "Plug in %1 and Monet copies them."
 msgstr "Collega %1 e Monet li copia."
 
-#: linux/libexec/monet-quick:11103
+#: linux/libexec/monet-quick:11121
 msgid "your backup drive"
 msgstr "la tua unità di backup"
 
-#: linux/libexec/monet-quick:11120
+#: linux/libexec/monet-quick:11138
 msgid "Your files from Windows are here"
 msgstr "I tuoi file di Windows sono qui"
 
-#: linux/libexec/monet-quick:11121
+#: linux/libexec/monet-quick:11139
 msgid "In Documents, Pictures, Music, Videos, Downloads and on the desktop."
 msgstr "In Documenti, Immagini, Musica, Video, Download e sul desktop."
 
-#: linux/libexec/monet-quick:11308
+#: linux/libexec/monet-quick:11326
 msgid "Only one sound output is available."
 msgstr ""
 
-#: linux/libexec/monet-quick:11308
+#: linux/libexec/monet-quick:11326
 msgid "No sound output is available."
 msgstr ""
 
-#: linux/libexec/monet-quick:11315
+#: linux/libexec/monet-quick:11333
 msgid "The sound output could not be changed."
 msgstr ""
 
-#: linux/libexec/monet-quick:11625
+#: linux/libexec/monet-quick:11643
 msgid "Choose a complete Windows 11 ISO file on this PC or a connected drive."
 msgstr ""
 "Scegli un file ISO completo di Windows 11 su questo PC o su un'unità collegata."
 
-#: linux/libexec/monet-quick:11794
+#: linux/libexec/monet-quick:11812
 msgid "Low accessory battery"
 msgstr ""
 
-#: linux/libexec/monet-quick:11795
+#: linux/libexec/monet-quick:11813
 msgid "%1 has %2% battery remaining."
 msgstr ""
 
-#: linux/libexec/monet-quick:11864
+#: linux/libexec/monet-quick:11882
 msgid "Couldn't check phones. Try again."
 msgstr ""
 
-#: linux/libexec/monet-quick:12117
+#: linux/libexec/monet-quick:12135
 msgid "Windows can't get this program this time."
 msgstr "Windows non può ricevere questo programma questa volta."
 
-#: linux/libexec/monet-quick:12162
+#: linux/libexec/monet-quick:12181
 msgid "This PC"
 msgstr ""
 
@@ -15088,15 +15268,15 @@ msgid ""
 msgstr ""
 "Apri Trasferimenti in File per vedere il problema o riprovare. I file parziali sono stati mantenuti."
 
-#: linux/libexec/monet-rest:456 linux/share/monet/utilities/network_page.py:120
+#: linux/libexec/monet-rest:457 linux/share/monet/utilities/network_page.py:120
 msgid "Open Task Manager"
 msgstr "Apri Gestione attività"
 
-#: linux/libexec/monet-rest:474
+#: linux/libexec/monet-rest:475
 msgid "Memory is almost full"
 msgstr "La memoria è quasi piena"
 
-#: linux/libexec/monet-rest:475
+#: linux/libexec/monet-rest:476
 msgid ""
 "Closing an app you don't need keeps your PC responsive. Using the most now: %1."
 msgstr ""
@@ -16341,16 +16521,8 @@ msgstr ""
 msgid "JPEG image"
 msgstr ""
 
-#: linux/share/monet/utilities/compress_page.py:103
-msgid "PNG image"
-msgstr ""
-
 #: linux/share/monet/utilities/compress_page.py:106
 msgid "HEIC image"
-msgstr ""
-
-#: linux/share/monet/utilities/compress_page.py:107
-msgid "PDF document"
 msgstr ""
 
 #: linux/share/monet/utilities/compress_page.py:108

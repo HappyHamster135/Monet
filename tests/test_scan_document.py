@@ -1,4 +1,5 @@
 """Feeder source validation, PDF page fidelity and atomic failure handling."""
+import importlib.util
 import os
 from pathlib import Path
 import sys
@@ -16,6 +17,7 @@ SOURCE_TEXT = """
     --duplex[=(yes|no)] [inactive]
 """
 OPTIONS = dict(ok=True, sources=[dict(value='ADF Front', feeder=True)], source='ADF Front', duplex=False, feeder=True)
+HAS_QT = importlib.util.find_spec('PySide6') is not None
 
 
 class Documents(unittest.TestCase):
@@ -106,6 +108,7 @@ class Documents(unittest.TestCase):
         with Image.open(path) as image: image.verify()  # Structure alone passes.
         with self.assertRaises(work.Problem): scan.png_size(path)
 
+    @unittest.skipUnless(HAS_QT, 'native Qt PDF writer')
     def test_preexisting_file_and_destination_replacement_are_preserved(self):
         destination = Path(self.request['destination'])
         destination.write_text('keep')
@@ -116,11 +119,13 @@ class Documents(unittest.TestCase):
         with self.assertRaises(work.Problem): self.run_scan()
         self.assert_clean()
 
-    def test_cancel_during_acquisition_and_pdf_export_publish_nothing(self):
+    def test_cancel_during_acquisition_publishes_nothing(self):
         self.jobs.cancel()
         with self.assertRaises(work.Problem): self.run_scan()
         self.assert_clean()
-        (self.jobs.root / 'cancel').unlink()
+
+    @unittest.skipUnless(HAS_QT, 'native Qt PDF writer')
+    def test_cancel_during_pdf_export_publishes_nothing(self):
         original = scan.pdf
         def cancelled(*args):
             self.jobs.cancel()
@@ -129,6 +134,7 @@ class Documents(unittest.TestCase):
             with self.assertRaises(work.Problem): self.run_scan()
         self.assert_clean()
 
+    @unittest.skipUnless(HAS_QT, 'native Qt PDF writer')
     def test_disk_flush_failure_does_not_publish_pdf(self):
         original = os.fsync
         def fail(fd):
@@ -139,6 +145,7 @@ class Documents(unittest.TestCase):
             with self.assertRaises(OSError): self.run_scan()
         self.assert_clean()
 
+    @unittest.skipUnless(HAS_QT, 'native Qt PDF writer')
     def test_pdf_page_count_dimensions_orientation_and_order(self):
         from PySide6.QtCore import QCoreApplication, QSize
         from PySide6.QtPdf import QPdfDocument
