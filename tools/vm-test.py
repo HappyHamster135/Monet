@@ -437,8 +437,8 @@ def tour(vm, run):
     run.checked_shot("files", FILES_WINDOWS)
     vm.keys("alt-f4")
     time.sleep(3)
-    # Monet's Command Bar uses Super+R. Alt+Space belongs to window controls
-    # on this desktop and cannot open search when only the desktop is active.
+    # Exercise Monet's documented Command Bar shortcut and verify its owner:
+    # upstream recording defaults have also claimed Super+R in newer Plasma.
     open_shortcut(vm, "meta_l-r", RUNNER_WINDOWS)
     type_in(vm, RUNNER_WINDOWS, "monet-settings")
     time.sleep(3)

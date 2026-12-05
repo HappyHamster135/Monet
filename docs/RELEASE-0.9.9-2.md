@@ -522,11 +522,14 @@ native launcher's isolation assertion, and Qt's test wait could starve the
 Python AppImage worker. Both fixtures are corrected; the launcher checks pass
 and five consecutive AppImage modules pass (35 checks, no skips).
 
-Candidate qualification found a walkthrough error after Files closed: the test
-tried Alt+Space to open KRunner, although Monet documents Super+R for the Command
-Bar and reserves Alt+Space for window controls. The walkthrough now uses Super+R
-and still verifies the active application before typing or capturing Settings.
-An incomplete walkthrough continues to block the release draft.
+Candidate qualification found missing search shortcuts after Files closed.
+KRunner's desktop definition lives in KDE's `kglobalaccel` directory, which the
+default-key reader had missed. Its default shortcuts are now read correctly and
+restored for unchanged Monet-owned bindings. Newer Screenshot defaults also
+claim Super+R: Monet keeps its other recording shortcuts while freeing Super+R
+for the Command Bar. Custom search and recording bindings remain unchanged.
+The walkthrough now exercises Super+R and verifies the active application before
+typing or capturing Settings. An incomplete walkthrough still blocks the draft.
 
 The signed `0.9.9-2-beta.2` AMD/Intel candidate completed an upgrade from the public
 `0.9.9-1-beta.2`, a second boot, and a rollback through Settings in an isolated

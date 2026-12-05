@@ -1419,8 +1419,8 @@ leave alone), applies at once.
   (`decorationHasAlpha`, a frame top of at most 4 pixels). Apps drawing their own
   (GTK, Chromium, Electron, Zen, Monet's apps) are unchanged; never full-screen
   windows, Plasma's or KWin's own, nor under a menu, another window or a panel
-  along that edge (hidden ones too), nor in the overview. KWin's keys stay
-  (Alt+F3, Alt+Space). KWin moves only the active window: the script activates
+  along that edge (hidden ones too), nor in the overview. Alt+F3 still opens
+  KWin's window menu. KWin moves only the active window: the script activates
   it first and waits for an X11 app to take the focus. Touch screens have no
   pointer to bring the bar: on a tablet, turn it off.
 

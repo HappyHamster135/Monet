@@ -13,7 +13,7 @@
  * Never for a window that draws its own title bar (GTK, Chromium, Zen, Monet's own apps), one
  * that's full screen (games), Plasma's or KWin's own, or under a menu or panel. Pointing at an
  * exposed top edge reveals its controls even when another ordinary app overlaps their position.
- * The keys stay KWin's: Alt+F3 and Alt+Space open the window's menu as before.
+ * KWin's Alt+F3 shortcut still opens the window's menu.
  * Settings → Light & Wallpaper turns it off (monet-quick pref titles: kwinrc [Script-monet-titles]
  * Hover, and monet-light gives the windows their glass title bars back).
  */

@@ -425,7 +425,10 @@ fi
 SHORTCUTS=kglobalshortcutsrc
 # The keys a menu entry (or one of its actions) comes with: X-KDE-Shortcuts, tab-separated.
 desktop_keys() { # desktop_keys <desktop id> <_launch or action>
-    for dir in "$DATA/applications" "$DATADIR/applications" /usr/share/applications; do
+    # KRunner lives in kglobalaccel rather than the application menu. Keep the
+    # account's definitions ahead of system defaults in either location.
+    for dir in "$DATA/kglobalaccel" "$DATA/applications" "$DATADIR/kglobalaccel" "$DATADIR/applications" \
+               /usr/share/kglobalaccel /usr/share/applications; do
         [ -f "$dir/$1" ] || continue
         awk -v want="$([ "$2" = _launch ] && echo "[Desktop Entry]" || echo "[Desktop Action $2]")" '
             /^\[/ { here = ($0 == want) }
@@ -480,6 +483,35 @@ screenshot_keys() {
         kw "${config[@]}" --key _launch none
     fi
 }
+command_bar_keys() {
+    local runner=org.kde.krunner.desktop recorder=org.kde.spectacle.desktop now defaults tab key remaining
+    local -a config=(--file "$SHORTCUTS" --group services)
+    tab=$'\t'
+    now="$(kreadconfig6 "${config[@]}" --group "$runner" --key _launch)"
+    defaults="$(desktop_keys "$runner" _launch)"
+    # Older Monet recorded only Super+R when it missed kglobalaccel's desktop
+    # file. Restore KDE's other keys only when the profile still owns that value.
+    if [ "$now" = Meta+R ] && [ -n "$defaults" ]; then
+        case "$tab$defaults$tab" in *"${tab}Meta+R${tab}"*) ;;
+            *) defaults+="${tab}Meta+R" ;; esac
+        look "${config[@]}" --group "$runner" --key _launch "$defaults"
+    fi
+    # New accounts receive Super+R below. Existing custom search bindings stay.
+    if [ -e "$CONFIG/monet/keys-windows" ]; then
+        case "$tab$now$tab" in *"${tab}Meta+R${tab}"*) ;; *) return 0 ;; esac
+    fi
+    defaults="$(desktop_keys "$recorder" RecordRegion)"
+    case "$tab$defaults$tab" in *"${tab}Meta+R${tab}"*) ;; *) return 0 ;; esac
+    now="$(kreadconfig6 "${config[@]}" --group "$recorder" --key RecordRegion --default unset)"
+    [ "$now" = unset ] || [ "$now" = "$defaults" ] || return 0
+    # Spectacle also claims Super+R in newer Plasma. Keep all its other default
+    # recording keys; never replace an explicit custom recording shortcut.
+    remaining=""
+    while IFS= read -r key; do
+        [ "$key" = Meta+R ] || [ -z "$key" ] || remaining+="${remaining:+$tab}$key"
+    done < <(printf '%s\n' "$defaults" | tr '\t' '\n')
+    MONET_PROFILE_FORCE=1 look "${config[@]}" --group "$recorder" --key RecordRegion "${remaining:-none}"
+}
 if [ "${1:-}" = --keys ]; then
     # These defaults target separate shortcuts. Share the profile process and
     # journal read, flushing before each completion receipt. Other look modes
@@ -508,6 +540,7 @@ if [ "${1:-}" = --keys ]; then
         [ "$failed" = 0 ] && mkdir -p "$CONFIG/monet" && touch "$CONFIG/monet/keys-094"
     fi
     screenshot_keys
+    command_bar_keys
     flush_keys
     [ -e "$CONFIG/monet/keys-windows" ] && exit "$failed"
     add_launch org.kde.plasma-systemmonitor.desktop _launch "Ctrl+Shift+Esc"

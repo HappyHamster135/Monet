@@ -445,6 +445,60 @@ class ProfileUpgrades(unittest.TestCase):
         subprocess.run([str(look), "--keys"], env=self.env, check=True)
         self.assertEqual(rc.read_text(), updated)
 
+    def command_bar_fixture(self):
+        share = self.root / 'share'
+        definitions = share / 'kglobalaccel'; definitions.mkdir(parents=True)
+        (definitions / 'org.kde.krunner.desktop').write_text(
+            '[Desktop Entry]\nX-KDE-Shortcuts=Alt+Space,Alt+F2,Search\n')
+        (definitions / 'org.kde.spectacle.desktop').write_text(
+            '[Desktop Entry]\n[Desktop Action RecordRegion]\nX-KDE-Shortcuts=Meta+Shift+R,Meta+R\n')
+        look = self.root / 'monet-look'
+        look.write_text((ROOT / 'linux/libexec/monet-look').read_text()
+                        .replace('@LIBEXECDIR@', str(self.root)).replace('@DATADIR@', str(share))
+                        .replace('/usr/share/kglobalaccel', str(share / 'kglobalaccel'))
+                        .replace('/usr/share/applications', str(share / 'applications')))
+        look.chmod(0o755)
+        runner = ['--file', 'kglobalshortcutsrc', '--group', 'services',
+                  '--group', 'org.kde.krunner.desktop', '--key', '_launch']
+        recorder = ['--file', 'kglobalshortcutsrc', '--group', 'services',
+                    '--group', 'org.kde.spectacle.desktop', '--key', 'RecordRegion']
+        return look, runner, recorder
+
+    def shortcut_value(self, args):
+        return subprocess.check_output(['kreadconfig6', *args, '--default', 'MISSING'],
+                                       env=self.env, text=True).removesuffix('\n')
+
+    def test_fresh_search_keeps_kde_defaults_without_recording_conflict(self):
+        look, runner, recorder = self.command_bar_fixture()
+        subprocess.run([str(look), '--keys'], env=self.env, check=True, timeout=30)
+        self.assertEqual(self.shortcut_value(runner), 'Alt+Space\tAlt+F2\tSearch\tMeta+R')
+        self.assertEqual(self.shortcut_value(recorder), 'Meta+Shift+R')
+        before = (self.config / 'kglobalshortcutsrc').read_bytes()
+        subprocess.run([str(look), '--keys'], env=self.env, check=True, timeout=30)
+        self.assertEqual((self.config / 'kglobalshortcutsrc').read_bytes(), before)
+
+    def test_owned_search_migrates_but_custom_search_and_recording_stay(self):
+        look, runner, recorder = self.command_bar_fixture()
+        self.call('put', *runner, 'Meta+R')
+        (self.config / 'monet').mkdir(exist_ok=True)
+        for stamp in ('keys-094', 'keys-windows'):
+            (self.config / 'monet' / stamp).touch()
+        subprocess.run([str(look), '--keys'], env=self.env, check=True, timeout=30)
+        self.assertEqual(self.shortcut_value(runner), 'Alt+Space\tAlt+F2\tSearch\tMeta+R')
+        for value in ('Meta+R', 'Meta+Ctrl+Q', 'none', ''):
+            subprocess.run(['kwriteconfig6', *runner, value], env=self.env, check=True)
+            subprocess.run(['kwriteconfig6', *recorder, value], env=self.env, check=True)
+            subprocess.run([str(look), '--keys'], env=self.env, check=True, timeout=30)
+            self.assertEqual(self.shortcut_value(runner), value)
+            self.assertEqual(self.shortcut_value(recorder), value)
+
+    def test_explicit_upstream_recording_defaults_lose_only_conflicting_key(self):
+        look, runner, recorder = self.command_bar_fixture()
+        # A saved copy of the upstream defaults still needs the same migration.
+        subprocess.run(['kwriteconfig6', *recorder, 'Meta+Shift+R\tMeta+R'], env=self.env, check=True)
+        subprocess.run([str(look), '--keys'], env=self.env, check=True, timeout=30)
+        self.assertEqual(self.shortcut_value(recorder), 'Meta+Shift+R')
+
     def test_before_desktop_job_keeps_menu_and_tray_choices_without_old_stamps(self):
         rc = self.config / "plasma-org.kde.plasma.desktop-appletsrc"
         rc.write_text('[ActionPlugins][0]\nRightButton;NoModifier=\n'
