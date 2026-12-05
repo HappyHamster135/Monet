@@ -81,11 +81,11 @@ class DesktopTour(unittest.TestCase):
     def test_interrupted_launch_retries_but_stops_after_three_attempts(self):
         machine = Mock()
         with patch.object(vm, 'require_focus', side_effect=[RuntimeError('steam'), {'resource': 'krunner'}]):
-            self.assertEqual(vm.open_shortcut(machine, 'alt-spc', vm.RUNNER_WINDOWS)['resource'], 'krunner')
-        self.assertEqual([call.args for call in machine.keys.call_args_list], [('alt-spc',), ('esc',), ('alt-spc',)])
+            self.assertEqual(vm.open_shortcut(machine, 'meta_l-r', vm.RUNNER_WINDOWS)['resource'], 'krunner')
+        self.assertEqual([call.args for call in machine.keys.call_args_list], [('meta_l-r',), ('esc',), ('meta_l-r',)])
         machine.reset_mock()
         with patch.object(vm, 'require_focus', side_effect=RuntimeError('steam')):
-            with self.assertRaises(RuntimeError): vm.open_shortcut(machine, 'alt-spc', vm.RUNNER_WINDOWS)
+            with self.assertRaises(RuntimeError): vm.open_shortcut(machine, 'meta_l-r', vm.RUNNER_WINDOWS)
         self.assertEqual(len(machine.keys.call_args_list), 5)
         machine.type.assert_not_called()
 

@@ -521,3 +521,22 @@ desktop run also exposed two fixture issues: nested TMPDIR paths violated the
 native launcher's isolation assertion, and Qt's test wait could starve the
 Python AppImage worker. Both fixtures are corrected; the launcher checks pass
 and five consecutive AppImage modules pass (35 checks, no skips).
+
+Candidate qualification found a walkthrough error after Files closed: the test
+tried Alt+Space to open KRunner, although Monet documents Super+R for the Command
+Bar and reserves Alt+Space for window controls. The walkthrough now uses Super+R
+and still verifies the active application before typing or capturing Settings.
+An incomplete walkthrough continues to block the release draft.
+
+The signed `0.9.9-2-beta.2` AMD/Intel candidate completed an upgrade from the public
+`0.9.9-1-beta.2`, a second boot, and a rollback through Settings in an isolated
+Secure Boot VM with SELinux enforcing. Downloads navigation, editable Startup
+entries and icons, Task Manager controls, real Flatpak permission changes and app
+restore/retry were checked on the installed image. Bambu Studio's official
+2.9.2.62 AppImage opened and sliced a local cube; its main window did not receive
+duplicate Monet controls, its dialogs retained controls, and Task Manager found
+and restored its minimized window. Bambu's own restore-from-maximized button did
+not restore the window; Alt+F3's Maximize toggle did. The same limitation occurred
+without Monet's title script and with Breeze, so it remains a documented app
+compatibility limitation. These candidate results do not replace the required
+fresh-install walkthrough or physical hardware qualification.

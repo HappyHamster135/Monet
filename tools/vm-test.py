@@ -437,7 +437,9 @@ def tour(vm, run):
     run.checked_shot("files", FILES_WINDOWS)
     vm.keys("alt-f4")
     time.sleep(3)
-    open_shortcut(vm, "alt-spc", RUNNER_WINDOWS)
+    # Monet's Command Bar uses Super+R. Alt+Space belongs to window controls
+    # on this desktop and cannot open search when only the desktop is active.
+    open_shortcut(vm, "meta_l-r", RUNNER_WINDOWS)
     type_in(vm, RUNNER_WINDOWS, "monet-settings")
     time.sleep(3)
     require_focus(vm, RUNNER_WINDOWS, seconds=0)
